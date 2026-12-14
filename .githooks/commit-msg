@@ -1,0 +1,57 @@
+#!/bin/sh
+# 校验提交信息格式，规则见 docs/GIT_WORKFLOW.md
+# 启用：git config core.hooksPath .githooks
+# 绕过：git commit --no-verify（需在提交说明里写明原因）
+
+msg_file="$1"
+[ -n "$msg_file" ] && [ -f "$msg_file" ] || exit 0
+
+first_line=$(sed -n '1p' "$msg_file")
+
+# 自动生成或特殊提交直接放行
+case "$first_line" in
+  "Merge "* | "Revert "* | "fixup!"* | "squash!"* | "chore: 初始化仓库"*)
+    exit 0
+    ;;
+esac
+
+if [ -z "$first_line" ]; then
+  echo "✗ 提交信息为空：第一行必须是 <type>(<scope>): <subject>" >&2
+  exit 1
+fi
+
+pattern='^(feat|fix|refactor|test|docs|chore|perf|build|revert)(\([a-z0-9][a-z0-9._-]*\))?!?: .*$'
+if ! printf '%s\n' "$first_line" | grep -Eq "$pattern"; then
+  cat >&2 <<'MSG'
+✗ 提交信息不符合 docs/GIT_WORKFLOW.md
+
+  格式: <type>(<scope>): <subject>
+  type : feat | fix | refactor | test | docs | chore | perf | build | revert
+  scope: s01..s25 或 chunking|extraction|retrieval|kg|generation|pipeline|config|schemas|ui|scripts|tests|docs
+  例   : feat(s22): 批量试跑支持按篇续跑
+         fix(extraction): 参考文献标题误取出版方
+MSG
+  exit 1
+fi
+
+subject=$(printf '%s\n' "$first_line" | sed -E 's/^[a-z]+(\([a-z0-9._-]+\))?!?:[[:space:]]*//')
+
+if [ -z "$subject" ]; then
+  echo "✗ subject 不能为空（冒号后要有描述）" >&2
+  exit 1
+fi
+
+case "$subject" in
+  *。 | *.)
+    echo "✗ subject 结尾不要加句号" >&2
+    exit 1
+    ;;
+esac
+
+len=$(printf '%s' "$subject" | wc -m | tr -d ' ')
+if [ "$len" -gt 72 ]; then
+  echo "✗ subject 过长：${len} 字符 > 72" >&2
+  exit 1
+fi
+
+exit 0

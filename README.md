@@ -79,6 +79,7 @@ result = answer_question("DPR 在 Natural Questions 上如何评测？", mode="h
 - [未实现清单](docs/UNIMPLEMENTED.md)
 - [正式语料接入](docs/CORPUS_INGEST.md)
 - [测试报告](docs/TEST_REPORT.md)
+- [提交规范](docs/GIT_WORKFLOW.md)（`commit-msg` 钩子校验格式）
 
 ## 复核状态
 
