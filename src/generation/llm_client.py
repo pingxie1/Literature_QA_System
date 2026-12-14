@@ -1,0 +1,173 @@
+"""大模型客户端。在线 API 与 Mock 生成器都实现 ``BaseLLM``。"""
+
+from __future__ import annotations
+
+import json
+import re
+import socket
+from abc import ABC, abstractmethod
+from urllib import error, request
+
+from src.exceptions import (
+    LLMAuthError,
+    LLMEmptyResponseError,
+    LLMNetworkError,
+    LLMNotConfiguredError,
+    LLMRateLimitError,
+    LLMResponseError,
+    LLMServerError,
+    LLMTimeoutError,
+)
+from src.schemas.retrieval import RetrievalResult
+
+
+class BaseLLM(ABC):
+    @abstractmethod
+    def generate(self, messages: list[dict], **kwargs) -> str:
+        """返回模型文本。不要在日志中输出密钥。"""
+
+
+class MockLLM(BaseLLM):
+    """确定性替身。它只复述提示词里的证据，不是在线大模型。"""
+
+    name = "mock"
+
+    def generate(self, messages: list[dict], **kwargs) -> str:
+        user = next((item["content"] for item in reversed(messages) if item.get("role") == "user"), "")
+        count_match = re.search(r"EVIDENCE_COUNT:\s*(\d+)", user)
+        count = int(count_match.group(1)) if count_match else 0
+        ids = re.findall(r"^\[(.+?)\] paper=", user, flags=re.MULTILINE)
+        question = ""
+        question_match = re.search(r"问题：(.+)$", user, flags=re.MULTILINE)
+        if question_match:
+            question = question_match.group(1).strip()
+        if count == 0 or not ids:
+            return json.dumps(
+                {
+                    "answer": "根据当前检索证据，无法确定。",
+                    "evidence_ids": [],
+                    "status": "insufficient_evidence",
+                },
+                ensure_ascii=False,
+            )
+        if _asks_for_unsupported_formal_claim(question):
+            return json.dumps(
+                {
+                    "answer": "当前证据不能支持正式实验结论，无法确定。",
+                    "evidence_ids": [],
+                    "status": "insufficient_evidence",
+                },
+                ensure_ascii=False,
+            )
+        snippets = _snippets(user, ids)
+        sentences = [f"{text} [{item_id}]" for item_id, text in snippets]
+        answer = "根据模拟证据：" + "".join(sentences)
+        return json.dumps(
+            {"answer": answer, "evidence_ids": [item_id for item_id, _ in snippets], "status": "answered"},
+            ensure_ascii=False,
+        )
+
+
+def _asks_for_unsupported_formal_claim(question: str) -> bool:
+    markers = ("正式实验结论", "最终系统效果", "毕业论文实验数据", "完整语料上的指标")
+    return any(marker in question for marker in markers)
+
+
+def _snippets(user: str, ids: list[str]) -> list[tuple[str, str]]:
+    snippets: list[tuple[str, str]] = []
+    for item_id in ids:
+        match = re.search(rf"^\[{re.escape(item_id)}\] paper=.*\n(.+)$", user, flags=re.MULTILINE)
+        if not match:
+            continue
+        text = match.group(1).strip()
+        sentence = re.split(r"(?<=[。.])\s*", text)[0]
+        snippets.append((item_id, sentence[:180]))
+    return snippets[:3]
+
+
+class OpenAICompatibleLLM(BaseLLM):
+    """OpenAI 兼容 HTTP 接口。没有密钥时拒绝调用，不会退回编造答案。"""
+
+    def __init__(
+        self,
+        *,
+        api_key: str | None,
+        base_url: str | None,
+        model_name: str | None,
+        temperature: float = 0.2,
+        max_tokens: int = 2000,
+        timeout_seconds: float = 60.0,
+    ) -> None:
+        self.api_key = api_key
+        self.base_url = (base_url or "").rstrip("/")
+        self.model_name = model_name
+        self.temperature = temperature
+        self.max_tokens = max_tokens
+        self.timeout_seconds = timeout_seconds
+
+    def generate(self, messages: list[dict], **kwargs) -> str:
+        """发一次请求。失败按「认证 / 限流 / 超时 / 网络 / 服务端 / 响应格式」分类抛错。
+
+        异常消息只写分类与状态码，**不回显密钥、请求头或响应体**。
+        """
+
+        if not self.api_key or not self.base_url or not self.model_name:
+            raise LLMNotConfiguredError(
+                "在线大模型未配置（缺少 LLM_API_KEY / LLM_BASE_URL / LLM_MODEL_NAME）。"
+            )
+        payload = {
+            "model": self.model_name,
+            "messages": messages,
+            "temperature": kwargs.get("temperature", self.temperature),
+            "max_tokens": kwargs.get("max_tokens", self.max_tokens),
+        }
+        url = f"{self.base_url}/chat/completions"
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        req = request.Request(
+            url,
+            data=body,
+            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with request.urlopen(req, timeout=self.timeout_seconds) as response:
+                payload_bytes = response.read()
+        except error.HTTPError as exc:
+            raise _http_error(exc.code) from None
+        except (socket.timeout, TimeoutError):
+            raise LLMTimeoutError(f"在线大模型请求超时（>{self.timeout_seconds:g}s）。") from None
+        except error.URLError as exc:
+            if isinstance(getattr(exc, "reason", None), (socket.timeout, TimeoutError)):
+                raise LLMTimeoutError(f"在线大模型请求超时（>{self.timeout_seconds:g}s）。") from None
+            raise LLMNetworkError("在线大模型网络不可达。") from None
+        except OSError:
+            raise LLMNetworkError("在线大模型连接中断。") from None
+        try:
+            raw = json.loads(payload_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            raise LLMResponseError("在线大模型响应不是合法 JSON。") from None
+        try:
+            text = raw["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError):
+            raise LLMResponseError("在线大模型返回格式无法识别。") from None
+        if not isinstance(text, str) or not text.strip():
+            raise LLMEmptyResponseError("在线大模型返回空内容。")
+        return text
+
+
+def _http_error(code: int) -> Exception:
+    """HTTP 状态码 → 分类异常。消息只带状态码。"""
+
+    if code in (401, 403):
+        return LLMAuthError(f"在线大模型认证失败（HTTP {code}）。")
+    if code == 429:
+        return LLMRateLimitError("在线大模型触发限流（HTTP 429）。")
+    if code == 408:
+        return LLMTimeoutError("在线大模型请求超时（HTTP 408）。")
+    if code >= 500:
+        return LLMServerError(f"在线大模型服务端异常（HTTP {code}）。")
+    return LLMResponseError(f"在线大模型拒绝了请求（HTTP {code}）。")
+
+
+def evidence_payload(results: list[RetrievalResult]) -> list[dict]:
+    return [item.model_dump(mode="json") for item in results]

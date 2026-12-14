@@ -1,0 +1,297 @@
+"""读取 YAML 与环境变量。
+
+密钥只从环境变量读取，不写入配置文件，也不出现在 ``redacted`` 视图中。
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any
+
+import yaml
+from dotenv import load_dotenv
+from pydantic import BaseModel, Field
+
+from src.exceptions import ConfigError
+from src.paths import PROJECT_ROOT
+from src.schemas.evidence import (
+    DEFAULT_DENYLIST_FIELDS,
+    DEFAULT_SOURCE_WHITELIST,
+    MIN_QUOTE_CHARS,
+    EvidencePolicy,
+)
+
+
+class ProjectConfig(BaseModel):
+    name: str = "Literature_QA_System"
+    debug: bool = True
+
+
+class EmbeddingConfig(BaseModel):
+    provider: str = "local"
+    model_name: str | None = None
+    model_path: str | None = None
+    batch_size: int = 16
+    hash_dimension: int = 64
+
+
+class LLMConfig(BaseModel):
+    provider: str = "openai_compatible"
+    model_name: str | None = None
+    base_url: str | None = None
+    temperature: float = 0.2
+    max_tokens: int = 2000
+    api_key: str | None = None
+    timeout_seconds: float = 60.0
+    #: 限流 / 超时 / 网络 / 5xx 的最大重试次数（不含首次调用）；认证与格式错误不重试
+    max_retries: int = 2
+    #: 退避基数（秒）：第 n 次重试等待 base * 2^(n-1)，封顶 retry_max_delay
+    retry_base_delay: float = 1.0
+    retry_max_delay: float = 8.0
+
+
+class VectorStoreConfig(BaseModel):
+    provider: str | None = None
+    persist_directory: str = "storage/vector_db"
+
+
+class Neo4jConfig(BaseModel):
+    uri: str | None = None
+    database: str = "neo4j"
+    user: str | None = None
+    password: str | None = None
+
+
+class ParentContextConfig(BaseModel):
+    """FIX-4：子块命中后附随父块上下文，**不覆盖** ``child.content``。
+
+    ``enabled=False`` 时 ``Matched.parent`` 恒为 ``None``，提示词与旧版逐字一致。
+    """
+
+    enabled: bool = True
+    #: 同一父块被多个子块命中时只渲染一份上下文
+    dedup_by_parent: bool = True
+    #: 上下文份数上限：超出只丢上下文，**不丢子块**（丢子块等于静默降 top_k）
+    max_contexts: int = 6
+    #: 父块上下文硬上限，超出按句界截断并留标记
+    parent_max_chars: int = 1800
+
+
+class RetrievalConfig(BaseModel):
+    default_mode: str = "hybrid_kg"
+    vector_top_k: int = 5
+    bm25_top_k: int = 5
+    graph_top_k: int = 5
+    fusion_method: str = "rrf"
+    rrf_k: int = 60
+    graph_max_hops: int = 2
+    parent_context: ParentContextConfig = Field(default_factory=ParentContextConfig)
+
+
+class ChunkingConfig(BaseModel):
+    """切块参数。``chunk_size``/``chunk_overlap`` 是 v1 遗留字段，仅 ``split_text`` 使用。"""
+
+    chunk_size: int = 500
+    chunk_overlap: int = 100
+    #: 子块目标长度（句子级打包，FINAL §5.5）
+    child_target: int = 400
+    #: 子块下限：低于此值时同实例继续累积
+    child_min: int = 180
+    #: 子块硬上限，超出按句切、单句超限则退让硬切
+    child_max: int = 600
+    #: 携带到下一块的尾句最小长度，不足则取末两句
+    child_overlap_min_chars: int = 40
+    #: 父块目标长度
+    parent_target: int = 1200
+    #: 父块硬上限（兜 12 万字符的巨型 section）
+    parent_max: int = 1800
+    #: 父块下限：不足则并入同组上一个父块
+    parent_min: int = 300
+
+
+class EvidenceFieldSettings(BaseModel):
+    """哪些字段可以作为证据来源（FIX-3）。"""
+
+    source_whitelist: list[str] = Field(
+        default_factory=lambda: list(DEFAULT_SOURCE_WHITELIST)
+    )
+    denylist_fields: list[str] = Field(
+        default_factory=lambda: list(DEFAULT_DENYLIST_FIELDS)
+    )
+    strict_whitelist: bool = False
+    min_quote_chars: int = MIN_QUOTE_CHARS
+
+
+class ProposesSettings(BaseModel):
+    """FIX-1：只有第一个 proposed 方法是本文贡献，其余走 USES。"""
+
+    only_first_as_proposes: bool = True
+
+
+class AppliedToPolicySettings(BaseModel):
+    """FIX-2：``APPLIED_TO`` 必须有方法名与任务名同句共现的证据。"""
+
+    policy: str = "evidence_coupled"  # evidence_coupled | off
+    window_chars: int = 400
+
+
+class ExtractionSettings(BaseModel):
+    evidence: EvidenceFieldSettings = Field(default_factory=EvidenceFieldSettings)
+    proposes: ProposesSettings = Field(default_factory=ProposesSettings)
+    applied_to: AppliedToPolicySettings = Field(default_factory=AppliedToPolicySettings)
+
+
+class CacheConfig(BaseModel):
+    """运行时缓存。LLM 响应缓存与「答案缓存」是两层，这里只开响应层。"""
+
+    llm_responses_enabled: bool = True
+    llm_responses_path: str = "storage/cache/llm_responses.json"
+    llm_responses_max_entries: int = 500
+
+
+class Settings(BaseModel):
+    """运行期配置。``api_key`` 与 ``password`` 只存在于内存。"""
+
+    project: ProjectConfig = Field(default_factory=ProjectConfig)
+    embedding: EmbeddingConfig = Field(default_factory=EmbeddingConfig)
+    llm: LLMConfig = Field(default_factory=LLMConfig)
+    vector_store: VectorStoreConfig = Field(default_factory=VectorStoreConfig)
+    neo4j: Neo4jConfig = Field(default_factory=Neo4jConfig)
+    retrieval: RetrievalConfig = Field(default_factory=RetrievalConfig)
+    chunking: ChunkingConfig = Field(default_factory=ChunkingConfig)
+    extraction: ExtractionSettings = Field(default_factory=ExtractionSettings)
+    cache: CacheConfig = Field(default_factory=CacheConfig)
+    project_root: str = str(PROJECT_ROOT)
+
+    def evidence_policy(self) -> EvidencePolicy:
+        """把配置转成 ``is_quotable`` 可直接使用的策略对象。"""
+
+        return EvidencePolicy(
+            source_whitelist=list(self.extraction.evidence.source_whitelist),
+            denylist_fields=list(self.extraction.evidence.denylist_fields),
+            strict_whitelist=self.extraction.evidence.strict_whitelist,
+            min_quote_chars=self.extraction.evidence.min_quote_chars,
+        )
+
+    def redacted(self) -> dict[str, Any]:
+        """可写入日志的视图。"""
+
+        data = self.model_dump()
+        data["llm"]["api_key"] = "***" if self.llm.api_key else None
+        data["neo4j"]["password"] = "***" if self.neo4j.password else None
+        data["neo4j"]["user"] = "***" if self.neo4j.user else None
+        return data
+
+
+def _env(name: str) -> str | None:
+    value = os.getenv(name)
+    if value is None:
+        return None
+    stripped = value.strip()
+    return stripped or None
+
+
+def load_config(config_path: Path | None = None, env_path: Path | None = None) -> Settings:
+    """读取 ``config.yaml``，再用环境变量覆盖连接信息。"""
+
+    root = PROJECT_ROOT
+    file_path = config_path or (root / "config.yaml")
+    if not file_path.is_file():
+        raise ConfigError(f"找不到配置文件: {file_path}")
+
+    dotenv_file = env_path if env_path is not None else root / ".env"
+    if dotenv_file.is_file():
+        load_dotenv(dotenv_file, override=False)
+
+    raw = yaml.safe_load(file_path.read_text(encoding="utf-8")) or {}
+    if not isinstance(raw, dict):
+        raise ConfigError("config.yaml 顶层必须是映射")
+
+    settings = Settings.model_validate(raw)
+    settings.project_root = str(root)
+
+    if uri := _env("NEO4J_URI"):
+        settings.neo4j.uri = uri
+    if user := _env("NEO4J_USER"):
+        settings.neo4j.user = user
+    if password := _env("NEO4J_PASSWORD"):
+        settings.neo4j.password = password
+    if database := _env("NEO4J_DATABASE"):
+        settings.neo4j.database = database
+
+    if model_name := _env("LLM_MODEL_NAME"):
+        settings.llm.model_name = model_name
+    if base_url := _env("LLM_BASE_URL"):
+        settings.llm.base_url = base_url
+    if api_key := _env("LLM_API_KEY"):
+        settings.llm.api_key = api_key
+
+    if embedding_name := _env("EMBEDDING_MODEL_NAME"):
+        settings.embedding.model_name = embedding_name
+    if embedding_path := _env("EMBEDDING_MODEL_PATH"):
+        settings.embedding.model_path = embedding_path
+
+    _validate_ranges(settings)
+    return settings
+
+
+def _validate_ranges(settings: Settings) -> None:
+    if settings.chunking.chunk_size <= 0:
+        raise ConfigError("chunk_size 必须大于 0")
+    if settings.chunking.chunk_overlap < 0:
+        raise ConfigError("chunk_overlap 不能为负")
+    if settings.chunking.chunk_overlap >= settings.chunking.chunk_size:
+        raise ConfigError("chunk_overlap 必须小于 chunk_size")
+    chunking = settings.chunking
+    if not 0 < chunking.child_target <= chunking.child_max:
+        raise ConfigError("child_target 必须落在 (0, child_max]")
+    if chunking.child_min < 0:
+        raise ConfigError("child_min 不能为负")
+    if not 0 < chunking.parent_target <= chunking.parent_max:
+        raise ConfigError("parent_target 必须落在 (0, parent_max]")
+    if chunking.parent_min < 0:
+        raise ConfigError("parent_min 不能为负")
+    if settings.retrieval.default_mode not in {"vector", "hybrid", "hybrid_kg"}:
+        raise ConfigError("retrieval.default_mode 非法")
+    if settings.retrieval.fusion_method != "rrf":
+        raise ConfigError("当前只实现 rrf 融合")
+    for name in ("vector_top_k", "bm25_top_k", "graph_top_k"):
+        if getattr(settings.retrieval, name) <= 0:
+            raise ConfigError(f"{name} 必须大于 0")
+    if settings.extraction.applied_to.policy not in {"evidence_coupled", "off"}:
+        raise ConfigError("extraction.applied_to.policy 只能是 evidence_coupled 或 off")
+    if settings.extraction.evidence.min_quote_chars < 1:
+        raise ConfigError("extraction.evidence.min_quote_chars 必须大于 0")
+    parent = settings.retrieval.parent_context
+    if parent.max_contexts <= 0:
+        raise ConfigError("retrieval.parent_context.max_contexts 必须大于 0")
+    if parent.parent_max_chars <= 0:
+        raise ConfigError("retrieval.parent_context.parent_max_chars 必须大于 0")
+    if settings.llm.max_retries < 0:
+        raise ConfigError("llm.max_retries 不能为负")
+    if settings.llm.retry_base_delay < 0 or settings.llm.retry_max_delay < settings.llm.retry_base_delay:
+        raise ConfigError("llm 退避参数非法（max_delay 必须 >= base_delay）")
+
+
+def get_embedding_config() -> dict[str, Any]:
+    """返回不含密钥的 Embedding 配置。"""
+
+    return load_config().embedding.model_dump()
+
+
+def get_llm_config() -> dict[str, Any]:
+    """返回大模型配置，API 密钥以是否存在的布尔值代替。"""
+
+    config = load_config().llm.model_dump()
+    config["api_key_configured"] = bool(config.pop("api_key"))
+    return config
+
+
+def get_neo4j_config() -> dict[str, Any]:
+    """返回 Neo4j 配置，不包含用户名和密码明文。"""
+
+    config = load_config().neo4j.model_dump()
+    config["user_configured"] = bool(config.pop("user"))
+    config["password_configured"] = bool(config.pop("password"))
+    return config

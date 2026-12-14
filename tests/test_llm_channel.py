@@ -1,0 +1,196 @@
+"""S21-A：LLM 通道的状态分类、有限重试与脱敏。"""
+
+from __future__ import annotations
+
+import pytest
+
+from src.exceptions import (
+    DependencyError,
+    GenerationError,
+    LLMAuthError,
+    LLMEmptyResponseError,
+    LLMNetworkError,
+    LLMNotConfiguredError,
+    LLMRateLimitError,
+    LLMResponseError,
+    LLMServerError,
+    LLMTimeoutError,
+)
+from src.generation.llm_channel import LLMChannel, LLMStatus, scrub
+from src.generation.llm_client import BaseLLM, OpenAICompatibleLLM, _http_error
+
+MESSAGES = [{"role": "user", "content": "问题：DPR 用了什么数据集？"}]
+
+
+class _Static(BaseLLM):
+    name = "static"
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+    def generate(self, messages, **kwargs) -> str:
+        del messages, kwargs
+        return self.text
+
+
+class _Raising(BaseLLM):
+    name = "raising"
+
+    def __init__(self, exc: Exception) -> None:
+        self.exc = exc
+
+    def generate(self, messages, **kwargs) -> str:
+        del messages, kwargs
+        raise self.exc
+
+
+class _Flaky(BaseLLM):
+    """前 ``fail`` 次抛指定异常，然后成功。"""
+
+    name = "flaky"
+
+    def __init__(self, fail: int, exc_factory) -> None:
+        self.fail = fail
+        self.exc_factory = exc_factory
+        self.calls = 0
+
+    def generate(self, messages, **kwargs) -> str:
+        del messages, kwargs
+        self.calls += 1
+        if self.calls <= self.fail:
+            raise self.exc_factory()
+        return '{"answer": "ok", "evidence_ids": [], "status": "insufficient_evidence"}'
+
+
+def _channel(client: BaseLLM, **kwargs) -> LLMChannel:
+    kwargs.setdefault("max_retries", 2)
+    kwargs.setdefault("sleep", lambda _seconds: None)
+    return LLMChannel(client, model_name="test-model", **kwargs)
+
+
+def test_ok_returns_text_and_latency():
+    result = _channel(_Static('{"answer": "x"}')).complete(MESSAGES)
+    assert result.status is LLMStatus.OK
+    assert result.ok and result.cacheable
+    assert result.text == '{"answer": "x"}'
+    assert result.attempts == 1
+    assert result.latency_ms >= 0
+
+
+def test_empty_response_is_not_success():
+    result = _channel(_Static("   ")).complete(MESSAGES)
+    assert result.status is LLMStatus.EMPTY_RESPONSE
+    assert not result.ok and not result.cacheable
+    assert result.attempts == 1  # 不重试
+
+
+def test_auth_failure_is_not_retried():
+    client = _Raising(LLMAuthError("认证失败"))
+    result = _channel(client).complete(MESSAGES)
+    assert result.status is LLMStatus.AUTH_FAILED
+    assert result.attempts == 1
+    assert not result.retryable
+
+
+def test_rate_limit_retries_then_succeeds():
+    client = _Flaky(1, lambda: LLMRateLimitError("限流"))
+    result = _channel(client).complete(MESSAGES)
+    assert result.status is LLMStatus.OK
+    assert result.attempts == 2
+    assert client.calls == 2
+
+
+def test_rate_limit_exhausts_bounded_retries():
+    sleeps: list[float] = []
+    client = _Flaky(99, lambda: LLMRateLimitError("限流"))
+    result = _channel(client, max_retries=2, base_delay=0.5, sleep=sleeps.append).complete(MESSAGES)
+    assert result.status is LLMStatus.RATE_LIMITED
+    assert result.attempts == 3  # 首次 + 2 次重试，不再多
+    assert client.calls == 3
+    assert sleeps == [0.5, 1.0]  # 指数退避，且有上限
+    assert result.retryable
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected"),
+    [
+        (LLMTimeoutError("超时"), LLMStatus.TIMEOUT),
+        (LLMNetworkError("断网"), LLMStatus.NETWORK_ERROR),
+        (LLMServerError("500"), LLMStatus.SERVER_ERROR),
+        (LLMResponseError("格式"), LLMStatus.RESPONSE_INVALID),
+        (LLMEmptyResponseError("空"), LLMStatus.EMPTY_RESPONSE),
+        (LLMNotConfiguredError("未配置"), LLMStatus.NOT_CONFIGURED),
+    ],
+)
+def test_exception_classes_map_to_status(exc, expected):
+    result = _channel(_Raising(exc), max_retries=0).complete(MESSAGES)
+    assert result.status is expected
+    assert not result.ok
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected", "retried"),
+    [
+        (LLMTimeoutError("超时"), LLMStatus.TIMEOUT, True),
+        (LLMNetworkError("断网"), LLMStatus.NETWORK_ERROR, True),
+        (LLMServerError("500"), LLMStatus.SERVER_ERROR, True),
+        (LLMResponseError("格式"), LLMStatus.RESPONSE_INVALID, False),
+        (LLMNotConfiguredError("未配置"), LLMStatus.NOT_CONFIGURED, False),
+    ],
+)
+def test_only_transient_failures_are_retried(exc, expected, retried):
+    client = _Raising(exc)
+    result = _channel(client, max_retries=2).complete(MESSAGES)
+    assert result.status is expected
+    assert (result.attempts == 3) is retried
+
+
+def test_unknown_exception_is_not_reported_as_a_model_answer():
+    result = _channel(_Raising(GenerationError("未知")), max_retries=2).complete(MESSAGES)
+    assert result.status is LLMStatus.UNKNOWN_ERROR
+    assert result.text is None
+    assert not result.cacheable
+
+
+def test_legacy_dependency_error_is_classified_as_unknown_not_success():
+    result = _channel(_Raising(DependencyError("缺依赖")), max_retries=0).complete(MESSAGES)
+    assert result.status is LLMStatus.UNKNOWN_ERROR
+
+
+def test_scrub_removes_key_shapes():
+    assert "sk-" not in scrub("bad key sk-abcdef123456")
+    assert "abc123" not in scrub("Authorization: Bearer abc123")
+    assert "hunter2" not in scrub("api_key=hunter2")
+    assert scrub(None) is None
+
+
+def test_channel_detail_is_scrubbed_before_leaving_the_layer():
+    result = _channel(_Raising(GenerationError("失败 sk-secretvalue999")), max_retries=0).complete(MESSAGES)
+    assert result.detail is not None
+    assert "secretvalue999" not in result.detail
+    assert "***" in result.detail
+
+
+def test_http_status_mapping():
+    assert isinstance(_http_error(401), LLMAuthError)
+    assert isinstance(_http_error(403), LLMAuthError)
+    assert isinstance(_http_error(429), LLMRateLimitError)
+    assert isinstance(_http_error(408), LLMTimeoutError)
+    assert isinstance(_http_error(500), LLMServerError)
+    assert isinstance(_http_error(400), LLMResponseError)
+    assert _http_error(429).retryable is True
+
+
+def test_client_without_key_reports_not_configured_without_leaking():
+    client = OpenAICompatibleLLM(api_key=None, base_url="https://example.invalid", model_name="m")
+    with pytest.raises(LLMNotConfiguredError) as info:
+        client.generate(MESSAGES)
+    assert "未配置" in str(info.value)
+
+
+def test_client_error_message_has_no_key():
+    client = OpenAICompatibleLLM(api_key="sk-shouldnotappear", base_url="http://127.0.0.1:9", model_name="m")
+    client.timeout_seconds = 0.5
+    with pytest.raises(GenerationError) as info:
+        client.generate(MESSAGES)
+    assert "shouldnotappear" not in str(info.value)

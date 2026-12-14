@@ -1,0 +1,34 @@
+"""工程根路径。正式数据目录与 Mock 目录由此隔离。"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+DATA_DIR = PROJECT_ROOT / "data"
+# 兼容旧引用；Mock 数据已删除，此目录不再参与任何流程。
+MOCK_DIR = DATA_DIR / "mock"
+RAW_DIR = DATA_DIR / "raw"
+PROCESSED_DIR = DATA_DIR / "processed"
+CHUNKS_DIR = DATA_DIR / "chunks"
+GRAPH_DIR = DATA_DIR / "graph"
+EXTRACTION_DIR = DATA_DIR / "extraction"
+METADATA_DIR = DATA_DIR / "metadata"
+PAPERS_META_DIR = METADATA_DIR / "papers"       # 正式文献元数据视图（load_corpus 读取）
+REVIEWS_DIR = METADATA_DIR / "reviews"          # 原始复核结论归档
+STORAGE_DIR = PROJECT_ROOT / "storage"
+VECTOR_DB_DIR = STORAGE_DIR / "vector_db"
+CACHE_DIR = STORAGE_DIR / "cache"
+LOG_DIR = STORAGE_DIR / "logs"
+
+FORMAL_DATA_DIRS = (
+    RAW_DIR,
+    PROCESSED_DIR,
+    CHUNKS_DIR,
+    GRAPH_DIR,
+    EXTRACTION_DIR,
+    DATA_DIR / "metadata",
+    DATA_DIR / "evaluation",
+    VECTOR_DB_DIR,
+)

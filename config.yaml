@@ -1,0 +1,105 @@
+project:
+  name: Literature_QA_System
+  debug: true
+
+embedding:
+  provider: local
+  model_name: null
+  model_path: null
+  batch_size: 16
+  hash_dimension: 64
+
+llm:
+  provider: openai_compatible
+  # GLM-4.7-Flash（智谱开放平台，OpenAI 兼容接口）
+  model_name: glm-4.7-flash
+  base_url: https://open.bigmodel.cn/api/paas/v4
+  # API key 不写入配置文件，在 .env 中填写 LLM_API_KEY
+  temperature: 0.2
+  max_tokens: 2000
+  timeout_seconds: 60
+  # 限流 / 超时 / 网络 / 5xx 的最大重试次数（认证与响应格式错误不重试）
+  max_retries: 2
+  # 指数退避：第 n 次重试等待 base * 2^(n-1)，封顶 max
+  retry_base_delay: 1.0
+  retry_max_delay: 8.0
+
+vector_store:
+  provider: null
+  persist_directory: storage/vector_db
+
+neo4j:
+  uri: null
+  database: neo4j
+
+retrieval:
+  default_mode: hybrid_kg
+  vector_top_k: 5
+  bm25_top_k: 5
+  graph_top_k: 5
+  fusion_method: rrf
+  rrf_k: 60
+  graph_max_hops: 2
+  # FIX-4：子块命中后附随父块上下文（不覆盖子块 content；citations 仍指子块）
+  parent_context:
+    enabled: true
+    dedup_by_parent: true
+    # 上下文份数上限（只丢上下文，不丢子块）
+    max_contexts: 6
+    parent_max_chars: 1800
+
+chunking:
+  # v1 遗留字段，仅 split_text 使用
+  chunk_size: 500
+  chunk_overlap: 100
+  # 子块（检索单元）：句子级打包
+  child_target: 400
+  child_min: 180
+  child_max: 600
+  child_overlap_min_chars: 40
+  # 父块（上下文单元）：按 (zone, section_instance_id) 分组
+  parent_target: 1200
+  parent_max: 1800
+  parent_min: 300
+  # 低于此长度的子块保留原文但不进索引（均为 “..”、“NER:/u201d 这类版式残渣）
+  min_indexable_chars: 16
+
+extraction:
+  evidence:
+    # 只有这些字段下的 evidence 可以进图谱；书目字段一律不可作证据。
+    source_whitelist:
+      - paper.title
+      - paper.abstract
+      - paper.authors
+      - paper.research_question
+      - paper.method.proposed
+      - paper.method.used_not_proposed
+      - paper.task
+      - paper.datasets
+      - paper.metrics
+      - paper.results_summary
+      - paper.innovations
+      - paper.limitations
+      - paper.key_numbers
+    denylist_fields:
+      - paper.venue
+      - paper.doi
+      - paper.year
+      - paper.arxiv_id
+      - paper.arxiv_version
+    strict_whitelist: false
+    min_quote_chars: 8
+  proposes:
+    # 只有 proposed[0] 是本文贡献（PROPOSES），其余 proposed 与 used_not_proposed 走 USES。
+    only_first_as_proposes: true
+  applied_to:
+    # evidence_coupled：方法名与任务名须同句共现才建 APPLIED_TO；off：完全不产边。
+    policy: evidence_coupled
+    window_chars: 400
+
+cache:
+  # 运行时 LLM 响应缓存：键 = 模型 + 生成参数 + Prompt 版本 + 完整提示词哈希
+  # 只缓存成功且有内容的响应；命中后仍重新解析并做引用校验
+  llm_responses_enabled: true
+  llm_responses_path: storage/cache/llm_responses.json
+  llm_responses_max_entries: 500
