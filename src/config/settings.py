@@ -33,6 +33,7 @@ class EmbeddingConfig(BaseModel):
     model_name: str | None = None
     model_path: str | None = None
     batch_size: int = 16
+    max_length: int = 512
     hash_dimension: int = 64
 
 
@@ -43,6 +44,8 @@ class LLMConfig(BaseModel):
     temperature: float = 0.2
     #: 推理模型需要给 reasoning 留额度：2000 会被吃光导致正文为空（S22 实测）
     max_tokens: int = 8000
+    #: finish_reason=length 且正文为空时，只再请求一次，额度提高一档
+    truncation_retry_max_tokens: int = 12000
     api_key: str | None = None
     timeout_seconds: float = 60.0
     #: 限流 / 超时 / 网络 / 5xx 的最大重试次数（不含首次调用）；认证与格式错误不重试
@@ -79,6 +82,16 @@ class ParentContextConfig(BaseModel):
     parent_max_chars: int = 1800
 
 
+class RerankConfig(BaseModel):
+    """BGE reranker：默认关闭；打开时缺模型路径直接失败，不假装重排。"""
+
+    enabled: bool = False
+    model_path: str | None = None
+    candidate_k: int = 30
+    max_length: int = 512
+    batch_size: int = 16
+
+
 class RetrievalConfig(BaseModel):
     default_mode: str = "hybrid_kg"
     vector_top_k: int = 5
@@ -88,6 +101,7 @@ class RetrievalConfig(BaseModel):
     rrf_k: int = 60
     graph_max_hops: int = 2
     parent_context: ParentContextConfig = Field(default_factory=ParentContextConfig)
+    rerank: RerankConfig = Field(default_factory=RerankConfig)
 
 
 class ChunkingConfig(BaseModel):
@@ -109,6 +123,8 @@ class ChunkingConfig(BaseModel):
     parent_max: int = 1800
     #: 父块下限：不足则并入同组上一个父块
     parent_min: int = 300
+    #: 低于此长度的块保留原文但不进索引（版式残渣）
+    min_indexable_chars: int = 180
 
 
 class EvidenceFieldSettings(BaseModel):
@@ -253,6 +269,8 @@ def _validate_ranges(settings: Settings) -> None:
         raise ConfigError("parent_target 必须落在 (0, parent_max]")
     if chunking.parent_min < 0:
         raise ConfigError("parent_min 不能为负")
+    if chunking.min_indexable_chars < 0:
+        raise ConfigError("min_indexable_chars 不能为负")
     if settings.retrieval.default_mode not in {"vector", "hybrid", "hybrid_kg"}:
         raise ConfigError("retrieval.default_mode 非法")
     if settings.retrieval.fusion_method != "rrf":
@@ -273,6 +291,16 @@ def _validate_ranges(settings: Settings) -> None:
         raise ConfigError("llm.max_retries 不能为负")
     if settings.llm.retry_base_delay < 0 or settings.llm.retry_max_delay < settings.llm.retry_base_delay:
         raise ConfigError("llm 退避参数非法（max_delay 必须 >= base_delay）")
+    if settings.llm.truncation_retry_max_tokens <= settings.llm.max_tokens:
+        raise ConfigError("llm.truncation_retry_max_tokens 必须大于 max_tokens")
+    if settings.embedding.provider not in {"local", "hash"}:
+        raise ConfigError("embedding.provider 只能是 local 或 hash")
+    if settings.embedding.hash_dimension <= 0:
+        raise ConfigError("embedding.hash_dimension 必须大于 0")
+    if settings.embedding.max_length not in {512, 1024}:
+        raise ConfigError("embedding.max_length 只能是 512 或 1024")
+    if settings.retrieval.rerank.candidate_k <= 0:
+        raise ConfigError("retrieval.rerank.candidate_k 必须大于 0")
 
 
 def get_embedding_config() -> dict[str, Any]:

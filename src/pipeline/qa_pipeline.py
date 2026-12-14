@@ -12,9 +12,9 @@ from src.chunking.builder import build_chunks_with_parents
 from src.chunking.store import load_artifacts
 from src.config.settings import Settings, load_config
 from src.corpus.loader import load_corpus
-from src.embedding.hash_model import DeterministicHashEmbedding
-from src.embedding.vector_store import InMemoryVectorStore
-from src.exceptions import CorpusNotReadyError
+from src.embedding.factory import build_embedder
+from src.embedding.vector_store import InMemoryVectorStore, build_index_manifest
+from src.exceptions import CorpusNotReadyError, DependencyError
 from src.fusion.deduplicator import deduplicate_results
 from src.fusion.rank_fusion import rrf_fusion
 from src.generation.answer_parser import is_json_payload, parse_answer
@@ -27,12 +27,13 @@ from src.knowledge_graph.graph_builder import build_graph
 from src.knowledge_graph.neo4j_client import Neo4jClient
 from src.knowledge_graph.status import KGCapability, kg_capability
 from src.logging_utils import get_logger
-from src.paths import PAPERS_META_DIR
+from src.paths import PAPERS_META_DIR, VECTOR_DB_DIR
 from src.retrieval.bm25_search import BM25Searcher, bm25_search
 from src.retrieval.entity_matcher import EntityMatcher, match_entities
 from src.retrieval.graph_search import graph_search
 from src.retrieval.index_text import filter_indexable, render_index_text
 from src.retrieval.parent import expand_to_parents, parent_index
+from src.retrieval.reranker import BaseReranker, BgeReranker, rerank_results
 from src.retrieval.vector_search import VectorSearcher, vector_search
 from src.schemas.answer import AnswerResult, AnswerStatus
 from src.schemas.chunk import Chunk
@@ -68,6 +69,7 @@ class QAPipeline:
         llm_channel: LLMChannel | None = None,
         cache: LLMResponseCache | None = None,
         notice: str | None = None,
+        reranker: BaseReranker | None = None,
     ) -> None:
         self.settings = settings
         self.vector_searcher = vector_searcher
@@ -85,6 +87,7 @@ class QAPipeline:
             max_retries=settings.llm.max_retries,
             base_delay=settings.llm.retry_base_delay,
             max_delay=settings.llm.retry_max_delay,
+            truncation_max_tokens=settings.llm.truncation_retry_max_tokens,
         )
         # 注意用 is None 判断：LLMResponseCache 定义了 __len__，空缓存是 falsy，
         # 写成 ``cache or default`` 会把注入的临时缓存悄悄换成默认文件缓存。
@@ -96,17 +99,36 @@ class QAPipeline:
         #: 图谱能力按实际装载量判定，不按请求模式判定
         self.kg_capability = kg_capability(graph_client)
         self.notice = notice
+        if settings.retrieval.rerank.enabled and reranker is None:
+            raise DependencyError(
+                "retrieval.rerank.enabled=true 但未注入 reranker，拒绝假装重排。"
+            )
+        self.reranker = reranker
 
-    def answer_question(self, question: str, mode: str = "hybrid", top_k: int = 5) -> AnswerResult:
+    def answer_question(
+        self,
+        question: str,
+        mode: str = "hybrid",
+        top_k: int = 5,
+        paper_id: str | None = None,
+    ) -> AnswerResult:
         """按模式检索、融合，再生成带引用校验的答案。"""
 
         if mode not in MODES:
             raise ValueError(f"不支持的检索模式: {mode}")
         if top_k <= 0:
             raise ValueError("top_k 必须大于 0")
-        logger.info("answer mode=%s top_k=%s question_chars=%s", mode, top_k, len(question))
+        paper_id = paper_id.strip() if paper_id is not None else None
+        paper_id = paper_id or None
+        logger.info(
+            "answer mode=%s top_k=%s paper_id=%s question_chars=%s",
+            mode,
+            top_k,
+            paper_id or "-",
+            len(question),
+        )
         try:
-            return self._answer(question, mode, top_k)
+            return self._answer(question, mode, top_k, paper_id)
         except Exception as exc:  # noqa: BLE001 — 对外返回可展示的失败，不抛出栈
             logger.exception("问答流程失败")
             # 兜底异常同样要脱敏：它可能来自第三方库，消息里带什么都不确定
@@ -126,17 +148,36 @@ class QAPipeline:
                 ),
             )
 
-    def _answer(self, question: str, mode: str, top_k: int) -> AnswerResult:
+    def _answer(
+        self,
+        question: str,
+        mode: str,
+        top_k: int,
+        paper_id: str | None = None,
+    ) -> AnswerResult:
         """一次问答的固定顺序：检索 → 提示词 → 通道（或缓存）→ 解析 → 引用校验。"""
 
-        evidence = self._retrieve(question, mode, top_k)
+        evidence = self._retrieve(question, mode, top_k, paper_id)
         messages = build_prompt(
             question,
             evidence,
             parent_max_chars=self.settings.retrieval.parent_context.parent_max_chars,
         )
-        key = self._cache_key(messages)
-        cached = self.cache.get(key)
+        configured_max_tokens = self.llm_channel.max_tokens
+        cache_tokens = [configured_max_tokens]
+        retry_tokens = self.llm_channel.truncation_max_tokens
+        if retry_tokens != configured_max_tokens:
+            cache_tokens.append(retry_tokens)
+        cached = None
+        key = self._cache_key(messages, max_tokens=configured_max_tokens)
+        cache_hit_tokens = configured_max_tokens
+        for token_candidate in cache_tokens:
+            candidate_key = self._cache_key(messages, max_tokens=token_candidate)
+            cached = self.cache.get(candidate_key)
+            if cached is not None:
+                key = candidate_key
+                cache_hit_tokens = token_candidate
+                break
         if cached is not None:
             raw = cached
             call = LLMCallResult(
@@ -144,6 +185,7 @@ class QAPipeline:
                 text=cached,
                 model_name=self.settings.llm.model_name,
                 attempts=0,
+                max_tokens=cache_hit_tokens,
             )
             cache_hit = True
         else:
@@ -157,25 +199,50 @@ class QAPipeline:
         checked = validate_citations(draft, evidence)
         answer = AnswerResult.model_validate(checked.details["answer"])
         if call.ok and not cache_hit and is_json_payload(raw):
+            used_max_tokens = call.max_tokens or configured_max_tokens
+            store_key = self._cache_key(messages, max_tokens=used_max_tokens)
             self.cache.put(
-                key,
+                store_key,
                 raw,
-                model_name=self.settings.llm.model_name,
+                model_name=self.llm_channel.model_name or self.settings.llm.model_name,
                 prompt_version=PROMPT_VERSION,
-                temperature=self.settings.llm.temperature,
-                max_tokens=self.settings.llm.max_tokens,
+                temperature=self.llm_channel.temperature,
+                max_tokens=used_max_tokens,
                 prompt_sha256=prompt_digest(messages),
             )
         answer.notice = self._notice(mode, checked.warnings)
         answer.runtime = self._runtime(mode, evidence, call, cache_hit=cache_hit)
         return answer
 
-    def _retrieve(self, question: str, mode: str, top_k: int) -> list[Matched]:
+    def _retrieve(
+        self,
+        question: str,
+        mode: str,
+        top_k: int,
+        paper_id: str | None = None,
+    ) -> list[Matched]:
         """返回 ``list[Matched]``：``child`` 是命中子块，``parent`` 是附随上下文。"""
 
-        lists = [vector_search(question, top_k, searcher=self.vector_searcher)]
+        rerank_cfg = self.settings.retrieval.rerank
+        rerank_enabled = rerank_cfg.enabled and self.reranker is not None
+        fetch_k = max(top_k, rerank_cfg.candidate_k) if rerank_enabled else top_k
+        lists = [
+            vector_search(
+                question,
+                fetch_k,
+                searcher=self.vector_searcher,
+                paper_id=paper_id,
+            )
+        ]
         if mode in {"hybrid", "hybrid_kg"}:
-            lists.append(bm25_search(question, top_k, searcher=self.bm25_searcher))
+            lists.append(
+                bm25_search(
+                    question,
+                    fetch_k,
+                    searcher=self.bm25_searcher,
+                    paper_id=paper_id,
+                )
+            )
         if mode == "hybrid_kg":
             entities = match_entities(question, matcher=self.entity_matcher)
             lists.append(
@@ -188,8 +255,14 @@ class QAPipeline:
                 )
             )
         fused = rrf_fusion(lists, k=self.settings.retrieval.rrf_k)
+        if paper_id is not None:
+            fused = [item for item in fused if item.paper_id == paper_id]
+        deduped = deduplicate_results(fused)
+        if rerank_enabled:
+            assert self.reranker is not None
+            deduped = rerank_results(question, deduped, self.reranker)
         # top_k 不降额（FIX-4 第 5 条）：子块仍是主单位，token 增量由 parent_max_chars 控制。
-        top = deduplicate_results(fused)[:top_k]
+        top = deduped[:top_k]
         return expand_to_parents(top, self.parents, self.settings.retrieval.parent_context)
 
     def _channels(self, mode: str) -> list[str]:
@@ -202,12 +275,18 @@ class QAPipeline:
             channels.append("graph")
         return channels
 
-    def _cache_key(self, messages: list[dict]) -> str:
+    def _cache_key(self, messages: list[dict], *, max_tokens: int | None = None) -> str:
         return cache_key(
-            model_name=self.settings.llm.model_name or getattr(self.llm, "name", None),
+            model_name=(
+                self.llm_channel.model_name
+                or self.settings.llm.model_name
+                or getattr(self.llm, "name", None)
+            ),
             endpoint=self.settings.llm.base_url,
-            temperature=self.settings.llm.temperature,
-            max_tokens=self.settings.llm.max_tokens,
+            temperature=self.llm_channel.temperature,
+            max_tokens=(
+                self.llm_channel.max_tokens if max_tokens is None else max_tokens
+            ),
             prompt_version=PROMPT_VERSION,
             messages=messages,
         )
@@ -314,6 +393,7 @@ def build_runtime(
     llm: BaseLLM | None = None,
     *,
     cache: LLMResponseCache | None = None,
+    reranker: BaseReranker | None = None,
 ) -> QAPipeline:
     """用正式复核语料组装可运行的问答链。
 
@@ -325,9 +405,34 @@ def build_runtime(
     children, parents = _load_or_build_chunks(active)
     chunks = filter_indexable(children)
     index_texts = [render_index_text(chunk) for chunk in chunks]
-    embedder = DeterministicHashEmbedding(active.embedding.hash_dimension)
-    store = InMemoryVectorStore()
-    store.add_documents(chunks, embedder.encode(index_texts))
+    embedder = build_embedder(active.embedding)
+    index_path = VECTOR_DB_DIR / "vector_index.json"
+    expected_manifest = build_index_manifest(
+        active.embedding.model_dump(),
+        chunks,
+        index_texts,
+    )
+    # 正式 local 后端复用脚本产出的索引；显式 hash 只用于测试/离线对照，每次现场建库，
+    # 避免把仓库里旧的 64 维哈希快照误当成当前配置的索引。
+    use_persisted = active.embedding.provider == "local" and index_path.is_file()
+    store = InMemoryVectorStore(index_path) if use_persisted else InMemoryVectorStore()
+    if store.manifest != expected_manifest or len(store) != len(chunks):
+        logger.info("向量索引缺失或与当前配置/索引文本不一致，在内存中重建（未写回磁盘）")
+        store = InMemoryVectorStore()
+        store.add_documents(chunks, embedder.encode(index_texts))
+    rerank_cfg = active.retrieval.rerank
+    if reranker is None and rerank_cfg.enabled:
+        if not rerank_cfg.model_path:
+            raise DependencyError(
+                "retrieval.rerank.enabled=true 但未配置 model_path，拒绝假装重排。"
+            )
+        configured = BgeReranker(
+            rerank_cfg.model_path,
+            max_length=rerank_cfg.max_length,
+            batch_size=rerank_cfg.batch_size,
+        )
+        configured.load_model()
+        reranker = configured
     entities, relations, client = _bootstrap_graph(chunks)
     generator = llm or OpenAICompatibleLLM(
         api_key=active.llm.api_key,
@@ -347,10 +452,21 @@ def build_runtime(
         parents=parent_index(parents),
         cache=cache,
         notice="语料来源：19 篇已复核文献（PASS_WITH_REVIEW）。",
+        reranker=reranker,
     )
 
 
-def answer_question(question: str, mode: str = "hybrid", top_k: int = 5) -> AnswerResult:
+def answer_question(
+    question: str,
+    mode: str = "hybrid",
+    top_k: int = 5,
+    paper_id: str | None = None,
+) -> AnswerResult:
     """默认入口：正式复核语料 + 配置中的在线模型。"""
 
-    return build_runtime().answer_question(question, mode=mode, top_k=top_k)
+    return build_runtime().answer_question(
+        question,
+        mode=mode,
+        top_k=top_k,
+        paper_id=paper_id,
+    )

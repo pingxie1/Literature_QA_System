@@ -3,10 +3,10 @@
 两段渲染（FIX-4 / D-3）：
 
 - ``EVIDENCE`` = 子块（``Matched.child``），唯一可引用的区域，编号即 ``result_id``；
-- ``CONTEXT`` = 父块（``Matched.parent``），只帮助理解语境，**不给引用资格**。
+- ``CONTEXT`` = 父块（``Matched.parent``）的章节路径定位，**不放邻块正文**，也不给引用资格。
 
-D-3：没有任何父块时整段不输出 ``CONTEXT`` 区块，不留空标题——
-空标题会被模型当成一段证据，也会白烧 token。
+父块仍按节组装，但只有命中子块的正文能进提示词，避免邻块里独有的事实被模型
+当作已知信息（S22 实测数字跨块泄漏）。没有任何父块时整段不输出 ``CONTEXT``。
 
 ``PROMPT_VERSION`` 是缓存键的一部分：只要本文件的渲染格式变了就必须改它，
 否则旧缓存会被新代码当成同一份输入命中。
@@ -16,29 +16,15 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from src.retrieval.parent import collect_contexts
+from src.retrieval.parent import collect_contexts, section_path_text
 from src.schemas.retrieval import Matched, RetrievalResult
 
 #: 提示词模板版本（缓存键组成项）。改渲染格式必须同步 +1。
-PROMPT_VERSION = "qa-answer-v3-strict-number"
-
-_SENTENCE_ENDS = "。！？.!?;；"
-_TRUNCATION_NOTE = "[上下文按 parent_max_chars={limit} 截断]"
+PROMPT_VERSION = "qa-answer-v4-child-only-context"
 
 
 def _as_matched(item: Matched | RetrievalResult) -> Matched:
     return item if isinstance(item, Matched) else Matched(child=item)
-
-
-def _clip_parent(text: str, limit: int) -> str:
-    """按句界截断父块；无句界可用时硬切。超限即留标记，不静默改内容。"""
-
-    if limit <= 0 or len(text) <= limit:
-        return text
-    head = text[:limit]
-    cut = max(head.rfind(char) for char in _SENTENCE_ENDS)
-    body = head[: cut + 1] if cut > 0 else head
-    return f"{body}\n{_TRUNCATION_NOTE.format(limit=limit)}"
 
 
 def build_prompt(
@@ -47,8 +33,12 @@ def build_prompt(
     *,
     parent_max_chars: int = 1800,
 ) -> list[dict]:
-    """返回 OpenAI 兼容的 messages。证据编号由程序分配。"""
+    """返回 OpenAI 兼容的 messages。证据编号由程序分配。
 
+    ``parent_max_chars`` 仅为调用兼容保留；父块正文已不进入提示词，不再需要截断。
+    """
+
+    del parent_max_chars
     matched = [_as_matched(item) for item in evidence]
     lines = [
         f"EVIDENCE_COUNT: {len(matched)}",
@@ -82,12 +72,12 @@ def build_prompt(
     if contexts:
         lines.append(f"CONTEXT_COUNT: {len(contexts)}")
         lines.append(
-            "CONTEXT（不可引用区域）：父块只用于理解 EVIDENCE 所在的章节背景、消歧和上下文衔接，"
-            "它本身不是证据，也没有 evidence id。"
+            "CONTEXT（不可引用区域）：这里只给出命中的 EVIDENCE 在论文中的章节路径，"
+            "用于知道你正在哪一节；不包含任何邻块正文。"
         )
         lines.append(
-            "CONTEXT 中出现、但 EVIDENCE 没有支持的内容，不得当作确定事实输出；"
-            "也不得为 CONTEXT 生成任何引用编号。证据不足时只能说明不足，不能从 CONTEXT 补造结论。"
+            "不得从 CONTEXT 路径推断论文事实；也不得为 CONTEXT 生成任何引用编号。"
+            "证据不足时只能说明不足，不能用路径补造结论。"
         )
         for number, parent, hits in contexts:
             # 不用方括号包编号：方括号是 evidence id 的形态，父块不能有「可引用」的外观
@@ -95,7 +85,7 @@ def build_prompt(
                 f"CONTEXT C{number} | parent={parent.chunk_id} paper={parent.paper_id} "
                 f"section={parent.section} hits={hits}"
             )
-            lines.append(_clip_parent(parent.content, parent_max_chars))
+            lines.append(f"章节路径：{section_path_text(parent) or '（无）'}")
             lines.append("")
     lines.append(f"问题：{question}")
     return [
@@ -103,8 +93,8 @@ def build_prompt(
             "role": "system",
             "content": (
                 "你是科研文献问答助手。回答必须受检索证据约束。"
-                "用户消息里 EVIDENCE 是唯一可引用区域，CONTEXT 只是背景："
-                "不得用 CONTEXT 里未被 EVIDENCE 支持的内容下结论，也不得为 CONTEXT 编造引用。"
+                "用户消息里 EVIDENCE 是唯一可引用区域，CONTEXT 只有章节路径："
+                "不得从路径推断事实，也不得为 CONTEXT 编造引用。"
                 "不得编造论文编号、作者、页码或引用关系。"
                 "证据不足时明确回答无法确定。"
             ),

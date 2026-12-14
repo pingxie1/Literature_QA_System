@@ -57,19 +57,19 @@ def test_evidence_and_context_are_separated_sections():
     # 父块独有的信息不能出现在证据区
     assert PARENT_TEXT not in head
     assert "CONTEXT（不可引用区域）" in tail
-    assert PARENT_TEXT in tail
-    assert "不得当作确定事实" in tail
+    assert PARENT_TEXT not in text
+    assert "章节路径" in tail
+    assert "不得从 CONTEXT 路径推断" in tail
 
 
-def test_parent_only_facts_are_not_in_evidence_region():
-    """父块里有、子块没有的事实，只能出现在上下文区。"""
+def test_parent_only_facts_never_enter_prompt():
+    """邻块正文不再进提示词（S22 数字跨块泄漏的修法）。"""
 
     parent_only = "92% 的准确率"
     items = _matched(parent_text=f"本章还报告了 {parent_only} 这一结果。" + PARENT_TEXT)
     text = _user_prompt(items)
-    head = text.partition("CONTEXT_COUNT:")[0]
-    assert parent_only not in head
-    assert parent_only in text
+    assert parent_only not in text
+    assert PARENT_TEXT not in text
 
 
 def test_context_has_no_citable_bracket_id():
@@ -122,10 +122,11 @@ def test_child_id_still_valid_when_context_present():
     assert grounded["citations"][0]["paper_id"] == "P001"
 
 
-def test_truncated_context_keeps_explicit_marker():
+def test_parent_body_is_absent_and_not_truncated():
     items = _matched(parent_text="句一。" * 200)
     text = build_prompt("问", items, parent_max_chars=50)[1]["content"]
-    assert "[上下文按 parent_max_chars=50 截断]" in text
+    assert "句一。" not in text
+    assert "parent_max_chars" not in text
 
 
 def test_no_context_section_without_parent():

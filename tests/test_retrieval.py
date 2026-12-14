@@ -38,6 +38,30 @@ def test_vector_and_bm25_return_unified_results():
     assert bm25_hits[0].paper_id == "M001"
 
 
+def test_paper_filter_is_applied_before_top_k_on_both_channels():
+    chunks = [
+        _chunk("M001:c1", "DPR 在 Natural Questions 上评测 Natural Questions"),
+        _chunk("M003:c1", "HippoRAG 评测 Natural Questions"),
+    ]
+    embedder = DeterministicHashEmbedding()
+    store = InMemoryVectorStore()
+    store.add_documents(chunks, embedder.encode([chunk.content for chunk in chunks]))
+    vector_hits = vector_search(
+        "Natural Questions",
+        top_k=1,
+        searcher=VectorSearcher(embedder, store),
+        paper_id="M003",
+    )
+    bm25_hits = bm25_search(
+        "Natural Questions",
+        top_k=1,
+        searcher=BM25Searcher(chunks),
+        paper_id="M003",
+    )
+    assert [item.paper_id for item in vector_hits] == ["M003"]
+    assert [item.paper_id for item in bm25_hits] == ["M003"]
+
+
 def test_entity_matcher_does_not_merge_similar_names():
     entities = [
         Entity(entity_id="method:hippo", entity_type="Method", canonical_name="HippoRAG 方法", aliases=["HippoRAG"]),

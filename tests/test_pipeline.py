@@ -13,6 +13,12 @@ from src.schemas.answer import AnswerStatus
 from src.schemas.retrieval import RetrievalResult
 
 
+def _hash_settings():
+    settings = load_config()
+    settings.embedding.provider = "hash"
+    return settings
+
+
 class EvidenceEchoLLM(BaseLLM):
     """确定性替身：只复述提示词里的证据，不调用在线模型。"""
 
@@ -56,7 +62,7 @@ def test_config_redacts_secrets(monkeypatch):
 
 
 def test_formal_runtime_answers_from_reviewed_corpus():
-    pipeline = build_runtime(llm=EvidenceEchoLLM())
+    pipeline = build_runtime(settings=_hash_settings(), llm=EvidenceEchoLLM())
     answer = pipeline.answer_question("DPR 在 Natural Questions 上如何评测？", mode="hybrid", top_k=5)
     assert answer.status in {AnswerStatus.ANSWERED, AnswerStatus.INSUFFICIENT}
     evidence_ids = {item["result_id"] for item in answer.retrieval_results}
@@ -87,7 +93,7 @@ def test_invented_citation_is_dropped():
                 ensure_ascii=False,
             )
 
-    runtime = build_runtime()
+    runtime = build_runtime(settings=_hash_settings())
     pipeline = QAPipeline(
         settings=runtime.settings,
         vector_searcher=runtime.vector_searcher,
@@ -119,7 +125,7 @@ def test_partial_fake_ids_keep_only_grounded_pages():
     draft = parse_answer(
         json.dumps(
             {
-                "answer": "见第 99 页与 [vector:P001:c1]。",
+                "answer": "见 [vector:P001:c1]。",
                 "evidence_ids": ["vector:P001:c1", "forged"],
                 "status": "answered",
             }
@@ -142,7 +148,7 @@ def test_metrics_are_pure_functions():
 
 
 def test_answer_score_on_reviewed_result():
-    answer = build_runtime(llm=EvidenceEchoLLM()).answer_question(
+    answer = build_runtime(settings=_hash_settings(), llm=EvidenceEchoLLM()).answer_question(
         "DPR 在 Natural Questions 上如何评测？", mode="hybrid", top_k=4
     )
     gold_ids = answer.evidence_ids

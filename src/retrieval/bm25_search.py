@@ -35,7 +35,13 @@ class BM25Searcher:
         self._avg_len = (sum(lengths) / len(lengths)) if lengths else 0.0
         self._term_freqs = [Counter(tokens) for tokens in self._docs]
 
-    def search(self, query: str, top_k: int = 5) -> list[RetrievalResult]:
+    def search(
+        self,
+        query: str,
+        top_k: int = 5,
+        *,
+        paper_id: str | None = None,
+    ) -> list[RetrievalResult]:
         tokens = tokenize(query)
         if not tokens or not self.chunks or top_k <= 0:
             return []
@@ -55,6 +61,12 @@ class BM25Searcher:
                 score += idf * numerator / denominator
             if score > 0:
                 scores.append((index, score))
+        if paper_id is not None:
+            scores = [
+                (index, score)
+                for index, score in scores
+                if self.chunks[index].paper_id == paper_id
+            ]
         scores.sort(key=lambda item: item[1], reverse=True)
         results: list[RetrievalResult] = []
         for rank, (index, score) in enumerate(scores[:top_k], start=1):
@@ -73,9 +85,12 @@ class BM25Searcher:
                         "section": chunk.section,
                         "page": chunk.page,
                         "block_type": chunk.block_type.value,
+                        "paper_title": chunk.metadata.get("paper_title"),
+                        "caption_text": chunk.metadata.get("caption_text"),
                         "retrieval_path": "bm25",
                         # FIX-4：父块关联必须随命中带上来，否则 expand_to_parents 拿不到上下文
                         "parent_id": chunk.metadata.get("parent_id"),
+                        "section_path": list(chunk.metadata.get("section_path") or []),
                     },
                 )
             )
@@ -94,10 +109,11 @@ def bm25_search(
     query: str,
     top_k: int = 5,
     searcher: BM25Searcher | None = None,
+    paper_id: str | None = None,
 ) -> list[RetrievalResult]:
     """关键词检索。未配置索引时失败，而不是返回空并假装没有命中。"""
 
     active = searcher or _default_searcher
     if active is None:
         raise RetrievalError("BM25 索引未配置。")
-    return active.search(query, top_k)
+    return active.search(query, top_k, paper_id=paper_id)

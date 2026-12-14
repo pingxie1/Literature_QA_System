@@ -80,3 +80,10 @@ class LLMResponseError(LLMCallError):
 class LLMEmptyResponseError(LLMCallError):
     """响应内容为空或全空白。不重试，不缓存。"""
 
+
+class LLMTruncatedError(LLMCallError):
+    """响应被 max_tokens 截断（finish_reason=length）。不缓存。"""
+
+    def __init__(self, message: str, *, empty: bool = False) -> None:
+        super().__init__(message)
+        self.empty = empty

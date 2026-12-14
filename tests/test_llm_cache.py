@@ -42,21 +42,28 @@ def _child(chunk_id: str = "P001:c0001", content: str = "证据正文", parent_i
     )
 
 
-def _parent(content: str) -> Chunk:
+def _parent(content: str, section: str = "实验") -> Chunk:
     return Chunk(
         chunk_id="P001:p0001",
         paper_id="P001",
         content=content,
-        section="实验",
+        section=section,
         page=None,
         block_type="paragraph",
-        metadata={"level": "parent", "child_ids": ["P001:c0001"]},
+        metadata={
+            "level": "parent",
+            "child_ids": ["P001:c0001"],
+            "section_path": [section],
+        },
     )
 
 
 def _messages(question="问", child_content="证据正文", context: str | None = None) -> list[dict]:
     child = _child(content=child_content, parent_id="P001:p0001" if context else None)
-    matched = expand_to_parents([child], [_parent(context)] if context else [])
+    matched = expand_to_parents(
+        [child],
+        [_parent(f"{context}的父块正文", section=context or "实验")] if context else [],
+    )
     return build_prompt(question, matched)
 
 

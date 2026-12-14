@@ -17,6 +17,7 @@ from src.exceptions import (
     LLMResponseError,
     LLMServerError,
     LLMTimeoutError,
+    LLMTruncatedError,
 )
 from src.schemas.retrieval import RetrievalResult
 
@@ -146,13 +147,28 @@ class OpenAICompatibleLLM(BaseLLM):
             raw = json.loads(payload_bytes.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
             raise LLMResponseError("在线大模型响应不是合法 JSON。") from None
-        try:
-            text = raw["choices"][0]["message"]["content"]
-        except (KeyError, IndexError, TypeError):
-            raise LLMResponseError("在线大模型返回格式无法识别。") from None
-        if not isinstance(text, str) or not text.strip():
-            raise LLMEmptyResponseError(f"在线大模型返回空内容{_empty_hint(raw)}。")
-        return text
+        return _parse_response(raw)
+
+
+def _parse_response(raw: dict) -> str:
+    """校验 choices 结构、finish_reason 与正文；截断与真空回答分开报错。"""
+
+    try:
+        choice = raw["choices"][0]
+        text = choice["message"]["content"]
+        finish = choice.get("finish_reason")
+    except (KeyError, IndexError, TypeError):
+        raise LLMResponseError("在线大模型返回格式无法识别。") from None
+    if finish in {"length", "max_tokens"}:
+        # 正文可能为空也可能是一段被截断的 JSON；都不能当成功响应解析/缓存。
+        empty = not isinstance(text, str) or not text.strip()
+        raise LLMTruncatedError(
+            f"在线大模型输出被截断{_empty_hint(raw)}。",
+            empty=empty,
+        )
+    if not isinstance(text, str) or not text.strip():
+        raise LLMEmptyResponseError(f"在线大模型返回空内容{_empty_hint(raw)}。")
+    return text
 
 
 def _empty_hint(raw: dict) -> str:
@@ -165,13 +181,16 @@ def _empty_hint(raw: dict) -> str:
         choice = raw["choices"][0]
         finish = choice.get("finish_reason")
         usage = raw.get("usage") or {}
-        reasoning = (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
+        details = usage.get("completion_tokens_details") or {}
+        reasoning = details.get("reasoning_tokens")
+        completion = usage.get("completion_tokens")
     except (KeyError, IndexError, TypeError):
         return ""
     parts = [f"finish_reason={finish}"] if finish else []
-    if reasoning:
+    if reasoning is not None:
         parts.append(f"reasoning_tokens={reasoning}")
-        parts.append(f"max_tokens={usage.get('completion_tokens')}")
+    if completion is not None:
+        parts.append(f"completion_tokens={completion}")
     return f"（{'，'.join(parts)}）" if parts else ""
 
 

@@ -39,15 +39,21 @@
 ## Embedding `src/embedding/`
 
 - `BaseEmbedding.encode(texts) -> list[list[float]]`
-- `LocalEmbedding.load_model()` / `encode()`：未配置本地路径时失败，不下载模型
+- `BGEM3Embedding.load_model()` / `encode()`：本地 BGE-M3 适配器；未配置本地路径、目录不存在或未安装 FlagEmbedding 时失败，不下载模型
+- `build_embedder(config) -> BaseEmbedding`：`local` 必须配置 `embedding.model_path`，`hash` 仅测试显式使用
 - `DeterministicHashEmbedding`：测试替身，不是语义模型
 - `BaseVectorStore.add_documents` / `search` / `delete_by_paper_id`
 - 当前具体类是 `InMemoryVectorStore`。`config.yaml` 里的 `vector_store.provider` 仍为空
+- 向量索引文件为 v2 JSON（`format=inmemory-vector-index-v2` + `manifest`）；`build_index_manifest(embedding_config, chunks, texts)` 用于判断持久化索引是否仍匹配当前配置与索引文本
 
 ## 检索 `src/retrieval/`
 
-- `vector_search(query, top_k, searcher=None) -> list[RetrievalResult]`
-- `bm25_search(query, top_k, searcher=None) -> list[RetrievalResult]`
+- `render_index_text(chunk) -> str`：章节路径 + 子块正文（表类加题注），不包含论文标题；BM25、向量脚本和 reranker 共用同一渲染
+- `filter_indexable(chunks) -> list[Chunk]`：只保留 `metadata["indexable"]` 为真的块
+- `vector_search(query, top_k, searcher=None, paper_id=None) -> list[RetrievalResult]`
+- `bm25_search(query, top_k, searcher=None, paper_id=None) -> list[RetrievalResult]`
+- `rerank_results(query, results, reranker) -> list[RetrievalResult]`：只重排有 `chunk_id` 的子块；图谱命中保持原位置与 RRF 顺序，重排分数写 `metadata["rerank_score"]`
+- `BgeReranker`：本地 `bge-reranker-v2-m3` 适配器，默认关闭；路径缺失且开关打开时失败
 - `match_entities(query, matcher=None) -> list[Entity]`
 - `graph_search(entities, query, client=None, top_k=5, max_hops=2) -> list[RetrievalResult]`
 - `expand_to_parents(matches, parents, config=None) -> list[Matched]`（FIX-4）
@@ -78,16 +84,19 @@
 - `BaseLLM.generate(messages, **kwargs) -> str`
 - `MockLLM`：只复述提示词中的证据
 - `OpenAICompatibleLLM`：缺密钥、地址或模型名时直接拒绝
-- `build_prompt(question, evidence, *, parent_max_chars=1800) -> list[dict]`；`evidence` 收 `Matched` 或 `RetrievalResult`（后者自动包成 `Matched(child=...)`）
+- `build_prompt(question, evidence, *, parent_max_chars=1800) -> list[dict]`；`evidence` 收 `Matched` 或 `RetrievalResult`（后者自动包成 `Matched(child=...)`）。提示词版本 `qa-answer-v4-child-only-context`，CONTEXT 只放所引子块的章节路径，不放父块/邻块正文
 - `parse_answer(response, question, mode) -> AnswerResult`
-- `validate_citations(answer, evidence) -> ValidationResult`，落地后的答案在 `details["answer"]`
+- `validate_citations(answer, evidence) -> ValidationResult`，落地后的答案在 `details["answer"]`；除引用 id 必须命中检索证据外，答案中的数字/百分数/指标名必须逐字出现在**所引子块**的 `content` 中，否则删除整句，删空后降级为 `insufficient_evidence`
 
 ## 问答 `src/pipeline/qa_pipeline.py`
 
-- `answer_question(question, mode="hybrid", top_k=5) -> AnswerResult`
+- `answer_question(question, mode="hybrid", top_k=5, paper_id=None) -> AnswerResult`
 - `QAPipeline.answer_question(...)`；构造参数 `parents: Mapping[str, Chunk] | None`（不传则 `parent=None`）
 - `QAPipeline._retrieve(...) -> list[Matched]`（`child` 是子块命中，`parent` 是附随上下文）
-- `build_runtime(settings=None, llm=None) -> QAPipeline`（llm 不传时用配置中的在线模型）
+- `build_runtime(settings=None, llm=None, reranker=None) -> QAPipeline`（llm 不传时用配置中的在线模型；`local` 向量后端优先复用 manifest 匹配的持久化索引，否则在内存重建）
+
+`paper_id` 传入时，向量、BM25 和融合结果都限制在该论文内；全库问答不传。
+`retrieval.rerank.enabled=true` 时，向量/BM25 各取 `candidate_k` 条进入融合重排，再切回 `top_k`；开关打开但未注入 reranker 且未配置本地模型路径时直接失败。
 
 `mode`：`vector`、`hybrid`、`hybrid_kg`。默认入口走正式复核语料 + GLM-4.7-Flash。
 
@@ -105,7 +114,8 @@
 | `scripts/ingest_reviewed_corpus.py` | 从复核语料库复制 19 篇数据到本工程（幂等） |
 | `scripts/check_corpus.py` | 检查 19 篇全部 admissible |
 | `scripts/build_chunks.py` | 切块 -> `data/chunks/{ver}/{chunks,parents}.jsonl` + `build_report.json`，并写 `ACTIVE` |
-| `scripts/build_vector_index.py` | 读 `ACTIVE` 产物建哈希向量索引 -> `storage/vector_db/`（参数/语料不一致时拒绝执行） |
+| `scripts/build_vector_index.py` | 读 `ACTIVE` 产物，用 `build_embedder`（`local` 为 BGE-M3）与 `render_index_text` 建向量索引 -> `storage/vector_db/`；manifest 不匹配或语料/参数不一致时拒绝 |
+| `scripts/probe_optimization.py` | 固定执行 S22 五类检索探针（不调用在线 LLM）；可显式 `--provider hash` 作离线冒烟 |
 | `scripts/build_knowledge_graph.py` | 建立 19 个 Paper 节点（内存图） |
 | `scripts/run_evaluation.py` | 打印确定性样例的指标 |
 

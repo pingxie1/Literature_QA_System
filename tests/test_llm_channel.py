@@ -15,9 +15,16 @@ from src.exceptions import (
     LLMResponseError,
     LLMServerError,
     LLMTimeoutError,
+    LLMTruncatedError,
 )
 from src.generation.llm_channel import LLMChannel, LLMStatus, scrub
-from src.generation.llm_client import BaseLLM, OpenAICompatibleLLM, _empty_hint, _http_error
+from src.generation.llm_client import (
+    BaseLLM,
+    OpenAICompatibleLLM,
+    _empty_hint,
+    _http_error,
+    _parse_response,
+)
 
 MESSAGES = [{"role": "user", "content": "问题：DPR 用了什么数据集？"}]
 
@@ -119,6 +126,7 @@ def test_rate_limit_exhausts_bounded_retries():
         (LLMServerError("500"), LLMStatus.SERVER_ERROR),
         (LLMResponseError("格式"), LLMStatus.RESPONSE_INVALID),
         (LLMEmptyResponseError("空"), LLMStatus.EMPTY_RESPONSE),
+        (LLMTruncatedError("截断"), LLMStatus.TRUNCATED),
         (LLMNotConfiguredError("未配置"), LLMStatus.NOT_CONFIGURED),
     ],
 )
@@ -134,6 +142,7 @@ def test_exception_classes_map_to_status(exc, expected):
         (LLMTimeoutError("超时"), LLMStatus.TIMEOUT, True),
         (LLMNetworkError("断网"), LLMStatus.NETWORK_ERROR, True),
         (LLMServerError("500"), LLMStatus.SERVER_ERROR, True),
+        (LLMTruncatedError("截断"), LLMStatus.TRUNCATED, False),
         (LLMResponseError("格式"), LLMStatus.RESPONSE_INVALID, False),
         (LLMNotConfiguredError("未配置"), LLMStatus.NOT_CONFIGURED, False),
     ],
@@ -218,3 +227,56 @@ def test_empty_hint_tolerates_missing_usage():
     assert _empty_hint({}) == ""
     assert _empty_hint({"choices": []}) == ""
     assert "finish_reason=stop" in _empty_hint({"choices": [{"finish_reason": "stop"}]})
+
+
+def test_response_parser_separates_truncation_from_empty_stop():
+    truncated = {
+        "choices": [{"finish_reason": "length", "message": {"content": ""}}],
+        "usage": {"completion_tokens": 8000, "completion_tokens_details": {"reasoning_tokens": 7999}},
+    }
+    with pytest.raises(LLMTruncatedError) as info:
+        _parse_response(truncated)
+    assert "finish_reason=length" in str(info.value)
+    assert "reasoning_tokens=7999" in str(info.value)
+
+    # 有部分正文但已截断同样不能当成功响应（可能是半截 JSON）。
+    partial = {
+        "choices": [{"finish_reason": "length", "message": {"content": '{"answer": "半截'}}]
+    }
+    with pytest.raises(LLMTruncatedError):
+        _parse_response(partial)
+
+    with pytest.raises(LLMEmptyResponseError):
+        _parse_response({"choices": [{"finish_reason": "stop", "message": {"content": ""}}]})
+    assert _parse_response({"choices": [{"finish_reason": "stop", "message": {"content": "ok"}}]}) == "ok"
+
+
+def test_empty_truncated_response_retries_once_with_higher_max_tokens():
+    class _TruncatesOnce(BaseLLM):
+        name = "truncates-once"
+
+        def __init__(self) -> None:
+            self.max_tokens_seen: list[int] = []
+
+        def generate(self, messages, **kwargs):
+            del messages
+            self.max_tokens_seen.append(kwargs.get("max_tokens"))
+            if len(self.max_tokens_seen) == 1:
+                raise LLMTruncatedError("输出被截断", empty=True)
+            return '{"answer": "ok", "evidence_ids": [], "status": "insufficient_evidence"}'
+
+    client = _TruncatesOnce()
+    result = _channel(client, max_tokens=8000, max_retries=2).complete(MESSAGES)
+    assert result.status is LLMStatus.OK
+    assert result.attempts == 2
+    assert client.max_tokens_seen == [8000, 12000]
+
+
+def test_nonempty_truncation_is_not_retried():
+    sleeps: list[float] = []
+    client = _Flaky(99, lambda: LLMTruncatedError("截断"))
+    result = _channel(client, max_retries=2, base_delay=0.5, sleep=sleeps.append).complete(MESSAGES)
+    assert result.status is LLMStatus.TRUNCATED
+    assert result.attempts == 1
+    assert not result.retryable and not result.ok and not result.cacheable
+    assert sleeps == []

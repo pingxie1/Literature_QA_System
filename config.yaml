@@ -7,6 +7,7 @@ embedding:
   model_name: null
   model_path: null
   batch_size: 16
+  max_length: 512
   hash_dimension: 64
 
 llm:
@@ -15,11 +16,14 @@ llm:
   model_name: glm-4.7-flash
   base_url: https://open.bigmodel.cn/api/paas/v4
   # API key 不写入配置文件，在 .env 中填写 LLM_API_KEY
-  temperature: 0.2
+  # 评测温度固定为 0，降低采样波动对拒答/引用结论的干扰
+  temperature: 0.0
   # 推理模型：reasoning 会吃掉额度。实测同一提示词 1455 / 1717 / 1994 个 reasoning token，
   # 且出现过 4000 仍被截断（finish_reason=length、正文 0 字符）。取 8000 留余量。
   # 见 PRE_IMPL_BASELINE.md S22 节。
   max_tokens: 8000
+  # 截断且正文为空：只再请求一次，额度提高一档后停止
+  truncation_retry_max_tokens: 12000
   timeout_seconds: 60
   # 限流 / 超时 / 网络 / 5xx 的最大重试次数（认证与响应格式错误不重试）
   # 实测 429 为服务端拥塞（code 1305），无 Retry-After，1s/2s/3s 退避全部失败；
@@ -52,6 +56,13 @@ retrieval:
     # 上下文份数上限（只丢上下文，不丢子块）
     max_contexts: 6
     parent_max_chars: 1800
+  # BGE reranker：默认关闭；打开后向量/BM25 各取 candidate_k 条融合再重排
+  rerank:
+    enabled: false
+    model_path: null
+    candidate_k: 30
+    max_length: 512
+    batch_size: 16
 
 chunking:
   # v1 遗留字段，仅 split_text 使用
@@ -67,7 +78,7 @@ chunking:
   parent_max: 1800
   parent_min: 300
   # 低于此长度的子块保留原文但不进索引（均为 “..”、“NER:/u201d 这类版式残渣）
-  min_indexable_chars: 16
+  min_indexable_chars: 180
 
 extraction:
   evidence:

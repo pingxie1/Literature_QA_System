@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from src.schemas.chunk import BlockType, Chunk
+from src.text_utils import normalize_for_match
 
 _CAPTION_TYPES = {
     BlockType.TABLE,
@@ -15,17 +16,50 @@ _CAPTION_TYPES = {
 }
 
 
-def render_index_text(chunk: Chunk) -> str:
-    """标题 + 章节路径（表格类再加题注）+ 原文。"""
+def render_context_text(
+    metadata: dict,
+    content: str,
+    *,
+    block_type: str | None = None,
+    caption: str | None = None,
+) -> str:
+    """渲染「章节路径（表格类再加题注）+ 正文」。
 
-    title = str(chunk.metadata.get("paper_title") or "").strip()
-    path = chunk.metadata.get("section_path") or []
-    head = " > ".join([title, *[str(item) for item in path]]) if title else " > ".join(path)
-    if chunk.block_type in _CAPTION_TYPES:
-        caption = chunk.metadata.get("caption_text")
-        if caption:
-            head = f"{head}\nCaption: {caption}".strip()
-    return f"{head}\n{chunk.content}" if head else chunk.content
+    论文标题留在 metadata，不进 BM25 / 向量 / reranker（S22 实测标题重复进每个
+    子块会淹没章节词）。存储的 ``content`` 不受影响。检索侧与重排侧必须共用本函数，
+    否则两处输入不一致，重排会重新被标题词干扰。
+    """
+
+    title = normalize_for_match(
+        str(metadata.get("paper_title") or "")
+    ).casefold()
+    path = metadata.get("section_path") or []
+    parts: list[str] = []
+    seen: set[str] = set()
+    for raw in path:
+        item = str(raw).strip()
+        if not item:
+            continue
+        key = normalize_for_match(item).casefold()
+        if key in seen or (title and key == title):
+            continue
+        seen.add(key)
+        parts.append(item)
+    head = " > ".join(parts)
+    if block_type in {item.value for item in _CAPTION_TYPES} and caption:
+        head = f"{head}\nCaption: {caption}".strip()
+    return f"{head}\n{content}" if head else content
+
+
+def render_index_text(chunk: Chunk) -> str:
+    """章节路径（表格类再加题注）+ 原文；运行时 BM25 与向量脚本共用。"""
+
+    return render_context_text(
+        chunk.metadata,
+        chunk.content,
+        block_type=chunk.block_type.value,
+        caption=chunk.metadata.get("caption_text"),
+    )
 
 
 def filter_indexable(chunks: list[Chunk]) -> list[Chunk]:

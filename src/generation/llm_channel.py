@@ -26,6 +26,7 @@ from src.exceptions import (
     LLMResponseError,
     LLMServerError,
     LLMTimeoutError,
+    LLMTruncatedError,
 )
 from src.logging_utils import get_logger
 from src.generation.llm_client import BaseLLM
@@ -49,6 +50,7 @@ class LLMStatus(str, Enum):
     SERVER_ERROR = "server_error"
     RESPONSE_INVALID = "response_invalid"
     EMPTY_RESPONSE = "empty_response"
+    TRUNCATED = "truncated"
     UNKNOWN_ERROR = "unknown_error"
 
 
@@ -69,6 +71,7 @@ _STATUS_OF: dict[type[BaseException], LLMStatus] = {
     LLMServerError: LLMStatus.SERVER_ERROR,
     LLMResponseError: LLMStatus.RESPONSE_INVALID,
     LLMEmptyResponseError: LLMStatus.EMPTY_RESPONSE,
+    LLMTruncatedError: LLMStatus.TRUNCATED,
 }
 
 
@@ -94,6 +97,7 @@ class LLMCallResult(BaseModel):
     latency_ms: int = 0
     attempts: int = 0
     retryable: bool = False
+    max_tokens: int | None = None
 
     @property
     def ok(self) -> bool:
@@ -119,6 +123,7 @@ class LLMChannel:
         max_retries: int = 2,
         base_delay: float = 0.5,
         max_delay: float = 4.0,
+        truncation_max_tokens: int | None = None,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.client = client
@@ -128,21 +133,30 @@ class LLMChannel:
         self.max_retries = max(0, max_retries)
         self.base_delay = max(0.0, base_delay)
         self.max_delay = max(0.0, max_delay)
+        self.truncation_max_tokens = (
+            truncation_max_tokens
+            if truncation_max_tokens is not None
+            else int(max_tokens * 1.5)
+        )
         self._sleep = sleep
 
     def complete(self, messages: Sequence[dict]) -> LLMCallResult:
         """调用模型。重试只发生在限流 / 超时 / 网络 / 5xx，且次数有上限。"""
 
-        attempts = self.max_retries + 1
         started = time.monotonic()
         detail: str | None = None
         status = LLMStatus.UNKNOWN_ERROR
-        for attempt in range(1, attempts + 1):
+        attempts = 0
+        normal_retries = 0
+        truncation_retry_used = False
+        current_max_tokens = self.max_tokens
+        while True:
+            attempts += 1
             try:
                 text = self.client.generate(
                     list(messages),
                     temperature=self.temperature,
-                    max_tokens=self.max_tokens,
+                    max_tokens=current_max_tokens,
                 )
                 if not isinstance(text, str) or not text.strip():
                     raise LLMEmptyResponseError("模型返回空内容。")
@@ -151,7 +165,8 @@ class LLMChannel:
                     text=text,
                     model_name=self.model_name,
                     latency_ms=int((time.monotonic() - started) * 1000),
-                    attempts=attempt,
+                    attempts=attempts,
+                    max_tokens=current_max_tokens,
                 )
             except Exception as exc:  # noqa: BLE001 — 分类后转成状态，不向外抛
                 status = _classify(exc)
@@ -159,20 +174,32 @@ class LLMChannel:
                 logger.warning(
                     "llm call failed status=%s attempt=%s/%s model=%s",
                     status.value,
-                    attempt,
                     attempts,
+                    self.max_retries + 1,
                     self.model_name,
                 )
-                if status not in _RETRYABLE or attempt >= attempts:
+                # 截断且正文为空：只再请求一次，提高一档额度；不走普通退避重试。
+                if (
+                    status is LLMStatus.TRUNCATED
+                    and getattr(exc, "empty", False)
+                    and not truncation_retry_used
+                    and self.truncation_max_tokens > current_max_tokens
+                ):
+                    truncation_retry_used = True
+                    current_max_tokens = self.truncation_max_tokens
+                    continue
+                if status not in _RETRYABLE or normal_retries >= self.max_retries:
                     break
-                self._sleep(self._backoff(attempt))
+                normal_retries += 1
+                self._sleep(self._backoff(normal_retries))
         return LLMCallResult(
             status=status,
             detail=detail,
             model_name=self.model_name,
             latency_ms=int((time.monotonic() - started) * 1000),
-            attempts=attempt,
+            attempts=attempts,
             retryable=status in _RETRYABLE,
+            max_tokens=current_max_tokens,
         )
 
     def _backoff(self, attempt: int) -> float:

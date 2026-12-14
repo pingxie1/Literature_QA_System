@@ -24,6 +24,12 @@ from src.schemas.chunk import Chunk
 from src.schemas.retrieval import Matched, RetrievalResult
 
 
+def _hash_settings():
+    settings = load_config()
+    settings.embedding.provider = "hash"
+    return settings
+
+
 def _chunk(chunk_id: str, content: str, *, parent_id: str | None = None) -> Chunk:
     metadata = {"level": "child"}
     if parent_id:
@@ -179,20 +185,21 @@ def test_prompt_renders_one_context_for_shared_parent():
     matched = expand_to_parents(children, [parent])
     text = build_prompt("问", matched)[1]["content"]
     assert "CONTEXT_COUNT: 1" in text
-    assert text.count("父块完整段落内容。") == 1  # 上下文只渲染一份
+    assert "父块完整段落内容。" not in text  # 父块正文不再进入提示词
+    assert "章节路径" in text
     assert text.index("第一段证据。") < text.index("CONTEXT C1 |")  # 证据段在前，上下文段在后
     assert "context=C1" in text
     # 父块不得有「像 evidence id」的外观：方括号编号只属于子块
     assert "[C1]" not in text
 
 
-def test_prompt_clips_overlong_parent_with_marker():
+def test_prompt_never_renders_parent_body():
     parent = _parent("P001:p0001", "句一。" * 100, ["P001:c0001"])
     matched = expand_to_parents([_child("P001:c0001", "证据。", parent_id="P001:p0001")], [parent])
     text = build_prompt("问", matched, parent_max_chars=30)[1]["content"]
-    assert "[上下文按 parent_max_chars=30 截断]" in text
+    assert "句一。" not in text
     body = text.split("CONTEXT C1 |")[1]
-    assert len(body) < len(parent.content)
+    assert "章节路径：" in body
 
 
 # --- 3. citations 仍指向子块 ---------------------------------------------
@@ -219,7 +226,7 @@ def test_citations_point_to_child_chunk_id():
 
 
 def test_runtime_retrieve_returns_matched_without_replacing_child():
-    pipeline = build_runtime(llm=_EchoLLM())
+    pipeline = build_runtime(settings=_hash_settings(), llm=_EchoLLM())
     matched = pipeline._retrieve("DPR 在 Natural Questions 上如何评测？", "hybrid", 5)
     assert matched and len(matched) <= 5
     for item in matched:
@@ -230,20 +237,20 @@ def test_runtime_retrieve_returns_matched_without_replacing_child():
 
 
 def test_runtime_hybrid_kg_also_carries_parent_context():
-    pipeline = build_runtime(llm=_EchoLLM())
+    pipeline = build_runtime(settings=_hash_settings(), llm=_EchoLLM())
     matched = pipeline._retrieve("HippoRAG 使用了什么检索方法？", "hybrid_kg", 5)
     assert matched
     assert any(item.parent is not None for item in matched)
 
 
 def test_runtime_top_k_not_reduced():
-    pipeline = build_runtime(llm=_EchoLLM())
+    pipeline = build_runtime(settings=_hash_settings(), llm=_EchoLLM())
     matched = pipeline._retrieve("DPR 在 Natural Questions 上如何评测？", "hybrid", 5)
     assert len(matched) == 5
 
 
 def test_runtime_answer_fields_unchanged_when_parent_disabled():
-    settings = load_config()
+    settings = _hash_settings()
     settings.retrieval.parent_context.enabled = False
     pipeline = build_runtime(settings=settings, llm=_EchoLLM())
     answer = pipeline.answer_question("DPR 用了什么数据集？", mode="hybrid", top_k=3)
@@ -254,7 +261,7 @@ def test_runtime_answer_fields_unchanged_when_parent_disabled():
 
 
 def test_runtime_answer_with_parent_still_cites_child():
-    pipeline = build_runtime(llm=_EchoLLM())
+    pipeline = build_runtime(settings=_hash_settings(), llm=_EchoLLM())
     answer = pipeline.answer_question("DPR 在 Natural Questions 上如何评测？", mode="hybrid", top_k=3)
     assert answer.status in {AnswerStatus.ANSWERED, AnswerStatus.INSUFFICIENT}
     assert all(":c" in citation["chunk_id"] for citation in answer.citations)
@@ -265,7 +272,7 @@ def test_runtime_answer_with_parent_still_cites_child():
 def test_disabled_parent_context_is_field_identical_to_legacy_pipeline(tmp_path):
     """S20 第 4 条：``enabled:false`` 与「没有父块表」两种组装必须逐字段一致。"""
 
-    settings = load_config()
+    settings = _hash_settings()
     settings.retrieval.parent_context.enabled = False
     # 两边都用关闭的缓存：比较的是「有没有父块表」，不该被一次命中与否影响
     cold = LLMResponseCache(tmp_path / "cold.json", enabled=False)

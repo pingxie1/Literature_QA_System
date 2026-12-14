@@ -131,7 +131,7 @@ def _cfg(config: dict) -> dict:
         "parent_target": parent_target,
         "parent_max": parent_max,
         "parent_min": parent_min,
-        "min_indexable_chars": pick("min_indexable_chars", 16),
+        "min_indexable_chars": pick("min_indexable_chars", 180),
     }
 
 
@@ -417,6 +417,17 @@ class _ChildPacker:
                 self._flush(block, str(block["content"]).strip(), 0)
             if block_type is BlockType.PARAGRAPH:
                 self._merge_short_tail(str(block.get("block_id")))
+
+        # 独立成段且短于 child_min 的子块：留着才能重建原文，但不进索引。
+        # 典型是作者名残片、表头尾行、“..” 这类版式噪声（S22 实测 53 字符作者块排第 1）。
+        for parts in self.blocks_by_id.values():
+            if (
+                len(parts) == 1
+                and parts[0].block_type is BlockType.PARAGRAPH
+                and int(parts[0].metadata.get("overlap_prefix_chars", 0)) == 0
+                and len(parts[0].content.strip()) < self.cfg["child_min"]
+            ):
+                parts[0].metadata["indexable"] = False
 
         child_seq = 0
         ref_seq = 0

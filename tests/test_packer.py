@@ -131,12 +131,28 @@ def test_table_split_repeats_header_and_stays_reconstructable():
 def test_short_noise_chunk_kept_but_not_indexable():
     """版式残渣（``..``、``NER:``）保留原文以保证可重建，但不进索引。"""
 
-    blocks = [_block(1, ".."), _block(2, "reasonable paragraph content " * 5)]
+    blocks = [_block(1, ".."), _block(2, "reasonable paragraph content " * 10)]
     children = pack_children(blocks, CFG)
     noise = next(c for c in children if c.content.strip() == "..")
     normal = next(c for c in children if c.content.startswith("reasonable"))
     assert noise.metadata["indexable"] is False
     assert normal.metadata["indexable"] is True
+
+
+def test_standalone_short_paragraph_kept_but_not_indexable():
+    """独立成段且短于 child_min 的正文：保留原文（可重建），但不进索引。"""
+
+    short_text = "作者姓名与单位信息，这一段很短，仅用于测试短段过滤规则。" * 2
+    long_text = "这是一段足够长的正文，包含检索需要的内容。" * 12
+    assert len(short_text) < CFG["child_min"]
+    assert len(long_text) >= CFG["child_min"]
+    blocks = [_block(1, short_text), _block(2, long_text)]
+    children = pack_children(blocks, CFG)
+    short = next(c for c in children if c.content == short_text.strip())
+    long = next(c for c in children if c.content == long_text.strip())
+    assert short.metadata["indexable"] is False
+    assert long.metadata["indexable"] is True
+    assert reconstruct_block([short]) == short_text.strip()
 
 
 def test_chunk_uid_unique_across_corpus():

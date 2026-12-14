@@ -64,6 +64,7 @@ class _FabricatingLLM(BaseLLM):
 
 def _runtime(tmp_path, llm=None, settings=None):
     active = settings or load_config()
+    active.embedding.provider = "hash"
     active.llm.max_retries = 0  # 测试里不等退避
     cache = LLMResponseCache(tmp_path / "llm_cache.json")
     return build_runtime(settings=active, llm=llm or _EchoLLM(), cache=cache)
@@ -109,6 +110,7 @@ def test_hybrid_kg_with_empty_graph_is_marked_not_ready(tmp_path):
 def test_parent_switch_does_not_change_children(tmp_path):
     on = _runtime(tmp_path / "on").answer_question(QUESTION, mode="hybrid", top_k=5)
     off_settings = load_config()
+    off_settings.embedding.provider = "hash"
     off_settings.retrieval.parent_context.enabled = False
     off_settings.llm.max_retries = 0
     off = build_runtime(

@@ -15,11 +15,17 @@ class VectorSearcher:
         self.embedder = embedder
         self.store = store
 
-    def search(self, query: str, top_k: int = 5) -> list[RetrievalResult]:
+    def search(
+        self,
+        query: str,
+        top_k: int = 5,
+        *,
+        paper_id: str | None = None,
+    ) -> list[RetrievalResult]:
         if not query.strip():
             return []
         vector = self.embedder.encode([query])[0]
-        hits = self.store.search(vector, top_k)
+        hits = self.store.search(vector, top_k, paper_id=paper_id)
         results: list[RetrievalResult] = []
         for rank, (chunk, score) in enumerate(hits, start=1):
             results.append(
@@ -36,9 +42,12 @@ class VectorSearcher:
                         "section": chunk.section,
                         "page": chunk.page,
                         "block_type": chunk.block_type.value,
+                        "paper_title": chunk.metadata.get("paper_title"),
+                        "caption_text": chunk.metadata.get("caption_text"),
                         "retrieval_path": "vector",
                         # FIX-4：父块关联必须随命中带上来，否则 expand_to_parents 拿不到上下文
                         "parent_id": chunk.metadata.get("parent_id"),
+                        "section_path": list(chunk.metadata.get("section_path") or []),
                     },
                 )
             )
@@ -59,10 +68,11 @@ def vector_search(
     query: str,
     top_k: int = 5,
     searcher: VectorSearcher | None = None,
+    paper_id: str | None = None,
 ) -> list[RetrievalResult]:
     """向量语义检索。Stage 0 的默认实现是哈希向量，不是正式语义模型。"""
 
     active = searcher or _default_searcher
     if active is None:
         raise RetrievalError("向量索引未配置。当前阶段没有正式向量库。")
-    return active.search(query, top_k)
+    return active.search(query, top_k, paper_id=paper_id)

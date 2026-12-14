@@ -78,3 +78,16 @@ def collect_contexts(matches: Sequence[Matched]) -> list[tuple[int, Chunk, int]]
         parent, hits = ordered.get(item.context_index, (item.parent, 0))
         ordered[item.context_index] = (parent, hits + 1)
     return [(number, parent, hits) for number, (parent, hits) in sorted(ordered.items())]
+
+
+def section_path_text(chunk: Chunk | None) -> str:
+    """只返回章节路径文本；供提示词给模型“现在在论文哪一节”的定位，不带正文。"""
+
+    if chunk is None:
+        return ""
+    path = chunk.metadata.get("section_path") or []
+    if isinstance(path, str):
+        return path.strip()
+    if isinstance(path, Iterable):
+        return " > ".join(str(item).strip() for item in path if str(item).strip())
+    return ""
