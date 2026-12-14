@@ -1048,3 +1048,92 @@ answer_question(question, mode, top_k)
 
 **结论：S21 COMPLETE（运行时通道部分）。** 计划文档里同名的「抽取层 S21」仍未开始，
 S22 的 P002 全量试跑可以进入，但需先解决限流节奏与「真实模型拒答」这两条质量风险。
+
+---
+
+## S22 P002 端到端试跑（2026-12-14）
+
+对象：**P002 = Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks（Lewis et al., 2021）**，
+216 行结构清晰（2 Methods / 3 Experiments / 4 Results），适合作单篇试跑。
+
+### 准入检查（只做必要项，不重复 S19–S21 全量验收）
+
+| 项 | 实测 |
+| --- | --- |
+| ACTIVE 切块版本 | `v3`；全库 6423 子块 / 1372 父块 |
+| P002 在 ACTIVE 中 | 212 子块（paragraph 119 / reference_entry 68 / table 11 / table_caption 7 / figure_caption 4 / formula 3）、51 父块 |
+| P002 可检索子块 | **140**（118 paragraph + 11 table + 7 table_caption + 4 figure_caption）；68 引用条目、3 公式不进索引 |
+| 父块关联 | 可检索子块缺父块 **0 / 140** |
+| `page` | 140/140 为 `None`（切块产物本身无页码，S19 已记录） |
+| 向量索引 | 4412 条，P002 140；块类型与可检索集一致 |
+| BM25 | 4412 条，P002 140 |
+| LLM 通道 | `glm-4.7-flash`、temperature 0.2、timeout 60s；Key 由 `.env` 加载（只判存在） |
+| 正式缓存 | 1 条历史真实响应（93 字符，`insufficient_evidence`）——**无替身假答案** |
+
+### 检索层探针（不花 API 额度）
+
+同一问题在「不点题名」与「点名论文」两种问法下的 P002 占比：
+
+| 问句 | 模式 | P002 命中 | 实际给到的章节 |
+| --- | --- | --- | --- |
+| 数据集（中文，无题名） | vector / hybrid | **1/5** | A Implementation Details / 1 Introduction(其他论文) / … |
+| 数据集（英文） | vector / hybrid | **0/5** | 全是 P001（DPR）的章节，含 Acknowledgments |
+| 数据集（点名题名） | hybrid | 5/5 | 含 `3.1`，但同题在 vector 下给 `4.1`+`A`+`1 Introduction` |
+| 方法使用（点名题名） | hybrid | 5/5 | 标题块 / `4.4` / `D` / `4.5` —— **应有 `2.2 DPR` / `2.3 BART`，0/2 命中** |
+| 评价指标（点名题名） | vector | 4/5 | `B Human Evaluation` / 标题块 / **`9.1 Infrastructure Graph`** |
+| 实验结论（点名题名） | hybrid | 4/5 | `4.1`（命中）+ 标题块 + `4.4 Organizer`(其他论文) + Acknowledgments |
+
+根因（两条，都是设计层而非笔误）：
+
+1. 每个子块的索引文本都前缀**完整论文标题（且重复两次）**：`标题 > 标题 > 章节 > 原文`。
+   BM25 因此被题名词淹没——点名题名后任意 P002 块都能进前五，章节相关度反而下降。
+2. 向量是**确定性哈希**（64 维，非语义），既无跨语言能力也无同义泛化；中文问句只能靠问句里的
+   拉丁术语（`RAG-Sequence`）碰巧命中，英文问句反而被 P001 整篇占满。
+
+附带发现：**53 字符的作者名残片 `P002:c0001`（"Patrick Lewis…, Ethan Perez…,"）仍可被检索并排第 1**，
+说明短残渣过滤阈值偏松（S11 的 `filter_indexable` 只挡了 98 条标题/残渣）。
+
+### 真实调用（5 问 × `hybrid` × 父块开启，串行）
+
+调用总量（日志按 `model=glm-4.7-flash` 过滤，本轮窗口）：**真实请求 67 次** ——
+429 **47**、超时 **10**、空正文 **3**、成功拿到正文 **7**；缓存命中 **1**（Q3 第二次调用）。
+
+| # | 类型 | 尝试 | 最终状态 | 命中(P002) | 引用 | 评价 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Q1 | 研究方法（RAG-Sequence vs RAG-Token） | 4 轮 15 次 | `error` / `rate_limited` | 5/5 | 无 | **RUNTIME_ERROR**（全程被 429 挡住，一次正文都没拿到） |
+| Q2 | 方法使用（检索器/生成器基于什么） | 2 轮 8 次 | `insufficient_evidence` | 5/5 | 无 | **INSUFFICIENT_EVIDENCE**（合规拒答：命中块经离线核对**不含** DPR/BART） |
+| Q3 | 数据集 | 3 轮 11 次 | `answered` | 5/5 | `P002:c0043` | **PARTIAL**：答案正确（NQ/TQA/WQ/CT），但 WQ/CT 不在任何命中块，引用块连数据集名都没有 |
+| Q4 | 评价指标 | 2 轮 6 次 | `answered` | 4/5 | `c0092`, `c0071` | **UNSUPPORTED**：称 ODQA 指标含 `B-1/R-L`（那是生成任务指标），两个引用块无任何指标字样 |
+| Q5 | 实验结论 | 3 轮 7 次 | `answered` | 4/5 | `P002:c0057` | **UNSUPPORTED**：定性结论有据，但「11.8%」不在任何命中块（在未召回的 `c0058`），引用块也不含该数字 |
+
+分类汇总：`CORRECT 0 / PARTIAL 1 / UNSUPPORTED 2 / INCORRECT 0 / INSUFFICIENT_EVIDENCE 1 / FALSE_REFUSAL 1 / RUNTIME_ERROR 1`
+（`FALSE_REFUSAL` 是 Q3 的第 2 轮：同一份证据、同一提示词，这一轮拒答、下一轮答对 → 拒答不稳定，非稳定特征）。
+样本 5 题，只能算初步验证，不能当统计结论。
+
+### 本轮修复（3 处程序/配置 + 1 处提示词）
+
+| # | 问题 | 证据 | 修改 |
+| --- | --- | --- | --- |
+| 1 | **`max_tokens` 与推理模型不匹配**（3/5 首轮失败的直接原因） | 同一提示词：2000 → `finish_reason=length`、`reasoning_tokens=1994`、正文 **0 字符**；4000 → `stop`、正文 611；6000 → `stop`、`reasoning_tokens=1455`；但 4000 下仍出现过截断 | `llm.max_tokens` 8000（`config.yaml` / `settings.py` / `llm_client.py` 默认值同步）；空正文异常带 `finish_reason` 与 `reasoning_tokens`，`finish_reason=length` 不再与「模型真空回答」混为一谈 |
+| 2 | **429 退避节奏不合理** | 429 为服务端拥塞 `{"code":"1305","message":"该模型当前访问量过大"}`，响应头**无 `Retry-After`**；1s/2s/3s 逐级重试在 4 次内全部失败 | `max_retries` 3、`retry_base_delay` 10.0、`retry_max_delay` 60.0（10/20/40s，仍为有限重试，最坏累计 70s） |
+| 3 | **提示词未约束「数字落地」** | Q5 写出 `11.8%` 而引用块不含该数字 | `PROMPT_VERSION` → `qa-answer-v3-strict-number`：数字/指标/结论须在所引 EVIDENCE 原文中逐字可见；有直接依据必须作答。**实测未能阻止泄漏**（Q5 在 v3 下仍复现），故列为后续任务 |
+| 4 | 空正文不可诊断 | 首轮 3 次 `empty_response` 无法区分截断与真拒答 | 新增 `_empty_hint()` 与 2 项测试 |
+
+**没有做的事**（按本轮边界）：未改语料、未重建切块/索引、未动图谱、未放宽引用校验、未降 `top_k`。
+
+### 未解决（后续任务；任一项动手前须先报告）
+
+1. **引用保真度**（最严重）：模型用参数记忆补全数字/指标，引用 ID 合法但不支撑结论。
+   `validate_citations` 只验「id 存在且指向子块」，抓不到语义不支撑。可行方向：
+   ① 数字/指标落地检查（答案中的数字必须出现在所引块原文）；② 生成侧逐句引用；③ 引入小模型做支撑判定。
+2. **检索相关性**：题名淹没 + 哈希向量无语义 + 跨语言缺失。需语义 embedding（S23/S24）与索引文本重配权，
+   后者**必须重建索引**，本轮禁止。
+3. **短残渣入库**（53 字符作者片排第 1）：需收紧 `filter_indexable` 阈值，同样**必须重建索引**。
+4. **429 拥塞**非本机可解：批量试跑只能串行 + 长间隔，或换额度/模型。
+
+### 结论
+
+**S22_COMPLETE_WITH_WARNINGS**：端到端链路（检索 → 父块上下文 → Prompt → 真实 LLM → 解析 →
+引用校验 → `AnswerResult` → 运行状态）跑通且失败可结构化归因；但 P002 单篇问答的**引用保真度不达标**
+（3/5 有据可查的回答里，引用均存在程度不同的不支撑），检索相关性也受占位向量拖累。
+不满足 `S22_COMPLETE`（关键回答与引用质量达到预期）。

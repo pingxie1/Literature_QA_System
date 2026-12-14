@@ -354,6 +354,10 @@ E:/anaconda/python.exe -m pytest tests/test_search_parent.py tests/test_pipeline
 
 ### S22 · P002 试跑与抽样
 
+> **注意（2026-12-14 补记）**：本节是**抽取层**的 P002 抽样（实体/关系 P/R、Wilson 区间）。
+> 运行时问答层的 P002 端到端试跑已单独完成，记录在 `PRE_IMPL_BASELINE.md` S22 节。
+> 两者不要互相替代：运行层已实测（341 passed + 真实 API），抽取层尚未开始。
+
 ```bash
 E:/anaconda/python.exe scripts/extract_graph.py --paper P002   # 含 LLM
 ```

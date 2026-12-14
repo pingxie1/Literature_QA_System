@@ -41,14 +41,15 @@ class LLMConfig(BaseModel):
     model_name: str | None = None
     base_url: str | None = None
     temperature: float = 0.2
-    max_tokens: int = 2000
+    #: 推理模型需要给 reasoning 留额度：2000 会被吃光导致正文为空（S22 实测）
+    max_tokens: int = 8000
     api_key: str | None = None
     timeout_seconds: float = 60.0
     #: 限流 / 超时 / 网络 / 5xx 的最大重试次数（不含首次调用）；认证与格式错误不重试
-    max_retries: int = 2
+    max_retries: int = 3
     #: 退避基数（秒）：第 n 次重试等待 base * 2^(n-1)，封顶 retry_max_delay
-    retry_base_delay: float = 1.0
-    retry_max_delay: float = 8.0
+    retry_base_delay: float = 10.0
+    retry_max_delay: float = 60.0
 
 
 class VectorStoreConfig(BaseModel):

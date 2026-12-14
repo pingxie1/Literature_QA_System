@@ -16,13 +16,18 @@ llm:
   base_url: https://open.bigmodel.cn/api/paas/v4
   # API key 不写入配置文件，在 .env 中填写 LLM_API_KEY
   temperature: 0.2
-  max_tokens: 2000
+  # 推理模型：reasoning 会吃掉额度。实测同一提示词 1455 / 1717 / 1994 个 reasoning token，
+  # 且出现过 4000 仍被截断（finish_reason=length、正文 0 字符）。取 8000 留余量。
+  # 见 PRE_IMPL_BASELINE.md S22 节。
+  max_tokens: 8000
   timeout_seconds: 60
   # 限流 / 超时 / 网络 / 5xx 的最大重试次数（认证与响应格式错误不重试）
-  max_retries: 2
+  # 实测 429 为服务端拥塞（code 1305），无 Retry-After，1s/2s/3s 退避全部失败；
+  # 改为 10s/20s/40s（最坏累计 70s），仍为有限重试。
+  max_retries: 3
   # 指数退避：第 n 次重试等待 base * 2^(n-1)，封顶 max
-  retry_base_delay: 1.0
-  retry_max_delay: 8.0
+  retry_base_delay: 10.0
+  retry_max_delay: 60.0
 
 vector_store:
   provider: null

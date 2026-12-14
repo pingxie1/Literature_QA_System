@@ -579,3 +579,27 @@ LLMResponseCache(path=None, *, enabled=True, max_entries=500).get / put / clear
 | `llm_called` / `llm_status` / `llm_attempts` / `llm_latency_ms` | 是否真的发了请求及其结果 |
 | `cache_hit` | 是否命中响应缓存（命中时 `llm_called=False`） |
 | `degraded` / `failure_reason` | 降级原因（模型失败，或 `hybrid_kg` 但图谱不可用），已脱敏 |
+
+### 提示词版本与硬约束（S22 定稿）
+
+`PROMPT_VERSION = "qa-answer-v3-strict-number"`（缓存键含此值，改渲染必须升版本）。
+
+在 v2 的 Evidence/Context 分区之上，v3 追加三条约束（对应 S22 实测的两种失败模式）：
+
+1. 回答中的每个数字、指标名和实验结论，必须能在**所引用的那条 EVIDENCE 原文**里逐字找到；
+2. `evidence_ids` 里每个 id 必须真正支撑它对应的事实；
+3. 只有 EVIDENCE 完全没有涉及该问题时才用 `insufficient_evidence`；有直接依据必须作答。
+
+**实测边界**：v3 生效后，模型仍会用参数记忆补出证据里没有的数字（`11.8%`）并把引用指到不含该数字的块。
+提示词层挡不住这种泄漏，必须在生成侧或校验侧增加「数字/指标落地检查」（见 `PRE_IMPL_BASELINE.md` S22）。
+
+### 生成参数与限流（S22 实测值）
+
+| 配置 | 值 | 依据 |
+| --- | --- | --- |
+| `llm.max_tokens` | **8000** | 推理模型：2000 时 `finish_reason=length`、1994 token 全给 reasoning、正文 0 字符；4000 仍偶发截断；6000 正常（reasoning 1455） |
+| `llm.max_retries` | **3** | 共 4 次尝试，仍为有限重试 |
+| `llm.retry_base_delay` / `retry_max_delay` | **10.0 / 60.0** | 429 是服务端拥塞（`code 1305`，**无 `Retry-After`**），1s/2s/3s 退避必失败；实测按 10/20/40s 才偶有成功 |
+
+空正文异常消息带 `finish_reason=…, reasoning_tokens=…`（`_empty_hint`），不含任何凭据；
+`finish_reason=length` 即额度耗尽，不是模型拒答。

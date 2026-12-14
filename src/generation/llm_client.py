@@ -95,7 +95,7 @@ class OpenAICompatibleLLM(BaseLLM):
         base_url: str | None,
         model_name: str | None,
         temperature: float = 0.2,
-        max_tokens: int = 2000,
+        max_tokens: int = 8000,
         timeout_seconds: float = 60.0,
     ) -> None:
         self.api_key = api_key
@@ -151,8 +151,28 @@ class OpenAICompatibleLLM(BaseLLM):
         except (KeyError, IndexError, TypeError):
             raise LLMResponseError("在线大模型返回格式无法识别。") from None
         if not isinstance(text, str) or not text.strip():
-            raise LLMEmptyResponseError("在线大模型返回空内容。")
+            raise LLMEmptyResponseError(f"在线大模型返回空内容{_empty_hint(raw)}。")
         return text
+
+
+def _empty_hint(raw: dict) -> str:
+    """空正文的原因提示：``finish_reason=length`` 说明额度被耗尽（推理模型常见）。
+
+    只拼状态字段，不含请求头、密钥或正文。
+    """
+
+    try:
+        choice = raw["choices"][0]
+        finish = choice.get("finish_reason")
+        usage = raw.get("usage") or {}
+        reasoning = (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
+    except (KeyError, IndexError, TypeError):
+        return ""
+    parts = [f"finish_reason={finish}"] if finish else []
+    if reasoning:
+        parts.append(f"reasoning_tokens={reasoning}")
+        parts.append(f"max_tokens={usage.get('completion_tokens')}")
+    return f"（{'，'.join(parts)}）" if parts else ""
 
 
 def _http_error(code: int) -> Exception:

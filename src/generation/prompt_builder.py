@@ -20,7 +20,7 @@ from src.retrieval.parent import collect_contexts
 from src.schemas.retrieval import Matched, RetrievalResult
 
 #: 提示词模板版本（缓存键组成项）。改渲染格式必须同步 +1。
-PROMPT_VERSION = "qa-answer-v2-evidence-context"
+PROMPT_VERSION = "qa-answer-v3-strict-number"
 
 _SENTENCE_ENDS = "。！？.!?;；"
 _TRUNCATION_NOTE = "[上下文按 parent_max_chars={limit} 截断]"
@@ -54,7 +54,12 @@ def build_prompt(
         f"EVIDENCE_COUNT: {len(matched)}",
         "EVIDENCE（唯一可引用区域）：下面每条是一段检索到的子块原文，方括号内是它的 evidence id。",
         "事实性结论只能来自 EVIDENCE。不能补充证据之外的文献、页码或实验结论。",
-        "如果 EVIDENCE 不足以回答，status 必须是 insufficient_evidence，答案写明无法确定。",
+        # S22 实测：模型会用参数记忆补出证据里没有的数字（11.8%），引用却指向不含该数字的块；
+        # 也会在证据已给出直接依据时拒答。两条约束分别收口这两种失败模式。
+        "回答中的每个数字、指标名和实验结论，都必须能在你所引用的那条 EVIDENCE 原文里逐字找到；找不到就不要写。",
+        "evidence_ids 里的每个 id 必须真正支撑它对应的事实，不要用一条证据支撑它没有提到的内容。",
+        "只有 EVIDENCE 完全没有涉及该问题时，才用 insufficient_evidence；"
+        "EVIDENCE 已给出直接依据时必须据此作答并引用对应 id。",
         "输出一个 JSON 对象，键为 answer、evidence_ids、status。",
         "evidence_ids 只能从 EVIDENCE 的方括号 id 中选择。",
         "",

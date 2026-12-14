@@ -17,7 +17,7 @@ from src.exceptions import (
     LLMTimeoutError,
 )
 from src.generation.llm_channel import LLMChannel, LLMStatus, scrub
-from src.generation.llm_client import BaseLLM, OpenAICompatibleLLM, _http_error
+from src.generation.llm_client import BaseLLM, OpenAICompatibleLLM, _empty_hint, _http_error
 
 MESSAGES = [{"role": "user", "content": "问题：DPR 用了什么数据集？"}]
 
@@ -194,3 +194,27 @@ def test_client_error_message_has_no_key():
     with pytest.raises(GenerationError) as info:
         client.generate(MESSAGES)
     assert "shouldnotappear" not in str(info.value)
+
+
+def test_empty_hint_names_truncation_and_reasoning_tokens():
+    """空正文要能看出是「额度被 reasoning 吃光」而不是模型真空回答。"""
+
+    hint = _empty_hint(
+        {
+            "choices": [{"finish_reason": "length", "message": {"content": ""}}],
+            "usage": {
+                "completion_tokens": 2000,
+                "completion_tokens_details": {"reasoning_tokens": 1994},
+            },
+        }
+    )
+    assert "finish_reason=length" in hint
+    assert "reasoning_tokens=1994" in hint
+    # 提示里不能出现任何凭据特征
+    assert "sk-" not in hint and "Bearer" not in hint and "Authorization" not in hint
+
+
+def test_empty_hint_tolerates_missing_usage():
+    assert _empty_hint({}) == ""
+    assert _empty_hint({"choices": []}) == ""
+    assert "finish_reason=stop" in _empty_hint({"choices": [{"finish_reason": "stop"}]})
