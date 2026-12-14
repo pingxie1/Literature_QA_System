@@ -17,6 +17,8 @@ storage/logs/*
 
 models/embedding/*
 !models/embedding/.gitkeep
+models/reranker/*
+!models/reranker/.gitkeep
 
 data/raw/*
 !data/raw/.gitkeep

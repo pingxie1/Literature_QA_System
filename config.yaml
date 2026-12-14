@@ -4,8 +4,9 @@ project:
 
 embedding:
   provider: local
-  model_name: null
-  model_path: null
+  model_name: bge-m3
+  # 本地权重目录（models/ 已在 .gitignore 里，不入库）；缺失即拒绝启动
+  model_path: models/embedding/bge-m3
   batch_size: 16
   max_length: 512
   hash_dimension: 64
@@ -59,7 +60,7 @@ retrieval:
   # BGE reranker：默认关闭；打开后向量/BM25 各取 candidate_k 条融合再重排
   rerank:
     enabled: false
-    model_path: null
+    model_path: models/reranker/bge-reranker-v2-m3
     candidate_k: 30
     max_length: 512
     batch_size: 16
