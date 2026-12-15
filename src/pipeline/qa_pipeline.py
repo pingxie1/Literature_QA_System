@@ -29,6 +29,7 @@ from src.knowledge_graph.status import KGCapability, kg_capability
 from src.logging_utils import get_logger
 from src.paths import PAPERS_META_DIR, VECTOR_DB_DIR
 from src.retrieval.bm25_search import BM25Searcher, bm25_search
+from src.retrieval.query_expand import expand_query_for_retrieval
 from src.retrieval.entity_matcher import EntityMatcher, match_entities
 from src.retrieval.graph_search import graph_search
 from src.retrieval.index_text import filter_indexable, render_index_text
@@ -226,9 +227,11 @@ class QAPipeline:
         rerank_cfg = self.settings.retrieval.rerank
         rerank_enabled = rerank_cfg.enabled and self.reranker is not None
         fetch_k = max(top_k, rerank_cfg.candidate_k) if rerank_enabled else top_k
+        # 仅扩展检索/重排查询；用户原题与 LLM prompt 仍用 question。
+        search_query = expand_query_for_retrieval(question)
         lists = [
             vector_search(
-                question,
+                search_query,
                 fetch_k,
                 searcher=self.vector_searcher,
                 paper_id=paper_id,
@@ -237,18 +240,18 @@ class QAPipeline:
         if mode in {"hybrid", "hybrid_kg"}:
             lists.append(
                 bm25_search(
-                    question,
+                    search_query,
                     fetch_k,
                     searcher=self.bm25_searcher,
                     paper_id=paper_id,
                 )
             )
         if mode == "hybrid_kg":
-            entities = match_entities(question, matcher=self.entity_matcher)
+            entities = match_entities(search_query, matcher=self.entity_matcher)
             lists.append(
                 graph_search(
                     entities,
-                    question,
+                    search_query,
                     client=self.graph_client,
                     top_k=top_k,
                     max_hops=self.settings.retrieval.graph_max_hops,
@@ -260,7 +263,7 @@ class QAPipeline:
         deduped = deduplicate_results(fused)
         if rerank_enabled:
             assert self.reranker is not None
-            deduped = rerank_results(question, deduped, self.reranker)
+            deduped = rerank_results(search_query, deduped, self.reranker)
         # top_k 不降额（FIX-4 第 5 条）：子块仍是主单位，token 增量由 parent_max_chars 控制。
         top = deduped[:top_k]
         return expand_to_parents(top, self.parents, self.settings.retrieval.parent_context)
