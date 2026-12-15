@@ -35,7 +35,13 @@ _METRIC = re.compile(
     re.IGNORECASE,
 )
 _SENTENCE_SPLIT = re.compile(r"(?<=[。！？!?；])\s*|\n+|(?<=\.)\s+(?=\S)")
+_LEADING_INLINE_CITATIONS = re.compile(
+    r"^\s*((?:\[[^\[\]\n]*:[^\[\]\n]*\][ \t]*)+)"
+)
 _BARE_CHUNK_ID = re.compile(r"[A-Za-z0-9_]+:(?:c|r)\d+")
+_ID_TOKEN = re.compile(
+    r"(?:vector|bm25|graph):[^\s\[\],，;；。]+|[A-Za-z0-9_]+:(?:c|r)\d+"
+)
 
 
 def _children(evidence: Sequence[Matched | RetrievalResult]) -> list[RetrievalResult]:
@@ -118,22 +124,103 @@ def _supported(atom: str, evidence_text: str, *, is_number: bool) -> bool:
     return re.search(pattern, haystack) is not None
 
 
+def _split_with_citation_tail(text: str) -> list[str]:
+    """切句，并把紧跟在句末之后的内联引用归回前一句。
+
+    模型常把 ``[vector:P002:c0045]`` 放在句号之后。按句校验时，如果把这个
+    引用切成下一句的开头或一个无内容的句子，前一句就会失去自己的证据边界。
+    这里把句末之后、下一句正文之前的引用归回前一句。
+    """
+
+    merged: list[str] = []
+    for segment in _SENTENCE_SPLIT.split(text):
+        if not segment.strip():
+            continue
+        # 句号后的引用会被切成下一段的开头；把它移回前一句，作为前一句
+        # 的证据归属，而不是让下一句「继承」上一句的引用。
+        leading = _LEADING_INLINE_CITATIONS.match(segment)
+        if leading and merged:
+            merged[-1] = f"{merged[-1].rstrip()} {leading.group(1).strip()}"
+            segment = segment[leading.end() :]
+            if not segment.strip():
+                continue
+        citation_only = not _INLINE_ID.sub("", segment).strip()
+        if citation_only and merged:
+            merged[-1] = f"{merged[-1].rstrip()} {segment.strip()}"
+        else:
+            merged.append(segment)
+    return merged
+
+
+def _sentence_inline_ids(
+    sentence: str,
+    by_id: dict[str, RetrievalResult],
+    allowed_ids: Sequence[str],
+    evidence: Sequence[RetrievalResult],
+) -> list[str]:
+    """提取一句话里能解析到「已声明检索证据」的内联引用。"""
+
+    allowed = set(allowed_ids)
+    found: list[str] = []
+    for raw in _INLINE_ID.findall(sentence):
+        candidate = raw.strip()
+        pieces = [candidate]
+        if candidate.startswith("[") and candidate.endswith("]"):
+            inner = candidate[1:-1].strip()
+            # 兼容模型把多个 id 写进同一对括号的格式：
+            # [vector:P002:c0045, vector:P002:c0046]
+            tokens = _ID_TOKEN.findall(inner)
+            if tokens:
+                pieces = tokens
+            else:
+                pieces = [inner]
+        for piece in pieces:
+            resolved = _resolve_id(piece.strip(), by_id, evidence)
+            if resolved in allowed and resolved not in found:
+                found.append(resolved)
+    return found
+
+
 def _grounded_sentences(
     text: str,
     evidence_text: str,
+    *,
+    by_id: dict[str, RetrievalResult] | None = None,
+    allowed_ids: Sequence[str] | None = None,
+    evidence: Sequence[RetrievalResult] | None = None,
 ) -> tuple[str, list[str], list[str]]:
-    """删除含未落地数字/指标的句子，返回（剩余正文、保留句、未落地原子）。"""
+    """删除含未落地数字/指标的句子，返回（剩余正文、保留句、未落地原子）。
+
+    有内联引用的回答按句使用该句引用的子块做落地校验；没有内联引用的旧式
+    回答保持原来的全局校验，避免把历史输出直接降级成拒答。
+    """
 
     kept: list[str] = []
     dropped: list[str] = []
     unsupported: list[str] = []
-    for sentence in _SENTENCE_SPLIT.split(text):
-        if not sentence.strip():
-            continue
+    sentences = (
+        _split_with_citation_tail(text)
+        if by_id is not None and allowed_ids is not None and evidence is not None
+        else [sentence for sentence in _SENTENCE_SPLIT.split(text) if sentence.strip()]
+    )
+    inline_by_sentence: list[list[str]] = []
+    if by_id is not None and allowed_ids is not None and evidence is not None:
+        inline_by_sentence = [
+            _sentence_inline_ids(sentence, by_id, allowed_ids, evidence)
+            for sentence in sentences
+        ]
+    for index, sentence in enumerate(sentences):
+        inline_ids = inline_by_sentence[index] if inline_by_sentence else []
+        # 只有整篇回答至少有一处有效内联引用时，才启用逐句证据边界。
+        # 逐句无引用的句子仍以已声明的全部证据作兜底，保证旧模型输出兼容。
+        if inline_ids:
+            sentence_evidence = "\n".join(by_id[item].content for item in inline_ids)
+        else:
+            sentence_evidence = evidence_text
         missing = [
             surface
             for surface, is_number in _atoms(sentence)
-            if not _supported(surface, evidence_text, is_number=is_number)
+            if not _supported(surface, sentence_evidence, is_number=is_number)
         ]
         if missing:
             dropped.append(sentence.strip())
@@ -183,7 +270,13 @@ def validate_citations(
         )
 
     evidence_text = "\n".join(by_id[evidence_id].content for evidence_id in kept_ids)
-    answer_text, dropped, unsupported = _grounded_sentences(answer.answer, evidence_text)
+    answer_text, dropped, unsupported = _grounded_sentences(
+        answer.answer,
+        evidence_text,
+        by_id=by_id,
+        allowed_ids=kept_ids,
+        evidence=evidence,
+    )
     if unsupported:
         warnings.append(
             "删除未在所引证据中出现的数字/指标: " + "、".join(unsupported)
