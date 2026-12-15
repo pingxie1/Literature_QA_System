@@ -80,6 +80,9 @@ chunking:
   parent_min: 300
   # 低于此长度的子块保留原文但不进索引（均为 “..”、“NER:/u201d 这类版式残渣）
   min_indexable_chars: 180
+  # S30：正文区短段落若为完整句且含实体/技术锚点（缩写、数字、公式、句中专名），
+  # 达到此长度即可进索引；附录/脚注/作者单位/邮箱/URL 仍排除
+  substantive_short_min_chars: 90
 
 extraction:
   evidence:

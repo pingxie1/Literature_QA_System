@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 
 from src.chunking.splitter import split_sentences
 from src.schemas.chunk import BlockType, Chunk
@@ -43,6 +44,46 @@ LINE_TYPES = frozenset(
 
 #: 表 ↔ 段落之间是强边界，父块不得跨越
 _STRONG_PAIR = (BlockType.TABLE, BlockType.PARAGRAPH)
+
+
+def is_substantive_short_paragraph(
+    content: str,
+    zone: str | None,
+    *,
+    min_chars: int = 90,
+) -> bool:
+    """正文区短段落是否属于「可索引的实质内容」（S30）。
+
+    只对正文区的独立/短段落做例外放行：必须达到 ``min_chars``、有句末标点、
+    含足够英文词与实体/技术锚点（缩写、数字、公式或句中大写专名），
+    且不是邮箱/URL/作者单位/版式残片。附录与脚注仍按旧规则不进索引。
+    """
+
+    if zone != "body":
+        return False
+    text = (content or "").strip()
+    if len(text) < min_chars:
+        return False
+    if "@" in text or "http" in text.lower():
+        return False
+    if text[-1] not in ".!?:":
+        return False
+    if not (text[0].isupper() or text[0] in "$•-–—" or text[0].isdigit()):
+        return False
+    words = re.findall(r"[A-Za-z]{2,}", text)
+    if len(words) < 6 or sum(1 for word in words if word.islower()) < 3:
+        return False
+    tokens = text.split()
+    has_proper_mid = any(
+        len(token) > 1 and token[0].isupper() and token[1:].islower()
+        for token in tokens[1:]
+    )
+    return bool(
+        re.search(r"[A-Z]{2,}", text)
+        or "$" in text
+        or re.search(r"\d", text)
+        or has_proper_mid
+    )
 
 
 def _content_hash(text: str) -> str:
@@ -133,6 +174,7 @@ def _cfg(config: dict) -> dict:
         "parent_min": parent_min,
         "min_indexable_chars": pick("min_indexable_chars", 180),
         "min_indexable_chars_structured": pick("min_indexable_chars_structured", 60),
+        "substantive_short_min_chars": pick("substantive_short_min_chars", 90),
     }
 
 
@@ -168,9 +210,16 @@ class _ChildPacker:
         threshold = self.cfg["min_indexable_chars"]
         if block_type in {BlockType.TABLE, BlockType.TABLE_CAPTION, BlockType.FIGURE_CAPTION}:
             threshold = self.cfg["min_indexable_chars_structured"]
-        indexable = (
-            block_type in INDEXABLE_TYPES
-            and len(content.strip()) >= threshold
+        substantive_short = (
+            block_type is BlockType.PARAGRAPH
+            and is_substantive_short_paragraph(
+                content,
+                block.get("zone"),
+                min_chars=self.cfg["substantive_short_min_chars"],
+            )
+        )
+        indexable = block_type in INDEXABLE_TYPES and (
+            len(content.strip()) >= threshold or substantive_short
         )
         uid = _chunk_uid(
             self.paper_id,
@@ -430,6 +479,11 @@ class _ChildPacker:
                 and parts[0].block_type is BlockType.PARAGRAPH
                 and int(parts[0].metadata.get("overlap_prefix_chars", 0)) == 0
                 and len(parts[0].content.strip()) < self.cfg["child_min"]
+                and not is_substantive_short_paragraph(
+                    parts[0].content,
+                    parts[0].metadata.get("zone"),
+                    min_chars=self.cfg["substantive_short_min_chars"],
+                )
             ):
                 parts[0].metadata["indexable"] = False
 

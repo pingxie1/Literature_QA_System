@@ -32,6 +32,22 @@ VECTOR_DB_DIR = STORAGE_DIR / "vector_db"
 CACHE_DIR = STORAGE_DIR / "cache"
 LOG_DIR = STORAGE_DIR / "logs"
 
+def vector_index_path(version: str | None = None) -> Path | None:
+    """切块版本对应的向量索引路径（``storage/vector_db/indexes/<version>/``）。
+
+    S30 起新版本索引写到版本化目录，不覆盖旧版 ``storage/vector_db/vector_index.json``；
+    无切块版本（例如测试临时目录）时返回 ``None``，调用方回退旧路径。
+    """
+
+    if version is None:
+        from src.chunking.store import active_version
+
+        version = active_version()
+    if not version:
+        return None
+    return VECTOR_DB_DIR / "indexes" / version / "vector_index.json"
+
+
 FORMAL_DATA_DIRS = (
     RAW_DIR,
     PROCESSED_DIR,

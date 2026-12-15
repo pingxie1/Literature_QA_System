@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from src.chunking.builder import build_chunks_with_parents
-from src.chunking.store import load_artifacts
+from src.chunking.store import active_version, load_artifacts
 from src.config.settings import Settings, load_config
 from src.corpus.loader import load_corpus
 from src.embedding.factory import build_embedder
@@ -409,7 +409,19 @@ def build_runtime(
     chunks = filter_indexable(children)
     index_texts = [render_index_text(chunk) for chunk in chunks]
     embedder = build_embedder(active.embedding)
-    index_path = VECTOR_DB_DIR / "vector_index.json"
+    # S30：切块版本对应的索引写到 indexes/<version>/；基于模块级 VECTOR_DB_DIR 解析，
+    # 测试替换 VECTOR_DB_DIR 时不会串到正式 storage，也仍兼容旧的根目录索引。
+    chunk_version = active_version()
+    versioned = (
+        VECTOR_DB_DIR / "indexes" / chunk_version / "vector_index.json"
+        if chunk_version
+        else None
+    )
+    index_path = (
+        versioned
+        if versioned is not None and versioned.is_file()
+        else VECTOR_DB_DIR / "vector_index.json"
+    )
     expected_manifest = build_index_manifest(
         active.embedding.model_dump(),
         chunks,

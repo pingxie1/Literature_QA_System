@@ -21,7 +21,7 @@ from src.corpus.loader import load_corpus
 from src.embedding.factory import build_embedder
 from src.embedding.vector_store import InMemoryVectorStore, build_index_manifest
 from src.exceptions import CorpusNotReadyError, DependencyError
-from src.paths import PAPERS_META_DIR, VECTOR_DB_DIR
+from src.paths import PAPERS_META_DIR, VECTOR_DB_DIR, vector_index_path
 from src.retrieval.index_text import filter_indexable, render_index_text
 
 
@@ -68,8 +68,9 @@ def main() -> int:
     except DependencyError as exc:
         print(f"向量模型不可用：{exc}")
         return 2
-    VECTOR_DB_DIR.mkdir(parents=True, exist_ok=True)
-    store = InMemoryVectorStore(VECTOR_DB_DIR / "vector_index.json")
+    target = vector_index_path(version) or (VECTOR_DB_DIR / "vector_index.json")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    store = InMemoryVectorStore(target)
     index_texts = [render_index_text(chunk) for chunk in indexed]
     store.manifest = build_index_manifest(
         config.embedding.model_dump(),
@@ -86,7 +87,7 @@ def main() -> int:
         f"切块版本 {version}：{len(chunks)} 块中 {len(indexed)} 块进索引，"
         f"跳过 {skipped}（标题 / 引用条目 / 公式 / 过短残渣）。"
     )
-    print(f"正式索引写入 {created} 条到 {(VECTOR_DB_DIR / 'vector_index.json').relative_to(ROOT)}。")
+    print(f"正式索引写入 {created} 条到 {target.relative_to(ROOT)}（切块版本 {version}）。")
     print("索引文本 = 章节（表格加题注）+ 原文，不含论文标题；存储 content 仍为原文。")
     if config.embedding.provider == "hash":
         print("向量类型：确定性哈希（显式配置 hash，非语义向量，不作为检索效果结论）。")

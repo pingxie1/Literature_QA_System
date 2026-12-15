@@ -127,6 +127,8 @@ class ChunkingConfig(BaseModel):
     min_indexable_chars: int = 180
     #: 表格/题注等结构化块的入索引下限（短题注常是答案锚）
     min_indexable_chars_structured: int = 60
+    #: 正文区短段落按「实质内容」例外入索引的最小长度（S30；仍需完整句与实体锚点）
+    substantive_short_min_chars: int = 90
 
 
 class EvidenceFieldSettings(BaseModel):
@@ -291,6 +293,8 @@ def _validate_ranges(settings: Settings) -> None:
         raise ConfigError("min_indexable_chars 不能为负")
     if chunking.min_indexable_chars_structured < 0:
         raise ConfigError("min_indexable_chars_structured 不能为负")
+    if chunking.substantive_short_min_chars < 0:
+        raise ConfigError("substantive_short_min_chars 不能为负")
     if settings.retrieval.default_mode not in {"vector", "hybrid", "hybrid_kg"}:
         raise ConfigError("retrieval.default_mode 非法")
     if settings.retrieval.fusion_method != "rrf":
