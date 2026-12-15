@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import math
-from pathlib import Path
 from typing import Any
 
 from src.embedding.base import BaseEmbedding
 from src.exceptions import DependencyError
+from src.paths import resolve_project_path
 
 BGE_M3_DIMENSION = 1024
 
@@ -43,7 +43,7 @@ class BGEM3Embedding(BaseEmbedding):
                 "未配置 embedding.model_path，正式检索拒绝启动；"
                 "禁止退回哈希向量。测试请显式使用 provider=hash。"
             )
-        path = Path(self.model_path)
+        path = resolve_project_path(self.model_path)
         if not path.is_dir():
             raise DependencyError(f"BGE-M3 本地模型目录不存在，已停止加载: {path}")
         try:

@@ -6,6 +6,16 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
+
+def resolve_project_path(value: str | Path) -> Path:
+    """把配置里的相对路径固定解析到工程根目录，不随启动 cwd 漂移。"""
+
+    path = Path(value).expanduser()
+    if path.is_absolute():
+        return path
+    return (PROJECT_ROOT / path).resolve()
+
+
 DATA_DIR = PROJECT_ROOT / "data"
 # 兼容旧引用；Mock 数据已删除，此目录不再参与任何流程。
 MOCK_DIR = DATA_DIR / "mock"

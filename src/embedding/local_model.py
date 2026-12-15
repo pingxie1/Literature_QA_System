@@ -5,10 +5,9 @@ Stage 0 不下载、不加载正式模型。未配置路径时 ``load_model`` �
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from src.embedding.base import BaseEmbedding
 from src.exceptions import DependencyError
+from src.paths import resolve_project_path
 
 
 class LocalEmbedding(BaseEmbedding):
@@ -33,7 +32,7 @@ class LocalEmbedding(BaseEmbedding):
             raise DependencyError(
                 "未配置 embedding.model_path。当前阶段不下载正式 Embedding 模型。"
             )
-        path = Path(self.model_path)
+        path = resolve_project_path(self.model_path)
         if not path.exists():
             raise DependencyError(f"本地模型路径不存在，已停止加载: {path}")
         try:

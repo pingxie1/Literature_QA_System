@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from pathlib import Path
 from typing import Any
 
 from src.exceptions import DependencyError, RetrievalError
+from src.paths import resolve_project_path
 from src.retrieval.index_text import render_context_text
 from src.schemas.retrieval import RetrievalResult
 
@@ -37,7 +37,7 @@ class BgeReranker(BaseReranker):
             raise DependencyError(
                 "retrieval.rerank.enabled=true 但未配置 model_path，拒绝假装重排。"
             )
-        path = Path(self.model_path)
+        path = resolve_project_path(self.model_path)
         if not path.is_dir():
             raise DependencyError(f"重排模型本地目录不存在: {path}")
         try:
