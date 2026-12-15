@@ -64,15 +64,37 @@ def _resolve_id(
     return None
 
 
+#: 数字若落在这些标识片段内，不再单独当作裸数字（如 B-1、R@2、3-way）。
+_IDENTIFIER_SPAN = re.compile(
+    r"(?<![A-Za-z0-9])(?:"
+    r"b-\d+|r-\d+|r-l|r@\d+|p@\d+|map@\d+|mrr(?:@\d+)?|ndcg(?:@\d+)?|hit@\d+|"
+    r"f1(?:@\d+)?|bleu(?:-\d+)?|rouge(?:-[a-z0-9]+)?|"
+    r"\d+-way"
+    r")(?![A-Za-z0-9])",
+    re.IGNORECASE,
+)
+
+
+def _mask_spans(text: str, pattern: re.Pattern[str]) -> str:
+    chars = list(text)
+    for match in pattern.finditer(text):
+        for index in range(match.start(), match.end()):
+            chars[index] = " "
+    return "".join(chars)
+
+
 def _atoms(text: str) -> list[tuple[str, bool]]:
     """抽取数字/百分数与指标名。返回 ``(surface, is_number)``，按出现顺序去重。"""
 
     cleaned = _INLINE_ID.sub(" ", text)
     found: list[tuple[int, str, bool]] = []
-    for match in _NUMBER.finditer(cleaned):
-        found.append((match.start(), match.group(0), True))
     for match in _METRIC.finditer(cleaned):
         found.append((match.start(), match.group(0), False))
+    # 先遮住 B-1 / R@2 / 3-way 等标识，再抽裸数字，避免把标识里的数字拆出来。
+    number_text = _mask_spans(cleaned, _IDENTIFIER_SPAN)
+    number_text = _mask_spans(number_text, _METRIC)
+    for match in _NUMBER.finditer(number_text):
+        found.append((match.start(), match.group(0), True))
     found.sort(key=lambda item: item[0])
     seen: set[str] = set()
     atoms: list[tuple[str, bool]] = []
