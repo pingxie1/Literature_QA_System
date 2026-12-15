@@ -109,9 +109,10 @@ def test_legacy_answer_without_inline_citations_keeps_global_union_behavior():
     assert "20" in grounded["answer"]
 
 
-def test_prompt_v5_requires_per_sentence_inline_citations():
-    assert PROMPT_VERSION == "qa-answer-v5-inline-citations"
+def test_prompt_v6_requires_per_sentence_inline_citations():
+    assert PROMPT_VERSION == "qa-answer-v6-direct-citations"
     prompt = build_prompt("问", [_evidence("P001:c0001", "内容。")])[1]["content"]
     assert "每句事实性表述末尾" in prompt
     assert "内联" in prompt
     assert "[vector:P002:c0045]" in prompt
+    assert "直接包含该句的关键事实" in prompt

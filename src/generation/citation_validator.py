@@ -42,6 +42,11 @@ _BARE_CHUNK_ID = re.compile(r"[A-Za-z0-9_]+:(?:c|r)\d+")
 _ID_TOKEN = re.compile(
     r"(?:vector|bm25|graph):[^\s\[\],，;；。]+|[A-Za-z0-9_]+:(?:c|r)\d+"
 )
+#: 多 id 并列引用时用于判断「直接支撑」的锚点：缩写/专名短语/数字与指标。
+#: 只取大写缩写（DPR/BART）、连字符专名（RAG-Sequence）与首字母大写短语（Dense Passage Retriever）。
+_ACRONYM = re.compile(r"\b[A-Z][A-Z0-9]{1,}(?:[-'][A-Za-z0-9]+)*\b")
+_HYPHEN_NAME = re.compile(r"\b[A-Z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+\b")
+_CAP_PHRASE = re.compile(r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+\b")
 
 
 def _children(evidence: Sequence[Matched | RetrievalResult]) -> list[RetrievalResult]:
@@ -181,6 +186,87 @@ def _sentence_inline_ids(
     return found
 
 
+def _anchor_terms(sentence: str, question: str) -> list[str]:
+    """抽取句子的关键事实锚点（专名/缩写/数字/指标），并排除问句本身已含的主题词。"""
+
+    q_norm = normalize_for_match(question or "").casefold()
+    anchors: list[str] = []
+
+    def add(surface: str) -> None:
+        norm = normalize_for_match(surface)
+        if len(norm) < 2:
+            return
+        key = norm.casefold()
+        if q_norm and key in q_norm:
+            return
+        if norm not in anchors:
+            anchors.append(norm)
+
+    for pattern in (_ACRONYM, _HYPHEN_NAME, _CAP_PHRASE):
+        for match in pattern.finditer(sentence):
+            add(match.group(0))
+    for surface, _is_number in _atoms(sentence):
+        add(surface)
+    return anchors
+
+
+def _indirect_inline_ids(
+    sentence: str,
+    inline_ids: Sequence[str],
+    by_id: dict[str, RetrievalResult],
+    question: str | None,
+) -> tuple[list[str], list[str]]:
+    """把「同句并列引用」拆成直接支撑与仅主题相关两组。
+
+    多 id 同句引用时，每个 id 的正文都必须至少点出该句的一个关键锚点
+    （专名/缩写/数字/指标）；一个都点不出、只是主题相关的 id 属于过引用。
+    只有一个 id、或没有任何锚点、或全部 id 都不命中锚点时一律不拆，避免误伤
+    合理改写与跨块综合（宁可漏判，不把正确引用删掉）。
+    """
+
+    if question is None or len(inline_ids) < 2:
+        return list(inline_ids), []
+    anchors = [item.casefold() for item in _anchor_terms(sentence, question)]
+    if not anchors:
+        return list(inline_ids), []
+    direct: list[str] = []
+    indirect: list[str] = []
+    for result_id in inline_ids:
+        content = normalize_for_match(by_id[result_id].content).casefold()
+        if any(anchor in content for anchor in anchors):
+            direct.append(result_id)
+        else:
+            indirect.append(result_id)
+    if not direct or not indirect:
+        return list(inline_ids), []
+    return direct, indirect
+
+
+def _strip_result_ids(text: str, result_ids: Sequence[str]) -> str:
+    """从句子中移除指定 result_id 的内联引用（支持同括号多 id 与裸 id）。"""
+
+    targets = set(result_ids)
+
+    def repl(match: re.Match[str]) -> str:
+        inner = match.group(0)[1:-1]
+        tokens = [piece.strip() for piece in re.split(r"[,，]", inner) if piece.strip()]
+        if not tokens or not any(token in targets for token in tokens):
+            return match.group(0)
+        kept = [token for token in tokens if token not in targets]
+        return f"[{', '.join(kept)}]" if kept else ""
+
+    out = re.sub(r"\[[^\[\]\n]*\]", repl, text)
+    for result_id in targets:
+        out = re.sub(
+            r"(?<![A-Za-z0-9_:])" + re.escape(result_id) + r"(?![A-Za-z0-9_])",
+            "",
+            out,
+        )
+    out = re.sub(r"[ \t]{2,}", " ", out)
+    out = re.sub(r"\s+([。！？；，,.!?])", r"\1", out)
+    return out.strip()
+
+
 def _grounded_sentences(
     text: str,
     evidence_text: str,
@@ -188,11 +274,15 @@ def _grounded_sentences(
     by_id: dict[str, RetrievalResult] | None = None,
     allowed_ids: Sequence[str] | None = None,
     evidence: Sequence[RetrievalResult] | None = None,
+    question: str | None = None,
+    pruned_out: list[dict] | None = None,
 ) -> tuple[str, list[str], list[str]]:
     """删除含未落地数字/指标的句子，返回（剩余正文、保留句、未落地原子）。
 
     有内联引用的回答按句使用该句引用的子块做落地校验；没有内联引用的旧式
     回答保持原来的全局校验，避免把历史输出直接降级成拒答。
+    传入 ``question`` 时，还会把同句多引里「仅主题相关」的 id 从句子引用中
+    移除（只删引用标记，不删句子），并通过 ``pruned_out`` 回传明细。
     """
 
     kept: list[str] = []
@@ -211,6 +301,21 @@ def _grounded_sentences(
         ]
     for index, sentence in enumerate(sentences):
         inline_ids = inline_by_sentence[index] if inline_by_sentence else []
+        if inline_ids and by_id is not None and question is not None and len(inline_ids) > 1:
+            direct, indirect = _indirect_inline_ids(sentence, inline_ids, by_id, question)
+            if indirect:
+                pruned_text = _strip_result_ids(sentence, [by_id[item].result_id for item in indirect])
+                if pruned_out is not None:
+                    pruned_out.append(
+                        {
+                            "sentence": sentence.strip(),
+                            "pruned": [by_id[item].result_id for item in indirect],
+                            "kept": [by_id[item].result_id for item in direct],
+                        }
+                    )
+                sentence = pruned_text
+                inline_by_sentence[index] = direct
+                inline_ids = direct
         # 只有整篇回答至少有一处有效内联引用时，才启用逐句证据边界。
         # 逐句无引用的句子仍以已声明的全部证据作兜底，保证旧模型输出兼容。
         if inline_ids:
@@ -270,16 +375,25 @@ def validate_citations(
         )
 
     evidence_text = "\n".join(by_id[evidence_id].content for evidence_id in kept_ids)
+    pruned: list[dict] = []
     answer_text, dropped, unsupported = _grounded_sentences(
         answer.answer,
         evidence_text,
         by_id=by_id,
         allowed_ids=kept_ids,
         evidence=evidence,
+        question=answer.question,
+        pruned_out=pruned,
     )
     if unsupported:
         warnings.append(
             "删除未在所引证据中出现的数字/指标: " + "、".join(unsupported)
+        )
+    for item in pruned:
+        warnings.append(
+            "移除仅主题相关、未直接支撑该句的引用: "
+            + "、".join(item["pruned"])
+            + f"（句子: {item['sentence'][:80]}）"
         )
     for sentence in dropped:
         warnings.append(f"已删除无证据支撑的句子: {sentence}")
