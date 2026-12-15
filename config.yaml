@@ -120,3 +120,16 @@ cache:
   llm_responses_enabled: true
   llm_responses_path: storage/cache/llm_responses.json
   llm_responses_max_entries: 500
+
+batch:
+  # 可恢复批处理：结果逐题落盘、只重跑失败题
+  # 单次运行允许的模型 HTTP 尝试次数（按题累加；单题内仍受 llm.max_retries 限制）
+  max_requests_per_run: 10
+  # 连续多少题 429 就停止本次运行，禁止继续消耗额度
+  max_consecutive_rate_limited: 1
+  # 真实生成题之间的等待秒数（低峰、串行）
+  interval_seconds: 60.0
+  # 并发上限固定 1；>1 配置加载即报错
+  max_concurrency: 1
+  # 结果落盘路径（storage/ 已忽略，不进版本库）
+  output_path: storage/batch/results.json

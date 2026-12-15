@@ -169,6 +169,21 @@ class CacheConfig(BaseModel):
     llm_responses_max_entries: int = 500
 
 
+class BatchConfig(BaseModel):
+    """可恢复批处理的硬约束：单次请求预算、串行上限与限流熔断。"""
+
+    #: 单次运行允许消耗的模型 HTTP 尝试次数（按题累加，单题内仍受 llm.max_retries 限制）
+    max_requests_per_run: int = 10
+    #: 连续多少题出现 429 就停止本次运行，避免持续消耗额度
+    max_consecutive_rate_limited: int = 1
+    #: 两道真实生成题之间的等待秒数（低峰、串行；0 仅用于离线/mock）
+    interval_seconds: float = 60.0
+    #: 并发上限：真实生成固定串行，>1 直接拒绝
+    max_concurrency: int = 1
+    #: 结果落盘位置（已忽略，不进版本库）
+    output_path: str = "storage/batch/results.json"
+
+
 class Settings(BaseModel):
     """运行期配置。``api_key`` 与 ``password`` 只存在于内存。"""
 
@@ -181,6 +196,7 @@ class Settings(BaseModel):
     chunking: ChunkingConfig = Field(default_factory=ChunkingConfig)
     extraction: ExtractionSettings = Field(default_factory=ExtractionSettings)
     cache: CacheConfig = Field(default_factory=CacheConfig)
+    batch: BatchConfig = Field(default_factory=BatchConfig)
     project_root: str = str(PROJECT_ROOT)
 
     def evidence_policy(self) -> EvidencePolicy:
@@ -305,6 +321,15 @@ def _validate_ranges(settings: Settings) -> None:
         raise ConfigError("embedding.max_length 只能是 512 或 1024")
     if settings.retrieval.rerank.candidate_k <= 0:
         raise ConfigError("retrieval.rerank.candidate_k 必须大于 0")
+    batch = settings.batch
+    if batch.max_requests_per_run <= 0:
+        raise ConfigError("batch.max_requests_per_run 必须大于 0")
+    if batch.max_consecutive_rate_limited <= 0:
+        raise ConfigError("batch.max_consecutive_rate_limited 必须大于 0")
+    if batch.interval_seconds < 0:
+        raise ConfigError("batch.interval_seconds 不能为负")
+    if batch.max_concurrency != 1:
+        raise ConfigError("batch.max_concurrency 只支持 1（真实生成必须串行）")
 
 
 def get_embedding_config() -> dict[str, Any]:

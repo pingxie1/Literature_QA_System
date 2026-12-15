@@ -12,6 +12,8 @@ storage/vector_db/*
 !storage/vector_db/.gitkeep
 storage/cache/*
 !storage/cache/.gitkeep
+storage/batch/*
+!storage/batch/.gitkeep
 storage/logs/*
 !storage/logs/.gitkeep
 
