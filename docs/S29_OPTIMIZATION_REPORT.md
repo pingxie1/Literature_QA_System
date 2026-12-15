@@ -11,7 +11,7 @@
 | 1 离线检索 A/B | 开发集无任何方案提升 gold 数或事实点：V0/V2 9/13、12/13，V1 掉到 11/13；词法融合也无净增益；截断不是 c0055 原因 | **无生产改动**（仅诊断结论） |
 | 2 过引用修复 | Q1 真实回答首句的 c0021 过引用被剥离且句子保留；新增 6 项回归测试 | `fix(generation)` |
 | 3 429 与批处理 | 可恢复批处理、请求预算、串行限制、429 熔断、失败分类；新增 9 项测试 | `feat(pipeline)` |
-| 4 正式验收 | 见 §4（受 429 影响，按实际状态记录） | — |
+| 4 正式验收 | 低峰续跑后 Q1–Q5 全部 answered；人工核对正确，Q2 一处措辞 minor；结论 `PASS_WITH_MINOR`（见 §4） | — |
 | 5 扩展测试 | P002 10 题离线 13/18 top5；19 篇 38 题离线 gold 检索 33/38 (86.8%) top5、36/38 (94.7%) top30；真实多篇生成受 429 阻断 | — |
 
 改动后全量测试：**404 passed, 0 failed**（原 389 + 新增 6 + 新增 9；`test_inline_citations` 的提示词版本断言随 v6 更新）。
@@ -177,22 +177,23 @@ S28 真实 Q1 回答（已保存）首句：
 
 ## 4. 阶段 4：P002 五题正式验收
 
-执行方式：`scripts/run_batch_qa.py --tasks data/evaluation/s29_stage4_tasks.json --cache-path storage/cache/s29_stage4_empty.json --output storage/batch/s29_stage4.json --max-requests 12 --interval 60 --max-consecutive-rate-limited 1`。
-独立空缓存、串行、题间隔 60 s、v6 提示词；结果逐题落盘 `storage/batch/s29_stage4.json`。
+执行方式：`scripts/run_batch_qa.py --tasks data/evaluation/s29_stage4_tasks.json --cache-path storage/cache/s29_stage4_empty.json --output storage/batch/s29_stage4.json --max-requests 12/8 --interval 60/300/300 --max-consecutive-rate-limited 1`。
+独立空缓存、串行、v6 提示词；结果逐题落盘 `storage/batch/s29_stage4.json`，成功题自动跳过、失败/未完成题原地续跑。
+先后三轮：① 首轮（19:19–19:26，间隔 60 s）Q1 成功、Q2 触发 429 熔断；② 第二轮（20:06–20:21，间隔 300 s）Q2/Q3 成功、Q4 4×429 熔断；③ 第三轮（22:22–22:32，间隔 300 s，预算 8）Q4/Q5 成功、`stop_reason=completed`。
 
-| 题 | 状态 | 失败类别 | 真实 attempts | 其中 429 | 缓存命中 | 耗时 | 结论 |
-| --- | --- | --- | ---: | ---: | --- | --- | --- |
-| Q1 | answered | none | 4 | 3 | 否 | 151.0 s（LLM 119.7 s） | 正确：DPR/BART 引 c0015；第二句引 c0057 与原文一致；**不再出现 c0021 过引用** |
-| Q2 | error | server_rate_limited | 4 | 3（另 1 次 timeout） | 否 | 167.9 s（LLM 130.8 s） | 未生成：重试耗尽后 HTTP 429 |
-| Q3 | 未执行（pending） | — | — | — | — | — | 批次在 Q2 触发 429 熔断后停止 |
-| Q4 | 未执行（pending） | — | — | — | — | — | 同上；阶段 0 已确认其 4 次请求均 429 |
-| Q5 | 未执行（pending） | — | — | — | — | — | 同上 |
+| 题 | 状态 | 失败类别 | 累计 attempts | 其中 429 | 其中 timeout | 缓存命中 | 最终耗时 | 人工核对 |
+| --- | --- | --- | ---: | ---: | ---: | --- | --- | --- |
+| Q1 | answered（第①轮） | none | 4 | 3 | 0 | 否 | 151.0 s（LLM 119.7 s） | 正确：DPR/BART 引 c0015；第二句引 c0057 与原文一致；**无 c0021 过引用** |
+| Q2 | answered（第②轮） | none | 2 | 1 | 0 | 否 | 89.7 s（LLM 53.1 s） | 核心正确：潜在变量 z（c0022）、top-K 检索（c0023/c0025）、x 与 z 拼接（c0032）、RAG-Sequence/RAG-Token（c0022+c0023/c0025）均逐句直接支撑；**minor**：末句“对这些分布进行求平均”是原文 marginalized 的松散改写（实为按检索概率边缘化/加权求和），无凭空数字 |
+| Q3 | answered（第②轮） | none | 2 | 1 | 0 | 否 | 59.5 s（LLM 23.2 s） | 正确：NQ/TQA/WQ/CT 四个数据集与 c0045、c0044、c0019 直接对应；无过引用（仅句末缺句号） |
+| Q4 | answered（第③轮） | none | 4 | 2 | 1 | 否 | 226.2 s（LLM 189.4 s） | 正确：开放域 QA 引 c0045（report Exact Match (EM) scores）；表 c0093 中 NQ/TQA/WQ/CT 指标为 Exact Match；FEVER 的 Label Accuracy 由 c0093 表头（FVR-3/FVR-2，表题注指明 FEVER）支撑；无数字超出证据；c0062 作为冗余表被校验剥离，不影响支撑 |
+| Q5 | answered（第③轮） | none | 1 | 0 | 0 | 否 | 55.3 s（LLM 16.0 s） | 正确：11.8% 与 c0058 原文 “achieving 11.8% accuracy in such cases for NQ” 逐字对应；仅句末缺句号 |
 
-本轮批次：processed = [Q1, Q2]，attempts_used = 8，stop_reason = `rate_limited`，pending = [Q3, Q4, Q5]。
+- 第③轮批次：processed = [Q4, Q5]、skipped = [Q1, Q2, Q3]、attempts_used = 5、stop_reason = `completed`、pending = []；Q4 尝试时间线：attempt1 timeout（22:24:30）→ attempt2 429（22:24:40）→ attempt3 429（22:25:00）→ attempt4 成功；Q5 首次成功。
+- 缓存最终 5 条成功响应（Q1–Q5），失败未污染缓存；各题 `cache_hit=false`（跳过题未重调）。
+- 阶段 4 三轮正式批次累计：21 attempts（14×429、2×timeout、5 次成功），其中第①轮 8（6×429+1×timeout）、第②轮 8（6×429）、第③轮 5（2×429+1×timeout）。阶段 0 补齐的 Q3/Q4 另有 5 attempts（Q3 1 次成功；Q4 4×429）。
 
-**验收结论：`RUNTIME_BLOCKED`。** 可运行的 Q1 已答对且引用有支撑；Q2 因服务端 429 未生成，Q3/Q4/Q5 未在正式批次中执行，不能宣称五题全部通过。
-阶段 0/试跑证据里 Q2/Q3/Q5 曾成功，但不在本次空缓存正式批次内，不用于替代正式验收。
-真实调用与 429 汇总：正式批次 8 次 attempts（Q1 4 次含 3×429；Q2 4 次含 3×429 + 1×timeout）；阶段 0 补齐 Q3/Q4 另有 5 次 attempts（Q3 1 次成功；Q4 4 次全 429）。
+**验收结论：`PASS_WITH_MINOR`。** Q1–Q5 全部 answered、无 pending；answered 题目核心事实正确，引用逐句有直接证据支撑，无未支撑数字/指标与新增过引用；已知 minor 为 Q2 末句“求平均”措辞及 Q3/Q5 句末缺句号；全量测试 404 passed。按门槛允许快进合入 main 并同步 `exp/s24-retrieval-baseline`。
 
 ---
 
@@ -237,13 +238,14 @@ S28 真实 Q1 回答（已保存）首句：
 
 ### 5.3 分层真实生成
 
-**未执行**：阶段 4 在 Q2 触发 429 熔断（3 次 429 + 1 次 timeout），服务端限流仍在；按约束“遇 429 停止继续消耗额度”与“必须通过各阶段门槛后再扩大规模”，未启动 5 篇 × 2 题的真实生成，不伪造多篇生成结论。
+**未执行**：阶段 4 早先被 429 反复阻断期间未启动；后续低峰续跑只补跑 P002 的 Q4/Q5，未扩大规模做 5 篇 × 2 题真实生成，不伪造多篇生成结论。
 
 ---
 
 ## 6. 未解决与后续
 
 1. Q4 的 c0055 属于 reranker 语义打分瓶颈（定义句 0.1087，末句 0.2263，top5 最低 0.8484），切 block / 新建指标子句索引才可能解，需重建索引，超出本轮；
-2. 服务端 429 仍在（19:12 连续 4 次 429），批量真实生成仍不可行；
+2. 服务端 429 仍需靠低峰时段与跨轮重试规避（阶段 4 三轮累计 21 attempts 中 14×429、2×timeout，Q4 单题 226.2 s 才成功），批量真实生成仍不宜扩大；
 3. 19 篇自动 gold 仅覆盖实体名型问题，不能替代人工 19 篇 QA gold；未命中 5 题中 2 题（P010 MMLU、P018 CRAG 数据划分）未进 top30（召回层），3 题（P011/P013/P018 metrics）进 top30 但重排掉出 top5；
-4. Q1 的 c0028（102 字符）仍因 180 字符门槛不进索引，短正文门槛调整需独立提交并重建索引。
+4. Q1 的 c0028（102 字符）仍因 180 字符门槛不进索引，短正文门槛调整需独立提交并重建索引；
+5. Q2 末句“对这些分布进行求平均”对原文 “marginalized” 属措辞 minor（应为边缘化/加权求和），Q3/Q5 句末缺句号；不影响事实与引用验收，后续提示词/质量任务可收紧。
