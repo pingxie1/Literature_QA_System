@@ -114,7 +114,7 @@
 | `scripts/ingest_reviewed_corpus.py` | 从复核语料库复制 19 篇数据到本工程（幂等） |
 | `scripts/check_corpus.py` | 检查 19 篇全部 admissible |
 | `scripts/build_chunks.py` | 切块 -> `data/chunks/{ver}/{chunks,parents}.jsonl` + `build_report.json`，并写 `ACTIVE` |
-| `scripts/build_vector_index.py` | 读 `ACTIVE` 产物，用 `build_embedder`（`local` 为 BGE-M3）与 `render_index_text` 建向量索引 -> `storage/vector_db/`；manifest 不匹配或语料/参数不一致时拒绝 |
+| `scripts/build_vector_index.py` | 读 `ACTIVE` 产物，用 `build_embedder`（`local` 为 BGE-M3）与 `render_index_text` 建向量索引，写入 `storage/vector_db/indexes/<version>/vector_index.json`（S30 起按切块版本隔离，旧根索引仅作回退读取）；manifest 不匹配或语料/参数不一致时拒绝 |
 | `scripts/probe_optimization.py` | 固定执行 S22 五类检索探针（不调用在线 LLM）；可显式 `--provider hash` 作离线冒烟 |
 | `scripts/build_knowledge_graph.py` | 建立 19 个 Paper 节点（内存图） |
 | `scripts/run_evaluation.py` | 打印确定性样例的指标 |
