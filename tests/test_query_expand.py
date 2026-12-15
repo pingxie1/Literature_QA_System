@@ -30,3 +30,5 @@ def test_expand_metrics_for_evaluation_question():
     out = expand_query_for_retrieval(q)
     assert "Exact Match" in out
     assert "label accuracy" in out
+    # S25：为 FEVER 追加 3-way 会把 Q4 金标从 1/2 打回 0/2，回归时不应再出现。
+    assert "3-way" not in out
