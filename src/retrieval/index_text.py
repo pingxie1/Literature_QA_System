@@ -63,6 +63,6 @@ def render_index_text(chunk: Chunk) -> str:
 
 
 def filter_indexable(chunks: list[Chunk]) -> list[Chunk]:
-    """只保留进检索的块：标题、参考文献、公式与版式残渣不进索引。"""
+    """只保留进检索的块：标题、参考文献、公式与版式残渣不进索引。缺 indexable 字段时不入索引。"""
 
-    return [chunk for chunk in chunks if chunk.metadata.get("indexable")]
+    return [chunk for chunk in chunks if chunk.metadata.get("indexable") is True]

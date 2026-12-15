@@ -310,6 +310,7 @@ def test_runtime_reuses_persisted_vector_index_with_matching_manifest(tmp_path, 
     settings.embedding.provider = "local"
     settings.embedding.model_path = "unused-local-model"
     settings.embedding.hash_dimension = 8
+    settings.retrieval.rerank.enabled = False
     settings.llm.max_retries = 0
     chunk = _tiny_chunk()
     text = render_index_text(chunk)

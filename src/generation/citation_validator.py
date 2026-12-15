@@ -34,7 +34,7 @@ _METRIC = re.compile(
     r")(?![A-Za-z0-9])",
     re.IGNORECASE,
 )
-_SENTENCE_SPLIT = re.compile(r"(?<=[。！？!?])\s*|\n+|(?<=\.)\s+(?=\S)")
+_SENTENCE_SPLIT = re.compile(r"(?<=[。！？!?；])\s*|\n+|(?<=\.)\s+(?=\S)")
 _BARE_CHUNK_ID = re.compile(r"[A-Za-z0-9_]+:(?:c|r)\d+")
 
 

@@ -59,7 +59,7 @@ retrieval:
     parent_max_chars: 1800
   # BGE reranker：默认关闭；打开后向量/BM25 各取 candidate_k 条融合再重排
   rerank:
-    enabled: false
+    enabled: true
     model_path: models/reranker/bge-reranker-v2-m3
     candidate_k: 30
     max_length: 512

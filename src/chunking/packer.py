@@ -132,6 +132,7 @@ def _cfg(config: dict) -> dict:
         "parent_max": parent_max,
         "parent_min": parent_min,
         "min_indexable_chars": pick("min_indexable_chars", 180),
+        "min_indexable_chars_structured": pick("min_indexable_chars_structured", 60),
     }
 
 
@@ -164,9 +165,12 @@ class _ChildPacker:
         self.seq += 1
         digest = _content_hash(content)
         block_type = BlockType(block["block_type"])
+        threshold = self.cfg["min_indexable_chars"]
+        if block_type in {BlockType.TABLE, BlockType.TABLE_CAPTION, BlockType.FIGURE_CAPTION}:
+            threshold = self.cfg["min_indexable_chars_structured"]
         indexable = (
             block_type in INDEXABLE_TYPES
-            and len(content.strip()) >= self.cfg["min_indexable_chars"]
+            and len(content.strip()) >= threshold
         )
         uid = _chunk_uid(
             self.paper_id,
@@ -448,41 +452,77 @@ class _ChildPacker:
 
 
 def _attach_captions(children: list[Chunk], distance: int = 2) -> None:
-    """题注向前吸附到最近的 ``table``（FINAL §5.6）。
+    """题注吸附到同篇最近的 ``table``（FINAL §5.6）。
 
     只写 ``metadata.caption_for`` / ``caption_chunk_id`` / ``caption_text``，
     **不合并 content**，两张块各自保留可检索性。
+
+    约束：
+    - 只在同一 ``paper_id`` 内关联，避免跨论文污染；
+    - 优先吸附到题注**之后**最近的表格（语料里常见「题注在表前」），
+      若没有再回退到题注之前最近的表格；
+    - ``by_block`` 按 ``(paper_id, block_id)`` 索引，覆盖表格分片。
     """
 
-    recent: list[Chunk] = []
+    by_paper: dict[str, list[Chunk]] = {}
+    paper_order: list[str] = []
+    for child in children:
+        paper_id = str(child.paper_id)
+        if paper_id not in by_paper:
+            by_paper[paper_id] = []
+            paper_order.append(paper_id)
+        by_paper[paper_id].append(child)
+
+    for paper_id in paper_order:
+        _attach_captions_one_paper(by_paper[paper_id], distance=distance)
+
+
+def _attach_captions_one_paper(children: list[Chunk], distance: int = 2) -> None:
     by_block: dict[str, list[Chunk]] = {}
     for child in children:
         if child.metadata.get("level") == LEVEL_CHILD and child.metadata.get("block_id"):
-            by_block.setdefault(str(child.metadata["block_id"]), []).append(child)
+            key = "%s::%s" % (child.paper_id, child.metadata["block_id"])
+            by_block.setdefault(key, []).append(child)
+
+    for index, child in enumerate(children):
         if child.metadata.get("level") != LEVEL_CHILD:
             continue
         if child.block_type is not BlockType.TABLE_CAPTION:
-            recent.append(child)
             continue
         order = child.metadata.get("order")
+
+        def _gap_ok(table: Chunk, *, forward: bool) -> bool:
+            other = table.metadata.get("order")
+            if isinstance(order, int) and isinstance(other, int):
+                if forward:
+                    return 0 <= other - order <= distance
+                return 0 <= order - other <= distance
+            return True
+
         target = None
-        for candidate in reversed(recent):
-            if candidate.block_type is BlockType.TABLE:
-                gap_ok = True
-                other = candidate.metadata.get("order")
-                if isinstance(order, int) and isinstance(other, int):
-                    gap_ok = 0 <= order - other <= distance
-                if gap_ok:
+        for candidate in children[index + 1 :]:
+            if candidate.metadata.get("level") != LEVEL_CHILD:
+                continue
+            if candidate.block_type is BlockType.TABLE and _gap_ok(candidate, forward=True):
+                target = candidate
+                break
+        if target is None:
+            for candidate in reversed(children[:index]):
+                if candidate.metadata.get("level") != LEVEL_CHILD:
+                    continue
+                if candidate.block_type is BlockType.TABLE and _gap_ok(candidate, forward=False):
                     target = candidate
                     break
         if target is None:
             continue
-        # 超长表格会被切成多片，题注上下文要覆盖该表全部分片
-        for part in by_block.get(str(target.metadata.get("block_id")), [target]):
+
+        key = "%s::%s" % (target.paper_id, target.metadata.get("block_id"))
+        for part in by_block.get(key, [target]):
             part.metadata["caption_text"] = child.content
             part.metadata["caption_chunk_id"] = child.chunk_id
         child.metadata["caption_for"] = target.metadata.get("block_id")
         child.metadata["caption_chunk_id"] = target.chunk_id
+
 
 
 def pack_children(blocks: list[dict], config: dict | None = None) -> list[Chunk]:

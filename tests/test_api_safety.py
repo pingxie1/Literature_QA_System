@@ -108,6 +108,7 @@ def test_failure_reason_is_scrubbed_end_to_end(tmp_path):
     settings = load_config()
     settings.llm.max_retries = 0
     settings.embedding.provider = "hash"
+    settings.retrieval.rerank.enabled = False
     pipeline = build_runtime(
         settings=settings,
         llm=_LeakyLLM(),
