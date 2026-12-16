@@ -41,11 +41,15 @@ MAX_REFERENCES = 200
 YEAR_TOKEN = re.compile(r"\b(19|20)\d{2}[a-z]?\b")
 YEAR_CORE = re.compile(r"((?:19|20)\d{2})([a-z])?")
 
+#: 姓氏核心词与介词前缀（``Van der Maaten`` / ``De Cao`` / ``Le Scao``）。
+_SURNAME_CORE = r"[A-Z\u00C0-\u024F][\w\u00C0-\u024F'\-]*"
+_SURNAME = rf"(?:(?i:de|den|der|di|da|del|la|le|van|von|dos|du)\s+)*{_SURNAME_CORE}"
+
 #: part 开头的大写词视作姓氏（``Asai et al., 2020`` / ``Baudiš and Šedivý, 2015``）。
 #: 前缀 ``e.g.,`` / ``i.e.,`` 后面**还有一个空格**——漏掉它会让
 #: ``(e.g., Shrivastava and Li (2014); …)`` 整条取不到姓氏（P001 实测漏 1/48）。
 LEADING_NAME = re.compile(
-    r"^\s*(?:(?:e\.g\.|i\.e\.|see|cf\.)[,\s]+)?([A-Z][\w\u00C0-\u024F'\-]+)"
+    r"^\s*(?:(?:e\.g\.|i\.e\.|see|cf\.)[,\s]+)?(" + _SURNAME + ")"
 )
 
 #: 拆 part 时要去掉的引导语，去掉后 part 本身就是干净的证据片段。
@@ -53,7 +57,11 @@ LEAD_PREFIX = re.compile(r"^\s*(?:e\.g\.|i\.e\.|see|cf\.)[,\s]+", re.IGNORECASE)
 
 #: narrative 形式：括号前紧邻的作者串（``Das et al.`` / ``Ferrucci`` / ``Robertson and Zaragoza``）。
 TRAILING_AUTHOR = re.compile(
-    r"([A-Z][\w\u00C0-\u024F'\-]+(?:\s+et\s+al\.?)?(?:\s+and\s+[A-Z][\w\u00C0-\u024F'\-]+)?)\s*$"
+    r"(?<![A-Za-z\u00C0-\u024F])("
+    + _SURNAME
+    + r"(?:\s+et\s+al\.?)?(?:\s+and\s+"
+    + _SURNAME
+    + r")?)\s*$"
 )
 
 #: 年份后紧跟的 `` ,b`` 形式（``2019a,b``）——同一年的第二个后缀。
@@ -172,6 +180,16 @@ def _complete_surface(text: str, start: int, end: int, inner: str) -> str:
     return f"{author} {text[start:end]}".strip()
 
 
+def _first_author_surname(author_text: str) -> str | None:
+    """``Van der Maaten and Hinton`` → 第一作者姓 ``Van der Maaten``。"""
+
+    cleaned = re.sub(
+        r"\s+et\s+al\.?.*$", "", str(author_text or ""), flags=re.IGNORECASE
+    ).strip()
+    cleaned = re.split(r"\s+and\s+", cleaned, maxsplit=1, flags=re.IGNORECASE)[0].strip()
+    return cleaned or None
+
+
 def parse_citation_parts(span: CitationSpan) -> list[CitationKey]:
     """把一对括号拆成多条引用身份。
 
@@ -207,7 +225,7 @@ def _keys_of_part(part: str, span: CitationSpan) -> list[CitationKey]:
         # 纯年份 part（``(2012)``）：姓氏来自 narrative 前缀，证据用补全后的整段
         author = TRAILING_AUTHOR.match(span.surface.split("(")[0] + " ")
         if author is not None:
-            surname = author.group(1).split()[0]
+            surname = _first_author_surname(author.group(1))
         surface = span.surface
     if surname is None:
         return []

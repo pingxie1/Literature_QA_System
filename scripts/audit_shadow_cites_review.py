@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from _bootstrap import ROOT  # noqa: F401
+from src.knowledge_graph.phase_c_audit import run_phase_c_audit, write_phase_c_outputs
 from src.knowledge_graph.shadow_cites_audit import run_audit, write_audit_outputs
 
 
@@ -29,6 +30,11 @@ def main() -> int:
     parser.add_argument("--shadow-dir", default="data/graph/v2/_shadow")
     parser.add_argument("--papers", default="P001,P002,P003", help="逐条关系盘点论文列表")
     parser.add_argument("--logs-dir", default="storage/logs")
+    parser.add_argument(
+        "--phase-c",
+        action="store_true",
+        help="额外输出阶段 C 只读审计：208 条分类、10 条红旗、重复归因与全量人工复核包",
+    )
     args = parser.parse_args()
 
     shadow_dir = _resolve(args.shadow_dir)
@@ -58,6 +64,33 @@ def main() -> int:
     )
     for name, path in paths.items():
         print(f"{name}={_display_path(path)}")
+
+    if args.phase_c:
+        phase_payload = run_phase_c_audit(
+            shadow_dir, tuple(papers), audit_payload=payload
+        )
+        phase_payload["generated_at"] = datetime.now(timezone.utc).astimezone().isoformat(
+            timespec="seconds"
+        )
+        phase_paths = write_phase_c_outputs(phase_payload, logs_dir)
+        classification = phase_payload["citation_classification"]
+        register = phase_payload["name_red_flag_register"]
+        duplicates = phase_payload["duplicate_analysis"]
+        package = phase_payload["review_package"]["summary"]
+        print(
+            "PHASE_C_AUDIT_COMPLETE_PENDING_HUMAN_DECISION "
+            f"classifications={classification['total']} "
+            f"categories={classification['category_counts']} "
+            f"red_flags={register['total_relations']} "
+            f"flag_counts={register['flag_counts']} "
+            "duplicate_target_groups="
+            f"{duplicates['target_name_duplicate_groups']['total_groups']} "
+            "cross_paper_identical_reference_groups="
+            f"{duplicates['cross_paper_identical_reference_groups']['total_groups']} "
+            f"review_package={package}"
+        )
+        for name, path in phase_paths.items():
+            print(f"{name}={_display_path(path)}")
     return 0
 
 

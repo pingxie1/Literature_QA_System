@@ -23,6 +23,28 @@ from dataclasses import dataclass
 YEAR_TOKEN = re.compile(r"\b(19|20)\d{2}[a-z]?\b")
 YEAR_CORE = re.compile(r"((?:19|20)\d{2})([a-z])?")
 
+#: 含年份数字但不是出版年份的片段：URL、arXiv 标识、DOI。
+#: 例：``arXiv:1909.05858`` / ``abs/2002.08909`` / ``https://.../2021/``。
+NON_YEAR_SPAN = re.compile(
+    r"https?://\S+|www\.\S+|\barXiv:?\s*\d{4}\.\d{4,5}(?:v\d+)?"
+    r"|\babs/\d{4}\.\d{4,5}|doi:\s*\S+|\b10\.\d{4,9}/\S+",
+    re.IGNORECASE,
+)
+ARXIV_ID = re.compile(r"\b(?:19|20)\d{2}\.\d{4,5}(?:v\d+)?\b")
+
+#: 页码范围/编号区间里的四位数（``2094–2112`` / ``1944-1948``）不是出版年份。
+PAGE_RANGE_AFTER = re.compile(r"^\s*[\-\u2013\u2014~]\s*\d")
+PAGE_RANGE_BEFORE = re.compile(r"\d\s*[\-\u2013\u2014~]\s*$")
+
+#: 姓名缩写（``J.-C.`` / ``H.-X.`` / ``W.-t.`` / ``P.-S.``）。
+INITIAL_LIKE = re.compile(r"^[A-Za-z](?:[.\-]+[A-Za-z])*$")
+
+#: 作者段允许出现的小写词（姓名介词与 et al. 等），其余小写词说明是标题。
+AUTHOR_LOWER_WORDS = frozenset(
+    {"de", "den", "der", "di", "da", "del", "la", "le", "van", "von", "dos", "du",
+     "and", "et", "al", "st", "jr", "sr", "y", "e", "d"}
+)
+
 #: 纯大写缩写（``AAAI`` / ``EMNLP`` / ``NIPS``），用来跳过句点后的出版方缩写。
 ACRONYM = re.compile(r"^[A-Z][A-Z0-9&\-]{1,10}$")
 
@@ -112,6 +134,111 @@ def _author_end(text: str) -> int:
 NAME_PARTICLES = frozenset(
     {"de", "den", "der", "di", "da", "del", "la", "le", "van", "von", "dos", "du"}
 )
+
+
+def _valid_year_matches(text: str) -> list[re.Match[str]]:
+    """出版年份候选：排除 URL/arXiv/DOI 与页码范围中的四位数。"""
+
+    excluded = [m.span() for m in NON_YEAR_SPAN.finditer(text)]
+    excluded.extend(m.span() for m in ARXIV_ID.finditer(text))
+    matches: list[re.Match[str]] = []
+    for match in YEAR_TOKEN.finditer(text):
+        if any(start <= match.start() < end for start, end in excluded):
+            continue
+        if PAGE_RANGE_AFTER.match(text[match.end() :]):
+            continue
+        if PAGE_RANGE_BEFORE.search(text[: match.start()]):
+            continue
+        matches.append(match)
+    return matches
+
+
+def _token_before_dot(text: str, dot_start: int) -> str:
+    segment = text[:dot_start]
+    if not segment or segment[-1].isspace():
+        return ""
+    return segment.split()[-1]
+
+
+def _first_non_initial_period(text: str) -> int | None:
+    """第一个不是姓名缩写（``J.-C.`` / ``P.``）的句点位置。"""
+
+    for match in re.finditer(r"\.\s+", text):
+        token = _token_before_dot(text, match.start())
+        core = token.strip(".,;:")
+        if not core or len(core) <= 1 or INITIAL_LIKE.match(core):
+            continue
+        return match.start()
+    return None
+
+
+def _looks_like_author_segment(segment: str) -> bool:
+    stripped = segment.strip().rstrip(".").strip()
+    if not stripped or ":" in stripped:
+        return False
+    tokens = re.findall(r"[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F'’\-\.]*", stripped)
+    if not tokens:
+        return False
+    for token in tokens:
+        core = token.rstrip(".")
+        if len(core) <= 1:
+            continue
+        if core.islower() and core.casefold() not in AUTHOR_LOWER_WORDS:
+            return False
+    return True
+
+
+def _surname_of_head(head: str) -> str | None:
+    head = head.strip().strip(".,;: ")
+    head = re.sub(r"(?:\s+et\s+al\.?)$", "", head, flags=re.IGNORECASE).strip()
+    if "(" in head:
+        head = head.split("(")[0].strip()
+    words = [word.strip(".,;:") for word in head.split() if word.strip(".,;:")]
+    if not words:
+        return None
+    index = len(words) - 1
+    while index - 1 >= 0 and words[index - 1].casefold() in NAME_PARTICLES:
+        index -= 1
+    surname = " ".join(words[index:]).strip().strip(".,;:")
+    if not surname or not surname[0].isalpha() or surname.casefold() in NOT_A_NAME:
+        return None
+    return surname
+
+
+def _surname_from_segment(segment: str) -> str | None:
+    stripped = segment.strip().rstrip(".").strip()
+    if re.match(r"^(?:and|&)\s+", stripped, re.IGNORECASE):
+        return None
+    stripped = re.sub(r"^(?:and|&)\s+", "", stripped, flags=re.IGNORECASE)
+    if "," in stripped:
+        head = stripped.split(",")[0]
+    else:
+        head = re.split(r"\s+(?:and|&)\s+", stripped, flags=re.IGNORECASE)[0]
+    return _surname_of_head(head)
+
+
+def _leading_surname(body: str) -> str | None:
+    """条目开头作者串 → 第一作者姓。
+
+    支持三种真实格式：``Surname, Initials...``、``First Last and ...``、
+    单作者 ``First Last. Title``；机构作者 ``Name (YYYY)`` 由调用方处理。
+    """
+
+    text = body.lstrip()
+    if re.match(r"^(?:and|&)\s+", text, re.IGNORECASE):
+        return None
+    dot = _first_non_initial_period(text)
+    comma = text.find(",")
+    and_match = re.search(r"\s+(?:and|&)\s+", text, flags=re.IGNORECASE)
+    if comma != -1 and (dot is None or comma < dot):
+        head = text[:comma]
+    elif and_match is not None and (dot is None or and_match.start() < dot):
+        head = text[: and_match.start()]
+    else:
+        head = text[:dot] if dot is not None else text
+    if not _looks_like_author_segment(head):
+        return None
+    return _surname_of_head(head)
 
 
 def _looks_like_author_list(text: str) -> bool:
@@ -244,11 +371,33 @@ def parse_reference(text: str, position: int = 0) -> ReferenceIdentity | None:
 
     if not text or not text.strip():
         return None
-    match = YEAR_TOKEN.search(text)
-    if match is None:
+    body = NUMBER_PREFIX.sub("", text, count=1)
+    year_matches = _valid_year_matches(body)
+    if not year_matches:
         return None
+    match = year_matches[0]
+    prefix = body[: match.start()]
 
-    surname = _first_surname(text[: match.start()])
+    surname: str | None = None
+    # 机构作者年份格式 ``LangChain (2024). ...``：前缀以 ``(`` 收尾且很短。
+    if prefix.rstrip().endswith("("):
+        organization = prefix.rstrip()[:-1].strip().rstrip(".")
+        if organization and "," not in organization and len(organization.split()) <= 3:
+            surname = _surname_of_head(organization)
+    if surname is None:
+        surname = _leading_surname(body)
+    if surname is None:
+        # 反向格式（前一条标题续块 + 作者 + 年份，如 P016#62）：
+        # 从年份往前找最后一个像作者名单的句段，避免把续块标题当作者。
+        pieces = [part for part in re.split(r"(?<=[.?!])\s+", prefix.strip()) if part.strip()]
+        for piece in reversed(pieces):
+            if (
+                "," in piece or re.search(r"\s+(?:and|&)\s+", piece)
+            ) and _looks_like_author_segment(piece):
+                candidate = _surname_from_segment(piece)
+                if candidate:
+                    surname = candidate
+                    break
     if surname is None:
         return None
 
@@ -262,7 +411,7 @@ def parse_reference(text: str, position: int = 0) -> ReferenceIdentity | None:
         surname=surname,
         year=year,
         suffix=suffix,
-        title=_title_of(text, match.start(), match.end()),
+        title=_title_of(body, match.start(), match.end()),
         raw=text,
         number=parse_reference_number(text),
         position=position,
