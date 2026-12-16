@@ -63,6 +63,9 @@ python scripts/build_vector_index.py    # 生成哈希向量索引
 python scripts/build_knowledge_graph.py # 建立 19 个 Paper 节点
 python scripts/run_evaluation.py        # 指标函数演示
 python scripts/check_readiness.py       # 本地运行就绪情况（只读）
+python scripts/evaluate_retrieval_modes.py --sets dev,heldout # 真实 BM25/vector/hybrid/rerank 离线对比
+python scripts/validate_shadow_graphs.py # 19 篇 shadow 图谱自动校验
+python scripts/import_shadow_graph_mock.py # 关系 schema 转换与内存导入演练（不连接 Neo4j）
 ```
 
 ## 问答入口
@@ -88,6 +91,7 @@ result = answer_question("DPR 在 Natural Questions 上如何评测？", mode="h
 - [正式语料接入](docs/CORPUS_INGEST.md)
 - [测试报告](docs/TEST_REPORT.md)
 - [项目现状与阶段实施基线](docs/PROJECT_STATUS.md)
+- [阶段 1–3 实测基线](docs/PHASE123_BASELINE_REPORT.md)
 - [提交规范](docs/GIT_WORKFLOW.md)（`commit-msg` 钩子校验格式）
 
 ## 复核状态
