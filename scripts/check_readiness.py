@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from _bootstrap import ROOT  # noqa: F401
+from freeze_model_manifest import verify_manifest
 from src.chunking.store import active_version, load_artifacts
 from src.config.settings import load_config
 from src.corpus.loader import load_corpus
@@ -30,6 +31,7 @@ def _path_status(path_value: str | None) -> dict[str, object]:
 
 def build_report() -> dict[str, object]:
     config = load_config()
+    manifest = verify_manifest()
     report: dict[str, object] = {
         "project_root": str(ROOT),
         "models": {
@@ -46,6 +48,15 @@ def build_report() -> dict[str, object]:
             "llm": {
                 "model": config.llm.model_name,
                 "api_key_configured": bool(config.llm.api_key),
+            },
+            "manifest": {
+                "status": manifest["status"],
+                "ok": manifest["ok"],
+                "mode": manifest["mode"],
+                "file_count": manifest["actual_files"],
+                "manifest_sha256": manifest.get("manifest_sha256"),
+                "revisions": manifest.get("revisions"),
+                "mismatches": manifest["mismatches"][:10],
             },
         },
         "neo4j": {
@@ -110,6 +121,11 @@ def main() -> int:
         print(f"Embedding: {models['embedding']['provider']} / {models['embedding']['model']} (weights={models['embedding']['exists']})")
         print(f"Reranker: enabled={models['reranker']['enabled']} weights={models['reranker']['exists']}")
         print(f"LLM: {models['llm']['model']} (API key configured={models['llm']['api_key_configured']})")
+        manifest_info = models.get("manifest") or {}
+        print(
+            f"模型权重清单: {manifest_info.get('status')} mode={manifest_info.get('mode')} "
+            f"files={manifest_info.get('file_count')}"
+        )
         print(f"Neo4j: configured={report['neo4j']['uri_configured']} (connectivity not tested)")
         print(f"图谱文件: merged={report['graph_artifacts']['manual_or_merged_count']} shadow={report['graph_artifacts']['shadow_count']}")
     return 0
