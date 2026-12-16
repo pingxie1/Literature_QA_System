@@ -89,3 +89,20 @@
   - `python scripts/freeze_model_manifest.py --verify` → `manifest: OK mode=quick files=21/21`，`manifest_sha256: 8bfb0220c3aa8a396f2bd3db03399571d92a47f34feb35f535e6ec2fbd1e0205`；`revisions` 仍为 `null`；未改动权重。
   - 未运行真实 LLM、Neo4j、阶段 C/E；未生成或伪造 gold 人工 verdict，`storage/logs/gold_review.csv` 仍为空白模板。
 - 阶段 B 报告：`docs/OPT_PHASE_B_REPORT.md`；串行基线：`eval/baselines/retrieval_{global,paper}_phase_b_serial.json/.csv`。停在阶段 B 验收点，等待用户确认后再决定是否合并或进入后续阶段。
+
+## 阶段 C 执行记录（2026-12-17，分支 `opt/phase-c`，起点 `7bc1703`）
+
+用户已授权阶段 C（知识图谱离线质量收口，不连接 Neo4j）。未修改 `main`、未 force push；未提交 `docs/CONVERSATION_SUMMARY.md`（保持未跟踪）；未提交权重/索引/存储/日志/缓存/临时脚本；未调用真实 LLM 或连接 Neo4j；未修改权重/gold/语料/切块/正式索引/`data/graph/v2/_shadow` 图谱产物。
+
+- C1：只读盘点 19 篇 1810 条参考文献；修复 `src/extraction/references_parser.py` 与 `src/extraction/cites_channel.py` 的可复现解析/规范化缺陷（URL/arXiv/DOI/页码范围不当年份；机构作者、姓名介词前缀、姓名缩写、`et al.`、反向续块作者；引用姓氏支持多词姓氏与词边界）。内存复跑 `build_cites` 全 19 篇：matched **1654→1691**、review **208→146**；原 shadow 未回写。P010 旧 2 条匹配边因同姓同年重复条目改为歧义 review，同时新增 14 条匹配，净 +12。
+- 208 条旧 `citation_matching` review_items 分类：`resolvable_parser_or_normalization` 66（missing_number_entry_recovered 6、identity_key_corrected 31、reference_entry_now_matched 27、surname_normalized_with_particles_or_org 2）、`reference_exists_body_match_failed` 97、`unresolvable_external_missing_or_noise` 42、`needs_human_semantic_judgment` 3（P005_REV004、P019_REV011、P019_REV013）。
+- C2：新增统一 10 条名称红旗清单（`phase_c_audit.py::name_red_flag_register`，未改旧 `machine_screen` 73 条统计）：author_year_surname 4（P003_R044、P008_R179、P013_R048、P015_R017）、single_token_name 1（P004_R026）、url_in_name 1（P008_R406）、edge_punctuation_fragment 4（P017_R040、P017_R068、P017_R145、P017_R193）；全部仅作 `ISOLATED_PENDING_HUMAN_REVIEW`，不自动拒绝/改名/合并。重复复核：同篇重复目标名 14 组/28 条关系（source_data_duplicate 8、identity_unclear 5、parser_duplicate_or_misattribution 1=P017_R040/R193）；跨论文相同参考条目 12 组，全部 P014+P015；仅登记不合并/不删除。
+- C3：全量人工复核包（C3 payload）汇总 7 焦点 + 73 候选 + 10 红旗 + 14 重复组 + 12 跨论文组 + 208 分类 + 271 其他 review_items（合计对账 479/479），已记录人工决定 0，全部 `human_decision=null`、`machine_verified=false`。
+- CLI：`scripts/audit_shadow_cites_review.py` 新增 `--phase-c` 可选参数（默认输出不变）；旧输出 `AUDIT_COMPLETE_PENDING_HUMAN_DECISION ... s31_matches_report=True blind_spot_relations=10` 保持；`--phase-c` 输出 `PHASE_C_AUDIT_COMPLETE_PENDING_HUMAN_DECISION ...` 并写 8 个文件到 `storage/logs/shadow_phase_c_*`（gitignore，不入库）。运行前后 shadow SHA-256 一致。
+- 测试：`python -m pytest` → **471 passed, 0 failed, 0 skipped, 0 errors（83.98 s）**（旧基线 445 + 新增 26；P002 数字引用旧断言 66→68 按修复后行为更新）。新增解析正反例、 citations 姓氏边界、208/10/14/12/7/73/479 审计固定断言、只读 SHA 不变、输出落盘与 CLI 测试。
+- 提交：
+  - `acf1d67` fix(extraction): 修复参考文献解析与引用姓氏规范化并新增阶段 C 只读审计
+  - `79248bd` test(kg): 补充解析修复与阶段 C 只读审计回归测试
+  - 本报告/文档提交：`docs/OPT_PHASE_C_REPORT.md`（本阶段报告）与 `docs/OPT_LOG.md` 追加。
+- 阶段 C 报告：`docs/OPT_PHASE_C_REPORT.md`（结论 `PASS_WITH_OPEN_ITEMS`：离线交付完成，剩余人工判断事项已登记，原 shadow 未回写）。
+- NOT_RUN：Neo4j 真实连接/导入、生产导入、在线 LLM、Hybrid+KG 端到端、PDF 真实页码补全、shadow 重生成/回写、人工裁决；gold 48 题仍 `verified=false`。
