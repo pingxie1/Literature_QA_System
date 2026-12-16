@@ -10,6 +10,7 @@ from pathlib import Path
 
 from _bootstrap import ROOT  # noqa: F401
 from src.extraction.validators import PROFILE_AUTO, build_context, validate_doc
+from src.knowledge_graph.shadow_import_audit import parse_paper_selection, select_shadow_files
 
 SHADOW_DIR = ROOT / "data" / "graph" / "v2" / "_shadow"
 
@@ -26,10 +27,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", default=str(SHADOW_DIR), help="shadow JSON 所在目录")
     parser.add_argument("--output", default="storage/logs/shadow_graph_validation.json")
+    parser.add_argument("--paper", help="仅校验单篇论文，如 P001")
+    parser.add_argument("--papers", help="逗号分隔的论文列表，如 P001,P002,P003")
     parser.add_argument("--fail-on-warning", action="store_true")
     args = parser.parse_args()
     directory = Path(args.directory)
-    files = sorted(directory.glob("P*_auto.json"))
+    try:
+        paper_ids = parse_paper_selection(args.paper, args.papers)
+        files = select_shadow_files(directory, paper_ids)
+    except ValueError as exc:
+        print(str(exc))
+        return 2
     if not files:
         print(f"未找到 shadow 图谱: {directory}")
         return 2
@@ -60,6 +68,7 @@ def main() -> int:
         "schema": 1,
         "profile": PROFILE_AUTO,
         "source_directory": str(directory),
+        "selected_papers": [row["paper_id"] for row in rows],
         "papers": len(rows),
         "entities": sum(row["entities"] for row in rows),
         "relations": sum(row["relations"] for row in rows),
