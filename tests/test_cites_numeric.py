@@ -217,6 +217,153 @@ def test_author_residue_is_skipped_not_used_as_title():
 
 
 # ---------------------------------------------------------------------------
+# 阶段 C1 解析修复：arXiv/页码/URL 年份与多作者/机构/缩写作姓氏
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "surname", "year", "number"),
+    [
+        (
+            "[7] Christopher Clark and Matt Gardner. Simple and Effective "
+            "Multi-Paragraph Reading Comprehension. arXiv:1710.10723 [cs], October "
+            "2017. URL http://arxiv.org/abs/1710.10723. arXiv:1710.10723.",
+            "Clark",
+            2017,
+            7,
+        ),
+        (
+            "[25] Armand Joulin and Tomas Mikolov. Inferring algorithmic patterns "
+            "with stack-augmented recurrent nets. In Proceedings of the 28th "
+            "International Conference on Neural Information Processing Systems - "
+            "Volume 1, NIPS'15, page 190–198, Cambridge, MA, USA, 2015. MIT Press. "
+            "URL https://papers.nips.cc/paper/5857-inferring-algorithmic-patterns",
+            "Joulin",
+            2015,
+            25,
+        ),
+        (
+            "[1] Jacob Devlin, Ming-Wei Chang, Kenton Lee, and Kristina Toutanova. "
+            "BERT: Pre-training of deep bidirectional transformers. "
+            "arXiv:1909.05858. 2019.",
+            "Devlin",
+            2019,
+            1,
+        ),
+    ],
+)
+def test_arxiv_and_page_range_are_not_publication_years(text, surname, year, number):
+    identity = parse_reference(text)
+    assert identity is not None
+    assert identity.surname == surname
+    assert identity.year == year
+    assert identity.number == number
+
+
+def test_arxiv_only_reference_is_not_parsed_as_1909_year():
+    """只有 arXiv 标识、没有出版年份时不能把 ``1909`` 当出版年硬解析。"""
+
+    assert parse_reference("Some Author. Title. arXiv:1909.05858.") is None
+
+
+@pytest.mark.parametrize(
+    ("text", "year"),
+    [
+        (
+            "[1] Jane Doe. A retrieval benchmark for question answering. "
+            "In Proceedings of ACL, pages 2094–2112, 2018.",
+            2018,
+        ),
+        (
+            "[2] Jane Doe. A retrieval benchmark for question answering. "
+            "To appear in Venue, 2019, pp. 1909-1910.",
+            2019,
+        ),
+        (
+            "[3] Jane Doe. A retrieval benchmark for question answering. "
+            "URL https://example.org/2022/report. 2020.",
+            2020,
+        ),
+    ],
+)
+def test_year_skips_page_ranges_and_urls(text, year):
+    identity = parse_reference(text)
+    assert identity is not None
+    assert identity.year == year
+    assert identity.surname == "Doe"
+
+
+@pytest.mark.parametrize(
+    ("text", "surname", "year"),
+    [
+        ("LangChain (2024). LangChain framework documentation.", "LangChain", 2024),
+        ("OpenAI. 2023. GPT-4 technical report. arXiv:2303.08774.", "OpenAI", 2023),
+        (
+            "[2] Van der Maaten, L. and Hinton, G. 2008. Visualizing data using "
+            "t-SNE. Journal of Machine Learning Research.",
+            "Van der Maaten",
+            2008,
+        ),
+        (
+            "[3] W.-t. Yih, M. Richardson, and C. Meek. 2016. Learning to represent "
+            "knowledge graphs.",
+            "Yih",
+            2016,
+        ),
+        (
+            "[4] P.-S. Huang, X. He, J. Gao, and L. Deng. 2013. Learning deep "
+            "structured semantic models for web search.",
+            "Huang",
+            2013,
+        ),
+        (
+            "[5] Quoc V. Le and Tomas Mikolov. 2014. Distributed representations "
+            "of sentences and documents.",
+            "Le",
+            2014,
+        ),
+    ],
+)
+def test_organization_particles_and_initials_as_surname(text, surname, year):
+    identity = parse_reference(text)
+    assert identity is not None
+    assert identity.surname == surname
+    assert identity.year == year
+
+
+def test_continuation_title_block_does_not_override_reverse_order_author():
+    """前一条标题续块 + 反向作者年份（P016#62）：仍取 Yih 2016，不把 GPT-3 当作者。"""
+
+    identity = parse_reference(
+        "Analysis of GPT-3 and GPT-3.5 Series Models. arXiv:2303.10420. "
+        "Yih, W.-t., Richardson, M., Meek, C.; et al. 2016. The Value of Semantic "
+        "Parse Labeling for Knowledge Base Question Answering."
+    )
+    assert identity is not None
+    assert identity.surname == "Yih"
+    assert identity.year == 2016
+    assert identity.title == "The Value of Semantic Parse Labeling for Knowledge Base Question Answering"
+
+
+def test_chunk_with_two_author_year_and_particle_surname_matches_reference():
+    """多词姓氏/机构作者在 C 通道按同一身份键匹配，不硬补缺失条目。"""
+
+    chunks = _chunks(
+        [
+            "[1] Van der Maaten, L. and Hinton, G. 2008. Visualizing data using "
+            "t-SNE. Journal of Machine Learning Research.",
+        ],
+        [
+            "We follow Van der Maaten and Hinton (2008) for the projection.",
+            "Another unsupported claim cites Nobody et al. (2021).",
+        ],
+    )
+    result = build_cites("P999", chunks)
+    assert [r["target_entity_id"] for r in result.relations] == ["P999_CITED001"]
+    assert any("nobody" in item["description"].casefold() or "Nobody" in item["description"] for item in result.reviews)
+
+
+# ---------------------------------------------------------------------------
 # 真实数据
 # ---------------------------------------------------------------------------
 
@@ -231,8 +378,22 @@ def p002_chunks():
 
 def test_p002_numeric_citations_are_built(p002_chunks):
     result = build_cites("P002", p002_chunks)
-    assert len(result.relations) == 66
-    assert result.coverage["numeric_entries"] == 66
+    # 解析修复前 [7]/[25] 两条参考文献无法解析（arXiv/页码逗号干扰），基线 66；
+    # 修复后 68 条全部匹配，覆盖数字引用 [7] 与 [25]。
+    assert len(result.relations) == 68
+    assert result.coverage["numeric_entries"] == 68
+    assert result.coverage["matched"] == 68
+
+
+def test_p002_recovered_numbered_entries_match_body_marks(p002_chunks):
+    """旧 shadow 报告 [7]/[25]「参考文献中没有该编号的条目」，修复后应可定位。"""
+
+    result = build_cites("P002", p002_chunks)
+    relations = {(r["target_entity_id"]): r for r in result.relations}
+    assert "P002_CITED007" in relations
+    assert "P002_CITED025" in relations
+    assert "$[5, 7, 31, 26]$" in relations["P002_CITED007"]["evidence"][0]["evidence_text"]
+    assert relations["P002_CITED025"]["evidence"][0]["evidence_text"] == "$[25]$"
 
 
 def test_p002_number_31_is_the_lee_paper(p002_chunks):

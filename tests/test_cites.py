@@ -85,6 +85,23 @@ def test_narrative_with_et_al():
     assert [k.key for k in keys] == [("das", 2019, None)]
 
 
+def test_narrative_keeps_multiword_particle_surname():
+    """``Van der Maaten and Hinton (2008)`` 的姓氏要保留全部介词前缀。"""
+
+    keys = collect_citation_keys("introduced by Van der Maaten and Hinton (2008).")
+    assert [k.key for k in keys] == [("van der maaten", 2008, None)]
+    assert keys[0].surface == "Van der Maaten and Hinton (2008)"
+    assert _keys("(Van der Maaten and Hinton, 2008)") == {("van der maaten", 2008, None)}
+
+
+def test_particle_suffix_does_not_leak_from_preceding_word():
+    """``while Ram (2019)`` 不能被截成 ``le Ram``；词边界前的字母使前缀不成立。"""
+
+    keys = collect_citation_keys("the method while Ram (2019) works")
+    assert [k.key for k in keys] == [("ram", 2019, None)]
+    assert keys[0].surface == "Ram (2019)"
+
+
 def test_year_list_expands():
     """``Wang et al., 2019, 2018`` 对应两条参考条目。"""
 
