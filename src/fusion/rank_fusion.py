@@ -17,6 +17,7 @@ def rrf_fusion(result_lists: list[list[RetrievalResult]], k: int = 60) -> list[R
     scores: dict[str, float] = {}
     chosen: dict[str, RetrievalResult] = {}
     paths: dict[str, list[dict]] = {}
+    contributors: dict[str, list[RetrievalResult]] = {}
 
     for results in result_lists:
         for rank, result in enumerate(results, start=1):
@@ -29,6 +30,7 @@ def rrf_fusion(result_lists: list[list[RetrievalResult]], k: int = 60) -> list[R
                 "score": result.score,
             }
             paths.setdefault(identity, []).append(contributor)
+            contributors.setdefault(identity, []).append(result)
             current = chosen.get(identity)
             if current is None:
                 chosen[identity] = result.model_copy(deep=True)
@@ -43,10 +45,8 @@ def rrf_fusion(result_lists: list[list[RetrievalResult]], k: int = 60) -> list[R
         metadata["retrieval_paths"] = paths[identity]
         metadata["rrf_score"] = scores[identity]
         entity_ids = list(result.entity_ids)
-        for contributor in paths[identity]:
-            other = chosen[identity]
-            if other.entity_ids:
-                entity_ids.extend(other.entity_ids)
+        for contributor_result in contributors[identity]:
+            entity_ids.extend(contributor_result.entity_ids)
         fused.append(
             result.model_copy(
                 update={
