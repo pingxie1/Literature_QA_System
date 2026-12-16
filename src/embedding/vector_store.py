@@ -4,11 +4,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from abc import ABC, abstractmethod
 from pathlib import Path
 
 from src.schemas.chunk import Chunk
 from src.text_utils import cosine
+
+try:
+    import numpy as _np
+except ImportError:  # pragma: no cover - 无 numpy 时退回纯 Python 路径
+    _np = None
 
 
 class BaseVectorStore(ABC):
@@ -43,6 +49,7 @@ class InMemoryVectorStore(BaseVectorStore):
         self.persist_path = persist_path
         self.manifest = dict(manifest) if manifest is not None else None
         self._items: dict[str, tuple[Chunk, list[float]]] = {}
+        self._cache: dict | None = None
         if persist_path is not None and persist_path.is_file():
             self._load(persist_path)
 
@@ -57,6 +64,7 @@ class InMemoryVectorStore(BaseVectorStore):
             if chunk.chunk_id not in self._items:
                 created += 1
             self._items[chunk.chunk_id] = (chunk, list(vector))
+        self._invalidate_cache()
         self._dump()
         return created
 
@@ -69,18 +77,138 @@ class InMemoryVectorStore(BaseVectorStore):
     ) -> list[tuple[Chunk, float]]:
         if top_k <= 0:
             return []
-        scored = [
-            (chunk, cosine(query_vector, vector))
-            for chunk, vector in self._items.values()
-            if paper_id is None or chunk.paper_id == paper_id
-        ]
+        cache = self._build_cache()
+        if cache is None:
+            # 向量维度不一致时保留逐条 ``cosine`` 的旧语义（长度不一致记 0）。
+            scored = [
+                (chunk, cosine(query_vector, vector))
+                for chunk, vector in self._items.values()
+                if paper_id is None or chunk.paper_id == paper_id
+            ]
+            scored.sort(key=lambda item: item[1], reverse=True)
+            return scored[:top_k]
+        chunks: list[Chunk] = cache["chunks"]
+        if not chunks:
+            return []
+        query_len = len(query_vector)
+        if query_len != cache["dim"]:
+            scored = [
+                (chunk, 0.0)
+                for chunk in chunks
+                if paper_id is None or chunk.paper_id == paper_id
+            ]
+            scored.sort(key=lambda item: item[1], reverse=True)
+            return scored[:top_k]
+        if paper_id is None:
+            matched_chunks = chunks
+            matched_indices: list[int] | None = None
+        else:
+            matched_indices = [
+                index for index, chunk in enumerate(chunks) if chunk.paper_id == paper_id
+            ]
+            if not matched_indices:
+                return []
+            matched_chunks = [chunks[index] for index in matched_indices]
+        scores = self._score_matched(cache, query_vector, matched_indices)
+        scored = [(chunk, float(score)) for chunk, score in zip(matched_chunks, scores)]
         scored.sort(key=lambda item: item[1], reverse=True)
         return scored[:top_k]
+
+    def _invalidate_cache(self) -> None:
+        self._cache = None
+
+    def _build_cache(self) -> dict | None:
+        if self._cache is not None:
+            return self._cache
+        chunks: list[Chunk] = []
+        vectors: list[list[float]] = []
+        for chunk, vector in self._items.values():
+            chunks.append(chunk)
+            vectors.append(vector)
+        if not vectors:
+            self._cache = {
+                "chunks": [],
+                "dim": 0,
+                "matrix": None,
+                "vectors": [],
+                "norms": [],
+            }
+            return self._cache
+        dims = {len(vector) for vector in vectors}
+        if len(dims) != 1:
+            return None
+        dim = next(iter(dims))
+        if _np is not None:
+            matrix = _np.asarray(vectors, dtype=_np.float64)
+            norms = _np.sqrt(_np.einsum("ij,ij->i", matrix, matrix))
+            self._cache = {
+                "chunks": chunks,
+                "dim": dim,
+                "matrix": matrix,
+                "vectors": None,
+                "norms": norms,
+            }
+        else:
+            norms = [math.sqrt(sum(value * value for value in vector)) for vector in vectors]
+            self._cache = {
+                "chunks": chunks,
+                "dim": dim,
+                "matrix": None,
+                "vectors": vectors,
+                "norms": norms,
+            }
+        return self._cache
+
+    def _score_matched(
+        self,
+        cache: dict,
+        query_vector: list[float],
+        matched_indices: list[int] | None,
+    ) -> list[float] | object:
+        matrix = cache["matrix"]
+        if matrix is not None:
+            query = _np.asarray(query_vector, dtype=_np.float64)
+            query_norm = float(_np.sqrt(_np.dot(query, query)))
+            norms = cache["norms"] if matched_indices is None else cache["norms"][matched_indices]
+            rows = matrix if matched_indices is None else matrix[matched_indices]
+            if matched_indices is None and len(cache["chunks"]) == 0:
+                return []
+            if query_norm == 0.0:
+                return _np.zeros(rows.shape[0], dtype=_np.float64)
+            dots = rows @ query
+            denominator = norms * query_norm
+            return _np.divide(
+                dots,
+                denominator,
+                out=_np.zeros_like(dots),
+                where=denominator != 0.0,
+            )
+        vectors: list[list[float]] = cache["vectors"]
+        norms: list[float] = cache["norms"]
+        indices = range(len(vectors)) if matched_indices is None else matched_indices
+        query_norm = math.sqrt(sum(value * value for value in query_vector))
+        if query_norm == 0.0:
+            return [0.0 for _ in indices]
+        sumprod = getattr(math, "sumprod", None)
+        scores: list[float] = []
+        for index in indices:
+            norm = norms[index]
+            if norm == 0.0:
+                scores.append(0.0)
+                continue
+            if sumprod is not None:
+                dot = sumprod(query_vector, vectors[index])
+            else:
+                dot = sum(a * b for a, b in zip(query_vector, vectors[index]))
+            scores.append(dot / (query_norm * norm))
+        return scores
 
     def delete_by_paper_id(self, paper_id: str) -> int:
         keys = [key for key, (chunk, _) in self._items.items() if chunk.paper_id == paper_id]
         for key in keys:
             del self._items[key]
+        if keys:
+            self._invalidate_cache()
         self._dump()
         return len(keys)
 
@@ -110,6 +238,7 @@ class InMemoryVectorStore(BaseVectorStore):
         for item in entries:
             chunk = Chunk.model_validate(item["chunk"])
             self._items[chunk.chunk_id] = (chunk, list(item["vector"]))
+        self._invalidate_cache()
 
 
 def build_index_manifest(
