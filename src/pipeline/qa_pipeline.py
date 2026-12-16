@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Mapping
 
 from src.chunking.builder import build_chunks_with_parents
@@ -105,6 +106,7 @@ class QAPipeline:
                 "retrieval.rerank.enabled=true 但未注入 reranker，拒绝假装重排。"
             )
         self.reranker = reranker
+        self.last_retrieve_timings: dict[str, float] = {}
 
     def answer_question(
         self,
@@ -215,6 +217,117 @@ class QAPipeline:
         answer.runtime = self._runtime(mode, evidence, call, cache_hit=cache_hit)
         return answer
 
+    def retrieve(
+        self,
+        question: str,
+        mode: str,
+        top_k: int = 5,
+        paper_id: str | None = None,
+        rerank: bool | None = None,
+    ) -> list[Matched]:
+        """公开检索接口：返回 ``list[Matched]``（子块 + 父块上下文）。
+
+        ``mode`` 支持 ``bm25``、``vector``、``hybrid``、``hybrid_kg``。
+        ``rerank=None`` 时沿用配置 ``retrieval.rerank.enabled``；显式布尔值可覆盖本次调用。
+        最近一次调用的分项耗时记录在 ``self.last_retrieve_timings``。
+        """
+
+        if mode not in {"bm25", "vector", "hybrid", "hybrid_kg"}:
+            raise ValueError(f"不支持的检索模式: {mode}")
+        if top_k <= 0:
+            raise ValueError("top_k 必须大于 0")
+        paper_id = paper_id.strip() if paper_id is not None else None
+        paper_id = paper_id or None
+
+        rerank_cfg = self.settings.retrieval.rerank
+        rerank_enabled = rerank_cfg.enabled if rerank is None else bool(rerank)
+        if rerank_enabled and self.reranker is None:
+            raise DependencyError("请求重排但未注入 reranker，拒绝假装重排。")
+        fetch_k = max(top_k, rerank_cfg.candidate_k) if rerank_enabled else top_k
+        # 仅扩展检索/重排查询；用户原题与 LLM prompt 仍用 question。
+        search_query = expand_query_for_retrieval(question)
+        timings: dict[str, float] = {
+            "embed": 0.0,
+            "vector_search": 0.0,
+            "bm25": 0.0,
+            "graph": 0.0,
+            "fuse": 0.0,
+            "rerank": 0.0,
+            "parent_expand": 0.0,
+            "total": 0.0,
+        }
+        started = time.perf_counter()
+        lists = []
+        if mode == "bm25":
+            t0 = time.perf_counter()
+            lists.append(
+                bm25_search(
+                    search_query,
+                    fetch_k,
+                    searcher=self.bm25_searcher,
+                    paper_id=paper_id,
+                )
+            )
+            timings["bm25"] = time.perf_counter() - t0
+        else:
+            t0 = time.perf_counter()
+            vector_results = vector_search(
+                search_query,
+                fetch_k,
+                searcher=self.vector_searcher,
+                paper_id=paper_id,
+            )
+            vector_elapsed = time.perf_counter() - t0
+            vector_timings = getattr(self.vector_searcher, "last_timings", {}) or {}
+            timings["embed"] = float(vector_timings.get("embed", 0.0))
+            timings["vector_search"] = max(0.0, vector_elapsed - timings["embed"])
+            lists.append(vector_results)
+            if mode in {"hybrid", "hybrid_kg"}:
+                t0 = time.perf_counter()
+                lists.append(
+                    bm25_search(
+                        search_query,
+                        fetch_k,
+                        searcher=self.bm25_searcher,
+                        paper_id=paper_id,
+                    )
+                )
+                timings["bm25"] = time.perf_counter() - t0
+            if mode == "hybrid_kg":
+                t0 = time.perf_counter()
+                entities = match_entities(search_query, matcher=self.entity_matcher)
+                lists.append(
+                    graph_search(
+                        entities,
+                        search_query,
+                        client=self.graph_client,
+                        top_k=top_k,
+                        max_hops=self.settings.retrieval.graph_max_hops,
+                    )
+                )
+                timings["graph"] = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        fused = rrf_fusion(lists, k=self.settings.retrieval.rrf_k)
+        if paper_id is not None:
+            fused = [item for item in fused if item.paper_id == paper_id]
+        deduped = deduplicate_results(fused)
+        timings["fuse"] = time.perf_counter() - t0
+        if rerank_enabled:
+            assert self.reranker is not None
+            t0 = time.perf_counter()
+            deduped = rerank_results(search_query, deduped, self.reranker)
+            timings["rerank"] = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        # top_k 不降额（FIX-4 第 5 条）：子块仍是主单位，token 增量由 parent_max_chars 控制。
+        top = deduped[:top_k]
+        expanded = expand_to_parents(
+            top, self.parents, self.settings.retrieval.parent_context
+        )
+        timings["parent_expand"] = time.perf_counter() - t0
+        timings["total"] = time.perf_counter() - started
+        self.last_retrieve_timings = timings
+        return expanded
+
     def _retrieve(
         self,
         question: str,
@@ -224,49 +337,7 @@ class QAPipeline:
     ) -> list[Matched]:
         """返回 ``list[Matched]``：``child`` 是命中子块，``parent`` 是附随上下文。"""
 
-        rerank_cfg = self.settings.retrieval.rerank
-        rerank_enabled = rerank_cfg.enabled and self.reranker is not None
-        fetch_k = max(top_k, rerank_cfg.candidate_k) if rerank_enabled else top_k
-        # 仅扩展检索/重排查询；用户原题与 LLM prompt 仍用 question。
-        search_query = expand_query_for_retrieval(question)
-        lists = [
-            vector_search(
-                search_query,
-                fetch_k,
-                searcher=self.vector_searcher,
-                paper_id=paper_id,
-            )
-        ]
-        if mode in {"hybrid", "hybrid_kg"}:
-            lists.append(
-                bm25_search(
-                    search_query,
-                    fetch_k,
-                    searcher=self.bm25_searcher,
-                    paper_id=paper_id,
-                )
-            )
-        if mode == "hybrid_kg":
-            entities = match_entities(search_query, matcher=self.entity_matcher)
-            lists.append(
-                graph_search(
-                    entities,
-                    search_query,
-                    client=self.graph_client,
-                    top_k=top_k,
-                    max_hops=self.settings.retrieval.graph_max_hops,
-                )
-            )
-        fused = rrf_fusion(lists, k=self.settings.retrieval.rrf_k)
-        if paper_id is not None:
-            fused = [item for item in fused if item.paper_id == paper_id]
-        deduped = deduplicate_results(fused)
-        if rerank_enabled:
-            assert self.reranker is not None
-            deduped = rerank_results(search_query, deduped, self.reranker)
-        # top_k 不降额（FIX-4 第 5 条）：子块仍是主单位，token 增量由 parent_max_chars 控制。
-        top = deduped[:top_k]
-        return expand_to_parents(top, self.parents, self.settings.retrieval.parent_context)
+        return self.retrieve(question, mode, top_k, paper_id)
 
     def _channels(self, mode: str) -> list[str]:
         """实际执行的检索通道（图谱通道被执行 ≠ 拿到图谱证据）。"""

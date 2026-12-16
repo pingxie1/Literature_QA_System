@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 from src.embedding.base import BaseEmbedding
 from src.embedding.vector_store import BaseVectorStore
 from src.exceptions import RetrievalError
@@ -14,6 +16,8 @@ class VectorSearcher:
     def __init__(self, embedder: BaseEmbedding, store: BaseVectorStore) -> None:
         self.embedder = embedder
         self.store = store
+        #: 最近一次 ``search`` 的分项耗时（秒），供评测拆分 embed / store 延迟。
+        self.last_timings: dict[str, float] = {"embed": 0.0, "store_search": 0.0}
 
     def search(
         self,
@@ -23,9 +27,34 @@ class VectorSearcher:
         paper_id: str | None = None,
     ) -> list[RetrievalResult]:
         if not query.strip():
+            self.last_timings = {"embed": 0.0, "store_search": 0.0}
             return []
+        started = time.perf_counter()
         vector = self.embedder.encode([query])[0]
+        embed_seconds = time.perf_counter() - started
+        return self.search_by_vector(
+            vector, top_k, paper_id=paper_id, embed_seconds=embed_seconds
+        )
+
+    def search_by_vector(
+        self,
+        vector: list[float],
+        top_k: int = 5,
+        *,
+        paper_id: str | None = None,
+        embed_seconds: float = 0.0,
+    ) -> list[RetrievalResult]:
+        """用已编码的查询向量检索，便于把查询编码与向量库检索分开计时。"""
+
+        if top_k <= 0:
+            self.last_timings = {"embed": embed_seconds, "store_search": 0.0}
+            return []
+        started = time.perf_counter()
         hits = self.store.search(vector, top_k, paper_id=paper_id)
+        self.last_timings = {
+            "embed": embed_seconds,
+            "store_search": time.perf_counter() - started,
+        }
         results: list[RetrievalResult] = []
         for rank, (chunk, score) in enumerate(hits, start=1):
             results.append(
