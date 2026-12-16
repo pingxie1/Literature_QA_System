@@ -1,0 +1,17 @@
+scope,verified_scope,set,mode,queries,recall_at_5_hits,recall_at_5_total,recall_at_5_rate,recall_at_5_wilson_low,recall_at_5_wilson_high,recall_at_10_hits,recall_at_10_total,recall_at_10_rate,recall_at_10_wilson_low,recall_at_10_wilson_high,mrr,mrr_ci_low,mrr_ci_high,ndcg_at_10,ndcg_at_10_ci_low,ndcg_at_10_ci_high,mean_latency_seconds,embed_seconds,vector_search_seconds,bm25_seconds,fuse_seconds,rerank_seconds
+paper,all,dev,bm25,34,24,42,0.5714,0.4221,0.7088,29,42,0.6905,0.5397,0.8093,0.5203,0.3871,0.6555,0.5609,0.4275,0.69,0.0208,0.0,0.0,0.018369,0.001882,0.0
+paper,all,dev,vector,34,25,42,0.5952,0.4449,0.7296,33,42,0.7857,0.6406,0.8829,0.5508,0.4206,0.6864,0.5981,0.467,0.7233,0.4394,0.37799,0.05839,0.0,0.002408,0.0
+paper,all,dev,hybrid,34,26,42,0.619,0.4681,0.75,30,42,0.7143,0.5643,0.8283,0.5693,0.438,0.7048,0.5943,0.4672,0.7199,0.4524,0.371458,0.058723,0.018316,0.003137,0.0
+paper,all,dev,hybrid_rerank,34,32,42,0.7619,0.6147,0.8652,36,42,0.8571,0.7216,0.9328,0.6678,0.5393,0.7949,0.7143,0.5951,0.826,39.049,0.370745,0.058946,0.018332,0.003238,38.596983
+paper,all,heldout,bm25,14,10,14,0.7143,0.4535,0.8828,11,14,0.7857,0.5241,0.9243,0.3924,0.2267,0.5805,0.4763,0.3033,0.6543,0.0201,0.0,0.0,0.017857,0.001693,0.0
+paper,all,heldout,vector,14,13,14,0.9286,0.6853,0.9873,14,14,1.0,0.7847,1.0,0.671,0.4889,0.8452,0.7508,0.612,0.888,0.432,0.376795,0.052157,0.0,0.002394,0.0
+paper,all,heldout,hybrid,14,11,14,0.7857,0.5241,0.9243,13,14,0.9286,0.6853,0.9873,0.5984,0.4055,0.7946,0.6735,0.5,0.8401,0.4509,0.37804,0.051704,0.017435,0.003083,0.0
+paper,all,heldout,hybrid_rerank,14,14,14,1.0,0.7847,1.0,14,14,1.0,0.7847,1.0,0.7167,0.5595,0.8595,0.7887,0.6739,0.9035,39.0067,0.369107,0.051793,0.017775,0.003242,38.563995
+paper,verified,dev,bm25,0,,,,,,,,,,,,,,,,,,,,,,
+paper,verified,dev,vector,0,,,,,,,,,,,,,,,,,,,,,,
+paper,verified,dev,hybrid,0,,,,,,,,,,,,,,,,,,,,,,
+paper,verified,dev,hybrid_rerank,0,,,,,,,,,,,,,,,,,,,,,,
+paper,verified,heldout,bm25,0,,,,,,,,,,,,,,,,,,,,,,
+paper,verified,heldout,vector,0,,,,,,,,,,,,,,,,,,,,,,
+paper,verified,heldout,hybrid,0,,,,,,,,,,,,,,,,,,,,,,
+paper,verified,heldout,hybrid_rerank,0,,,,,,,,,,,,,,,,,,,,,,

@@ -59,3 +59,33 @@
   - 关键结果（global，全部题）：dev hybrid R@5 21/42 MRR 0.3818 nDCG 0.4221，vector 18/42 / 0.3653 / 0.3939，hybrid+rerank 23/42 / 0.3854 / 0.4477；heldout vector 8/14 / 0.4437 / 0.4955，hybrid 6/14 / 0.3559 / 0.4270，hybrid+rerank 10/14 / 0.5203 / 0.6165。置信区间、配对 bootstrap 与分论文结果见 `docs/OPT_PHASE_A_REPORT.md`。
   - 验收：`freeze_model_manifest.py --verify` OK（21/21）；`--resume` 通过；global bm25/vector/hybrid 全量确定性复跑指标与 top30 完全一致；s24:Q1 重排复跑 top30 与分数一致。
 - 详细阶段 A 报告：`docs/OPT_PHASE_A_REPORT.md`。等待用户确认后再进入阶段 B。
+
+## 阶段 B 执行记录（2026-12-16，分支 `opt/phase-b`，起点 `53ec0c5`）
+
+用户已验收阶段 A，并授权从合并后的 `53ec0c5` 拉出 `opt/phase-b` 执行阶段 B，停在验收点等待确认；未修改 `main`、未 force push、未触碰 `opt/phase-a`/`exp/*`；未提交 `docs/CONVERSATION_SUMMARY.md`（保持未跟踪）；未提交任何权重/索引/存储/日志/缓存；未调用真实 LLM 或连接 Neo4j。
+
+- B0/B5 串行基线（`git_head=53ec0c5`，`git_dirty=false`，两份均未覆盖阶段 A 基线）：
+  - 命令：
+    - `python scripts/evaluate_retrieval_modes.py --sets dev,heldout --scope global --modes bm25,vector,hybrid,hybrid_rerank --output eval/baselines/retrieval_global_phase_b_serial.json --summary-only`（39m50s）
+    - `python scripts/evaluate_retrieval_modes.py --sets dev,heldout --scope paper --modes bm25,vector,hybrid,hybrid_rerank --output eval/baselines/retrieval_paper_phase_b_serial.json --summary-only`（32m48s）
+  - 两次均串行独占运行，期间未并行跑 pytest/评测；逐题明细落盘到本机忽略目录 `storage/logs/retrieval_{global,paper}_phase_b_serial.full.json`。
+  - 元数据：`chunk_version=v3_s30`、`embedding_model=bge-m3`、`reranker_model=BAAI/bge-reranker-v2-m3`、`models_manifest_sha256=8bfb0220c3aa8a396f2bd3db03399571d92a47f34feb35f535e6ec2fbd1e0205`、`config_sha256=264affe07f824051ce2d984306084370ce862c02a3091c2b431b8e63389b323d`、`index_sha256=a015120dfce032a7dbb70155858fc06d694d567a0e6af1e543a8f16459e9e9f4`、`eval_gold_sha256=ecec1ba06ffa31771cbc9b43a5f12a70c7c5be3903a0be83260b34ef45f49194`、`eval_splits_sha256=a6f823eaa0f5b304d6ef46884fc34edd2fc62bf2dc088196d8f6e815fe697adb`、`gold_sha256=391e75671c41fcd217e1a60fae87bf3c4e26b4378f896b5ed708cb4b8a9437f5`、`bootstrap_seed=20261216`、`bootstrap_samples=10000`、`top_k=30`、`runtime_load_seconds=24.358/25.753`、`summary_verified` 为空（0 题通过人工复核）。
+  - 指标与阶段 A 报告完全一致（global/paper × dev/heldout × 4 模式）；干净串行延迟见 `docs/OPT_PHASE_B_REPORT.md`（global 平均 vector 1.37/1.42 s、hybrid 1.39/1.46 s、hybrid_rerank 45.46/47.27 s；paper 平均 vector 0.44/0.43 s、hybrid 0.45/0.45 s、hybrid_rerank 39.05/39.01 s）。
+- B1 诊断（仅 dev 做候选判断，heldout 仅观察；详细表见 `docs/OPT_PHASE_B_REPORT.md`）：
+  - vector vs hybrid 配对 bootstrap（global/paper × dev/heldout）区间均跨 0 或触及 0，只作方向描述，不支持显著性/总体结论。
+  - 机制：hybrid MRR 改善的题全部为 gold 在 BM25 top30 内（global dev 10/10、paper dev 10/10）；受损题（global dev 6、paper dev 7）集中在 gold 缺席或 BM25 名次低时，双路高名次非 gold 块以 RRF 求和压过 vector rank1（如 `s24:Q3` global rank 1→8）。
+  - 离线模拟（先验证对基线 hybrid top30 在 4 个口径/集合上 0 偏差复现）在 dev 上尝试 9 个变体（BM25 权重 0.75/0.5/0.25/0、BM25 top-10/5/3、0.5×top-10/top-5）：无任何变体同时满足 global dev 与 paper dev 的 R@5/MRR/nDCG@10 不回退且至少一项改善，全部不采用，默认等权 RRF 不变。
+- B2 修复 `rrf_fusion` 合并 `entity_ids` 时重复读取 `chosen[identity]` 的缺陷：
+  - 提交 `4f59084 fix(fusion): 合并 RRF 各路结果的 entity_ids`（`src/fusion/rank_fusion.py`、`tests/test_fusion.py`）。
+  - 旧逻辑示例：双路各有 `entity:vector`/`entity:bm25` 时旧输出 `['entity:vector']`、新输出 `['entity:vector','entity:bm25']`；chosen 无 `entity_ids` 时旧输出 `[]`、新输出 `['entity:bm25']`；evidence 切换场景同样并集去重。
+  - 新增 3 项回归测试；融合分数/排序/metadata 逻辑未动，B6 验证中 hybrid top30 与基线 0 偏差。
+- B6 向量余弦检索加速：
+  - 提交 `84d8f93 perf(retrieval): 提前缓存向量矩阵与范数加速余弦检索`（`src/embedding/vector_store.py`、`tests/test_embedding.py`）。
+  - `InMemoryVectorStore` 按插入顺序缓存向量矩阵与范数（写入/删除/加载失效缓存）；有 numpy 时向量化计算，无 numpy 自动回退纯 Python（预计算范数 + `math.sumprod`，无该函数时逐项乘加）；保持稳定排序、零向量 0 分、维度不一致 0 分与混合维度旧语义。未新增必装依赖（numpy 为可选加速器）。
+  - 新增 5 项测试（容差对比参考 `cosine`、并列与零向量顺序、缓存失效/纸面过滤/重载、维度不一致与混合维度、纯 Python 回退）。
+  - 真实索引验证：48 题 × 2 口径 × {vector, hybrid} 共 192 行 top30 chunk 顺序 0 不一致、分数最大差异 0.0；`vector_search` 平均耗时 global dev vector 0.9775 s→0.0105 s、hybrid 0.9691 s→0.0054 s，paper dev vector 0.0584 s→0.0020 s、hybrid 0.0587 s→0.0020 s；平均总耗时（含 embed）global dev vector 1.370 s→0.400 s、hybrid 1.393 s→0.404 s。
+- 测试与校验：
+  - `python -m pytest` → **445 passed, 0 failed, 0 skipped, 0 errors（84.47 s）**（阶段 A 437 + B2 3 + B6 5）。
+  - `python scripts/freeze_model_manifest.py --verify` → `manifest: OK mode=quick files=21/21`，`manifest_sha256: 8bfb0220c3aa8a396f2bd3db03399571d92a47f34feb35f535e6ec2fbd1e0205`；`revisions` 仍为 `null`；未改动权重。
+  - 未运行真实 LLM、Neo4j、阶段 C/E；未生成或伪造 gold 人工 verdict，`storage/logs/gold_review.csv` 仍为空白模板。
+- 阶段 B 报告：`docs/OPT_PHASE_B_REPORT.md`；串行基线：`eval/baselines/retrieval_{global,paper}_phase_b_serial.json/.csv`。停在阶段 B 验收点，等待用户确认后再决定是否合并或进入后续阶段。
