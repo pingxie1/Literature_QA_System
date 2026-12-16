@@ -1,0 +1,119 @@
+"""报告语料、模型、索引和知识图谱的运行就绪状态，不修改任何文件。"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from _bootstrap import ROOT  # noqa: F401
+from src.chunking.store import active_version, load_artifacts
+from src.config.settings import load_config
+from src.corpus.loader import load_corpus
+from src.exceptions import CorpusNotReadyError, DependencyError
+from src.paths import PAPERS_META_DIR, vector_index_path
+
+
+def _path_status(path_value: str | None) -> dict[str, object]:
+    if not path_value:
+        return {"configured": False, "exists": False}
+    path = Path(path_value)
+    if not path.is_absolute():
+        path = ROOT / path
+    return {
+        "configured": True,
+        "exists": path.exists(),
+        "path": str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path),
+    }
+
+
+def build_report() -> dict[str, object]:
+    config = load_config()
+    report: dict[str, object] = {
+        "project_root": str(ROOT),
+        "models": {
+            "embedding": {
+                "provider": config.embedding.provider,
+                "model": config.embedding.model_name,
+                **_path_status(config.embedding.model_path),
+            },
+            "reranker": {
+                "enabled": config.retrieval.rerank.enabled,
+                "model": "BAAI/bge-reranker-v2-m3",
+                **_path_status(config.retrieval.rerank.model_path),
+            },
+            "llm": {
+                "model": config.llm.model_name,
+                "api_key_configured": bool(config.llm.api_key),
+            },
+        },
+        "neo4j": {
+            "uri_configured": bool(config.neo4j.uri),
+            "credentials_configured": bool(config.neo4j.user and config.neo4j.password),
+            "database": config.neo4j.database,
+            "connection_tested": False,
+        },
+    }
+
+    try:
+        papers = load_corpus(PAPERS_META_DIR)
+        report["corpus"] = {
+            "status": "READY",
+            "paper_count": len(papers),
+            "paper_ids": [paper.paper_id for paper in papers],
+        }
+    except (CorpusNotReadyError, OSError, ValueError) as exc:
+        report["corpus"] = {"status": "NOT_READY", "reason": str(exc)}
+
+    try:
+        version = active_version()
+        chunks, parents, manifest = load_artifacts(version)
+        report["chunks"] = {
+            "status": "READY",
+            "version": version,
+            "chunk_count": len(chunks),
+            "parent_count": len(parents),
+            "manifest_present": bool(manifest),
+        }
+    except (CorpusNotReadyError, OSError, ValueError, DependencyError) as exc:
+        report["chunks"] = {"status": "NOT_READY", "reason": str(exc)}
+
+    index_path = vector_index_path()
+    report["vector_index"] = {
+        "status": "READY" if index_path and index_path.is_file() else "NOT_READY",
+        "path": str(index_path.relative_to(ROOT)) if index_path else None,
+    }
+
+    graph_files = sorted((ROOT / "data" / "graph").glob("**/*_graph.json"))
+    shadow_files = sorted((ROOT / "data" / "graph").glob("**/_shadow/*_auto.json"))
+    report["graph_artifacts"] = {
+        "manual_or_merged_count": len(graph_files),
+        "shadow_count": len(shadow_files),
+        "note": "Artifact presence does not prove relation validity; run scripts/validate_graph.py.",
+    }
+    return report
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="检查运行时数据与组件是否就绪")
+    parser.add_argument("--json", action="store_true", help="输出机器可读 JSON")
+    args = parser.parse_args()
+    report = build_report()
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        print(f"语料: {report.get('corpus', {}).get('status')}")
+        print(f"切块: {report.get('chunks', {}).get('status')}")
+        print(f"向量索引: {report['vector_index']['status']}")
+        models = report["models"]
+        print(f"Embedding: {models['embedding']['provider']} / {models['embedding']['model']} (weights={models['embedding']['exists']})")
+        print(f"Reranker: enabled={models['reranker']['enabled']} weights={models['reranker']['exists']}")
+        print(f"LLM: {models['llm']['model']} (API key configured={models['llm']['api_key_configured']})")
+        print(f"Neo4j: configured={report['neo4j']['uri_configured']} (connectivity not tested)")
+        print(f"图谱文件: merged={report['graph_artifacts']['manual_or_merged_count']} shadow={report['graph_artifacts']['shadow_count']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

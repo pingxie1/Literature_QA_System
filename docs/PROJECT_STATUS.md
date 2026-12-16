@@ -1,0 +1,54 @@
+# 项目现状与阶段 1–3 实施基线
+
+更新日期：2026-12-16。依据本地 `main` / GitHub `main` 的 README、当前源码与 S29/S30 优化报告。
+
+## 当前可确认状态
+
+| 范围 | 已有能力 | 当前边界 |
+|---|---|---|
+| 语料 | 19 篇 P001–P019 元数据、正文及结构化抽取；全部 `PASS_WITH_REVIEW` | B 级复核项仍待人工处理；原始数据与运行产物按 `.gitignore` 不一定随仓库分发 |
+| 切块 | v3 父子块、章节/表格/图注/参考文献分型，S30 正文短句索引策略 | `data/chunks` 是忽略目录，需按报告版本重建或从受控数据源恢复 |
+| 检索 | BM25、向量接口、RRF、多路来源保留、父块上下文、可选重排 | 哈希 embedding 只适合确定性测试；本机权重保留在 `models/`，不入 Git |
+| 评测 | S29/S30 有离线检索诊断与 19 篇 38 题结果；S30 记录 R@5 33/38、R@30 36/38 | 小规模、以检索为主；不是大规模独立测试集，也不代表答案质量总体指标；部分自动 gold 有瑕疵 |
+| 图谱 | 抽取 schema、证据校验、种子/自动抽取通道、Neo4j 适配器和 mock | 本机有 19 篇 shadow 自动抽取结果（2059 entities、1916 relations、0 errors、252 warnings）；这些数据位于忽略目录且未完成人工复核，不能作为生产图谱；本地未配置 Neo4j |
+| 生成 | GLM-4.7-Flash OpenAI 兼容客户端、缓存、批处理、引用合法性校验 | 需要有效 `LLM_API_KEY` 与可用服务配额；合法引用 ID 不等于语义支持，答案质量仍须独立评测 |
+| UI / 交付 | 有 Streamlit 问答页 | Streamlit 是可选依赖；当前 UI 为原型 |
+
+本机只读就绪检查（`python scripts/check_readiness.py --json`，2026-12-16）：语料 19 篇、chunks `v3_s30` 为 6423 子块/1372 父块、向量索引存在；BGE-M3 与 reranker 权重目录存在；LLM key 已配置（仅检查布尔值，不读取或输出 key）；Neo4j 未配置。权重实际 revision 尚未从模型仓库元数据确认，README 记录的是模型标识/版本名；建议本机另存下载 commit SHA。
+
+图谱 shadow 报告 `data/graph/v2/_shadow/shadow_report.json`（本机忽略文件）记录 P001–P019 共 2059 entities、1916 relations、0 errors、252 warnings；P001 CITES IoU=1.0。对 `P001_auto.json` 运行 `validate_graph.py --profile auto` 得到 0 error / 0 warning。全量 19 篇尚未逐篇重新跑 validator，252 条报告 warning 仍需人工审查，不得把 shadow 文件切为生产图谱。
+
+## 评测基线的正确解释
+
+- `docs/S30_OPTIMIZATION_REPORT.md` 是当前最新的切块/索引实验记录：S30 在既定小样本上与 S29 基本持平，修复 P002:c0028 的索引准入问题，但没有把该块提升到 top5，也没有解决 c0055。
+- S29 报告记录 19 篇 38 题 hybrid+rerank gold 检索 top5 命中 33/38、top30 命中 36/38。其 gold 由结构化抽取 quote 自动定位，需人工检查题目、文献和 gold 块是否语义一致。
+- `scripts/run_evaluation.py` 仅演示指标纯函数，不是系统评测。不得把它的输出当成检索效果。
+- 真实 BGE、LLM 和 Neo4j 评测必须记录模型/权重标识、配置、语料与索引版本、采样参数、数据集版本、逐题结果和运行时间。
+
+## 阶段 1：现状和可复现基线
+
+1. 本文件作为现状入口；README 链接至此，避免多处重复维护易过期的能力声明。
+2. 评测集固定版本及哈希；题目、gold 文献、证据块、必需事实分别存字段，人工复核后标记 `verified`。
+3. 重跑 `scripts/probe_s30_index_eval.py` 前恢复对应版本数据和模型；保留逐题明细与环境元数据。
+4. 扩题时先分开发集与留出集；调参只看开发集，最终报告只在留出集报告一次。
+
+## 阶段 2：真实检索对比
+
+固定语料和 chunk/index 版本，依次比较 BM25、BGE-M3 向量、Hybrid(RRF)、Hybrid+reranker。每条记录 top-30 排名、分数、召回通道、首个 gold rank、R@5、R@10、MRR、nDCG、检索延迟；对漏题标注为未入索引、候选召回失败、重排降级或 gold 问题。哈希 embedding 结果只做管线回归，不纳入效果比较。
+
+S30 当前显示小样本总体指标不变，下一轮优化需提出可证伪假设，在开发集调试，并在留出集确认没有回归。
+
+## 阶段 3：知识图谱接入闭环
+
+1. 选 P001、P002、P003 做抽取试点；复用 `src/extraction/seed_channel.py`、`cites_channel.py`、`validators.py` 和 `scripts/validate_graph.py`，产出独立 shadow 文件，不覆盖人工数据。
+2. 每个实体/关系必须带原文证据定位；执行 R1–R13 校验并人工复核不确定项。统计实体/关系 precision、证据准确率、PROPOSES/USES 混淆率和 Wilson 95% 置信区间。
+3. 试点通过后再跑 P001–P019，形成带版本号的 JSONL/图快照和导入报告。导入需可重复执行；检查节点/关系数、孤立端点、未决 review 项及引用溯源。
+4. 配置真实 Neo4j 后验证连接、事务导入、参数化读查询和故障关闭；保留 mock 仅作单测替身。
+5. 在同一问题集上对比 Hybrid 与 Hybrid+KG；逐题记录 KG 是否增加正确证据或引入错误证据。只有留出集改善时才将 KG 模式作为推荐默认。
+
+## 验收门槛
+
+- 文档与当前代码/依赖/模型配置无矛盾；环境说明指出所需但未入库的大文件。
+- 评测报告可从冻结输入重建，逐题结果与汇总指标同时提供，gold 经人工复核。
+- 真实组件缺失时标记 `NOT_RUN`，不回退成伪装的生产效果结果。
+- 图谱导入具备可追溯证据、重复运行稳定、校验报告和 mock/Neo4j 能力状态。

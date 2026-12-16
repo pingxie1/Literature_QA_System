@@ -1,7 +1,13 @@
 # 融合 RAG 与知识图谱的科研文献智能问答系统
 
-已接入 19 篇复核完成文献（P001–P019，全部 `PASS_WITH_REVIEW`）的可运行问答系统。
+已接入 19 篇复核文献（P001–P019，全部 `PASS_WITH_REVIEW`）的问答原型。项目现状、评测口径与阶段 1–3 实施基线见 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)。
 在线生成器为 **GLM-4.7-Flash**（智谱开放平台 OpenAI 兼容接口）。
+
+## 模型权重（仅本地）
+
+模型权重保留在本机 `models/`，`.gitignore` 会排除权重目录，不应提交或上传到 Git。当前配置的模型标识为 **BAAI/bge-m3**（Embedding，`models/embedding/bge-m3`）和 **BAAI/bge-reranker-v2-m3**（重排器，`models/reranker/bge-reranker-v2-m3`）；权重版本需与对应模型仓库的 revision 对齐，建议在本地记录下载 commit SHA。仓库不固定或分发权重文件。
+
+配置默认要求本地 BGE-M3 权重；缺失时会明确报错，不会退回哈希向量。哈希向量仅用于显式测试。可运行 `python scripts/check_readiness.py` 检查本机模型、语料、切块、索引、LLM key 和 Neo4j 配置状态（只读检查，不会连接 Neo4j）。
 
 ## 当前能做什么
 
@@ -19,8 +25,9 @@
 见 [docs/UNIMPLEMENTED.md](docs/UNIMPLEMENTED.md)。已知限制：
 
 - 复核数据中没有实体/关系抽取产物，图谱目前只有 Paper 节点，没有 PROPOSES/USES/CITES 等关系。
-- 向量为确定性哈希，不是语义向量，不能作为检索效果实验结论。
-- 未连接真实 Neo4j，评测集为确定性演示样例，不是正式实验数据。
+- 默认检索需要本地 BGE-M3 权重；权重保存在 `models/` 且不提交 Git。哈希向量仅用于显式测试。
+- 本地存在 19 篇 shadow 图谱产物，但含待复核 warning 且不入库；Neo4j 未连接，不作为生产图谱或效果结论。
+- S29/S30 提供了小规模离线检索评测；`run_evaluation.py` 仍只是指标演示，详情见项目现状文档。
 
 ## 目录
 
@@ -35,9 +42,9 @@ data/extraction/        19 篇 v1.1 结构化抽取 JSON
 data/metadata/papers/   19 篇 Paper 元数据视图（load_corpus 读取）
 data/metadata/reviews/  19 篇原始复核结论（归档，不参与加载）
 data/chunks/            切块产物
-storage/vector_db/      哈希向量索引
+storage/vector_db/      本地向量索引（由本地 BGE-M3 配置构建）
 scripts/                数据处理与检查脚本
-tests/                  自动化测试（31 项）
+tests/                  自动化测试
 docs/                   数据结构、接口、调用关系和接入说明
 ```
 
@@ -48,13 +55,14 @@ docs/                   数据结构、接口、调用关系和接入说明
 
 ```bash
 pip install -r requirements.txt
-pytest                                  # 31 项测试
+pytest                                  # 测试数量以本次运行结果为准
 python scripts/check_corpus.py          # 19 篇全部 admissible
 python scripts/ingest_reviewed_corpus.py
 python scripts/build_chunks.py          # 生成 data/chunks/chunks.json
 python scripts/build_vector_index.py    # 生成哈希向量索引
 python scripts/build_knowledge_graph.py # 建立 19 个 Paper 节点
 python scripts/run_evaluation.py        # 指标函数演示
+python scripts/check_readiness.py       # 本地运行就绪情况（只读）
 ```
 
 ## 问答入口
@@ -79,6 +87,7 @@ result = answer_question("DPR 在 Natural Questions 上如何评测？", mode="h
 - [未实现清单](docs/UNIMPLEMENTED.md)
 - [正式语料接入](docs/CORPUS_INGEST.md)
 - [测试报告](docs/TEST_REPORT.md)
+- [项目现状与阶段实施基线](docs/PROJECT_STATUS.md)
 - [提交规范](docs/GIT_WORKFLOW.md)（`commit-msg` 钩子校验格式）
 
 ## 复核状态

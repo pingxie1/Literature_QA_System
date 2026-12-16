@@ -3,6 +3,6 @@ PyYAML>=6.0
 python-dotenv>=1.0
 pytest>=8.0
 
-# 下面两项属于后续阶段。Stage 0 的 Mock 测试不导入它们。
+# 可选运行依赖：Streamlit UI 与正式 Neo4j 连接；mock 测试不需要。
 # streamlit>=1.32
 # neo4j>=5.14
