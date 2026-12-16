@@ -435,6 +435,11 @@ def main() -> int:
     )
     parser.add_argument("--output", default="", help="输出 JSON 路径；默认 eval/baselines/")
     parser.add_argument(
+        "--summary-only",
+        action="store_true",
+        help="JSON 只写元数据与汇总（不含逐题 rows/top30）；完整明细写到 storage/logs/<name>.full.json",
+    )
+    parser.add_argument(
         "--task-ids",
         default="",
         help="逗号分隔的题目 ID（仅用于小样本冒烟测试；正式评测留空）",
@@ -452,6 +457,8 @@ def main() -> int:
         parser.error(f"未知 modes: {sorted(unknown_modes)}")
     if not sets or not modes:
         parser.error("--sets 与 --modes 不能为空")
+    if args.summary_only and args.resume:
+        parser.error("--summary-only 不保留逐题 rows，不能与 --resume 同时使用")
 
     items, splits, source_hashes = _load_eval()
     tasks = _tasks(items, sets)
@@ -483,6 +490,11 @@ def main() -> int:
     if not target.is_absolute():
         target = ROOT / target
     csv_path = target.with_suffix(".csv")
+    # summary-only 时逐题明细（rows/top30）仍逐行落盘到被忽略的 storage/logs；
+    # eval/baselines 里的 JSON 只保留元数据、汇总、置信区间与分论文结果。
+    full_target = target
+    if args.summary_only:
+        full_target = ROOT / "storage" / "logs" / f"{target.stem}.full.json"
 
     index_path = vector_index_path()
     git_state = _git_state()
@@ -577,7 +589,7 @@ def main() -> int:
             }
             data["rows"].append(row)
             completed.add(key)
-            _save_json(target, data)
+            _save_json(full_target, data)
             print(
                 f"{task['set']}:{task['id']} {mode} score={row['first_gold_rank']} "
                 f"{elapsed:.2f}s",
@@ -602,13 +614,20 @@ def main() -> int:
     data["summary_verified"] = summary_verified
     data["paired_bootstrap"] = paired
     data["by_paper"] = by_paper
-    _save_json(target, data)
+    final_payload = (
+        {key: value for key, value in data.items() if key != "rows"}
+        if args.summary_only
+        else data
+    )
+    _save_json(target, final_payload)
     _write_csv(
         csv_path,
         _csv_rows(args.scope, sets, modes, summary_all, summary_verified),
     )
     print(json.dumps(summary_all, ensure_ascii=False, indent=2))
     print(f"report={target}")
+    if args.summary_only:
+        print(f"full_report={full_target}")
     print(f"csv={csv_path}")
     return 0
 
