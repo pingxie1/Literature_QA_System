@@ -1,0 +1,415 @@
+{
+  "schema": 1,
+  "gold_sha256": "391e75671c41fcd217e1a60fae87bf3c4e26b4378f896b5ed708cb4b8a9437f5",
+  "rules": {
+    "dev_papers": [
+      "P001",
+      "P002",
+      "P003",
+      "P004",
+      "P005",
+      "P006",
+      "P007",
+      "P008",
+      "P009",
+      "P010"
+    ],
+    "heldout_papers": [
+      "P011",
+      "P012",
+      "P013",
+      "P014",
+      "P015",
+      "P016",
+      "P017",
+      "P018",
+      "P019"
+    ],
+    "p002_probes_always_dev": true,
+    "seen_in_docs_or_scripts_always_dev": true
+  },
+  "counts": {
+    "all": 48,
+    "dev": 34,
+    "heldout": 14
+  },
+  "by_origin": {
+    "s24": {
+      "all": 5,
+      "dev": 5,
+      "heldout": 0
+    },
+    "s29_heldout": {
+      "all": 5,
+      "dev": 5,
+      "heldout": 0
+    },
+    "s29_eval19": {
+      "all": 38,
+      "dev": 24,
+      "heldout": 14
+    }
+  },
+  "by_paper": {
+    "P002": {
+      "all": 12,
+      "dev": 12,
+      "heldout": 0
+    },
+    "P001": {
+      "all": 2,
+      "dev": 2,
+      "heldout": 0
+    },
+    "P003": {
+      "all": 2,
+      "dev": 2,
+      "heldout": 0
+    },
+    "P004": {
+      "all": 2,
+      "dev": 2,
+      "heldout": 0
+    },
+    "P005": {
+      "all": 2,
+      "dev": 2,
+      "heldout": 0
+    },
+    "P006": {
+      "all": 2,
+      "dev": 2,
+      "heldout": 0
+    },
+    "P007": {
+      "all": 2,
+      "dev": 2,
+      "heldout": 0
+    },
+    "P008": {
+      "all": 2,
+      "dev": 2,
+      "heldout": 0
+    },
+    "P009": {
+      "all": 2,
+      "dev": 2,
+      "heldout": 0
+    },
+    "P010": {
+      "all": 2,
+      "dev": 2,
+      "heldout": 0
+    },
+    "P011": {
+      "all": 2,
+      "dev": 1,
+      "heldout": 1
+    },
+    "P012": {
+      "all": 2,
+      "dev": 0,
+      "heldout": 2
+    },
+    "P013": {
+      "all": 2,
+      "dev": 1,
+      "heldout": 1
+    },
+    "P014": {
+      "all": 2,
+      "dev": 0,
+      "heldout": 2
+    },
+    "P015": {
+      "all": 2,
+      "dev": 0,
+      "heldout": 2
+    },
+    "P016": {
+      "all": 2,
+      "dev": 0,
+      "heldout": 2
+    },
+    "P017": {
+      "all": 2,
+      "dev": 0,
+      "heldout": 2
+    },
+    "P018": {
+      "all": 2,
+      "dev": 2,
+      "heldout": 0
+    },
+    "P019": {
+      "all": 2,
+      "dev": 0,
+      "heldout": 2
+    }
+  },
+  "leakage": {
+    "scanned": [
+      "docs/**/*.md",
+      "scripts/**/*.py"
+    ],
+    "matched_items": [
+      {
+        "id": "s24:Q1",
+        "paper_id": "P002",
+        "matched": [
+          "gold_chunk:P002:c0015",
+          "gold_chunk:P002:c0021",
+          "gold_chunk:P002:c0032",
+          "gold_chunk:P002:c0028",
+          "question_id:Q1"
+        ],
+        "evidence": [
+          "docs/PRE_IMPL_BASELINE.md:1103",
+          "docs/PROJECT_STATUS.md:25",
+          "docs/S23_OPTIMIZATION_REPORT.md:39",
+          "docs/S26_Q4_RERANK_DIAG.md:36",
+          "docs/S27_ROBUSTNESS.md:10",
+          "docs/S28_IMPL_EFFECT.md:11",
+          "docs/S29_OPTIMIZATION_REPORT.md:10",
+          "docs/S29_OPTIMIZATION_REPORT.md:130",
+          "docs/S29_OPTIMIZATION_REPORT.md:77",
+          "docs/S29_OPTIMIZATION_REPORT.md:78",
+          "docs/S30_OPTIMIZATION_REPORT.md:19",
+          "scripts/probe_optimization.py:33",
+          "scripts/probe_retrieval_diag.py:30",
+          "scripts/probe_s26_section_boost_and_q1.py:1",
+          "scripts/probe_s30_index_diag.py:149",
+          "scripts/probe_s30_index_diag.py:5",
+          "scripts/run_batch_qa.py:8"
+        ],
+        "previous_split": "dev"
+      },
+      {
+        "id": "s24:Q2",
+        "paper_id": "P002",
+        "matched": [
+          "gold_chunk:P002:c0021",
+          "gold_chunk:P002:c0032",
+          "question_id:Q2"
+        ],
+        "evidence": [
+          "docs/PRE_IMPL_BASELINE.md:1104",
+          "docs/S23_OPTIMIZATION_REPORT.md:40",
+          "docs/S26_Q4_RERANK_DIAG.md:40",
+          "docs/S27_ROBUSTNESS.md:10",
+          "docs/S28_IMPL_EFFECT.md:11",
+          "docs/S29_OPTIMIZATION_REPORT.md:10",
+          "docs/S29_OPTIMIZATION_REPORT.md:130",
+          "docs/S29_OPTIMIZATION_REPORT.md:77",
+          "scripts/probe_optimization.py:40",
+          "scripts/probe_retrieval_diag.py:31"
+        ],
+        "previous_split": "dev"
+      },
+      {
+        "id": "s24:Q3",
+        "paper_id": "P002",
+        "matched": [
+          "gold_chunk:P002:c0045",
+          "question_id:Q3"
+        ],
+        "evidence": [
+          "docs/PRE_IMPL_BASELINE.md:1099",
+          "docs/S23_OPTIMIZATION_REPORT.md:41",
+          "docs/S29_OPTIMIZATION_REPORT.md:10",
+          "scripts/probe_optimization.py:46",
+          "scripts/probe_retrieval_diag.py:32",
+          "scripts/probe_s30_index_diag.py:101"
+        ],
+        "previous_split": "dev"
+      },
+      {
+        "id": "s24:Q4",
+        "paper_id": "P002",
+        "matched": [
+          "gold_chunk:P002:c0045",
+          "gold_chunk:P002:c0055",
+          "question_id:Q4"
+        ],
+        "evidence": [
+          "docs/PRE_IMPL_BASELINE.md:1106",
+          "docs/S23_OPTIMIZATION_REPORT.md:42",
+          "docs/S26_Q4_RERANK_DIAG.md:1",
+          "docs/S27_ROBUSTNESS.md:10",
+          "docs/S28_IMPL_EFFECT.md:14",
+          "docs/S29_OPTIMIZATION_REPORT.md:10",
+          "docs/S30_OPTIMIZATION_REPORT.md:20",
+          "scripts/probe_optimization.py:53",
+          "scripts/probe_retrieval_diag.py:33",
+          "scripts/probe_s26_q4_rerank_diag.py:1",
+          "scripts/probe_s26_q4_rerank_query_ab.py:118",
+          "scripts/probe_s26_q4_truncation_check.py:24",
+          "scripts/probe_s26_section_boost_and_q1.py:118",
+          "scripts/probe_s30_c0055.py:5",
+          "scripts/probe_s30_c0055.py:51",
+          "scripts/probe_s30_index_diag.py:101",
+          "scripts/probe_s30_index_diag.py:149",
+          "scripts/probe_s30_index_diag.py:5"
+        ],
+        "previous_split": "dev"
+      },
+      {
+        "id": "s24:Q5",
+        "paper_id": "P002",
+        "matched": [
+          "question_id:Q5"
+        ],
+        "evidence": [
+          "docs/PRE_IMPL_BASELINE.md:1107",
+          "docs/S23_OPTIMIZATION_REPORT.md:43",
+          "docs/S29_OPTIMIZATION_REPORT.md:10",
+          "scripts/probe_optimization.py:60",
+          "scripts/probe_retrieval_diag.py:34"
+        ],
+        "previous_split": "dev"
+      },
+      {
+        "id": "s29_heldout:H1",
+        "paper_id": "P002",
+        "matched": [
+          "gold_chunk:P002:c0046",
+          "question_id:H1"
+        ],
+        "evidence": [
+          "docs/S29_OPTIMIZATION_REPORT.md:59"
+        ],
+        "previous_split": "dev"
+      },
+      {
+        "id": "s29_heldout:H2",
+        "paper_id": "P002",
+        "matched": [
+          "gold_chunk:P002:c0051",
+          "question_id:H2"
+        ],
+        "evidence": [
+          "docs/S29_OPTIMIZATION_REPORT.md:60"
+        ],
+        "previous_split": "dev"
+      },
+      {
+        "id": "s29_heldout:H3",
+        "paper_id": "P002",
+        "matched": [
+          "gold_chunk:P002:c0063",
+          "question_id:H3"
+        ],
+        "evidence": [
+          "docs/S29_OPTIMIZATION_REPORT.md:61"
+        ],
+        "previous_split": "dev"
+      },
+      {
+        "id": "s29_heldout:H4",
+        "paper_id": "P002",
+        "matched": [
+          "gold_chunk:P002:c0066",
+          "question_id:H4"
+        ],
+        "evidence": [
+          "docs/S29_OPTIMIZATION_REPORT.md:62"
+        ],
+        "previous_split": "dev"
+      },
+      {
+        "id": "s29_heldout:H5",
+        "paper_id": "P002",
+        "matched": [
+          "gold_chunk:P002:c0080",
+          "question_id:H5"
+        ],
+        "evidence": [
+          "docs/S29_OPTIMIZATION_REPORT.md:63"
+        ],
+        "previous_split": "dev"
+      },
+      {
+        "id": "s29_eval19:P002:metrics",
+        "paper_id": "P002",
+        "matched": [
+          "gold_chunk:P002:c0045"
+        ],
+        "evidence": [
+          "scripts/probe_s30_index_diag.py:101"
+        ],
+        "previous_split": "dev"
+      },
+      {
+        "id": "s29_eval19:P010:datasets",
+        "paper_id": "P010",
+        "matched": [
+          "question_id:P010:datasets"
+        ],
+        "evidence": [
+          "docs/S30_OPTIMIZATION_REPORT.md:36"
+        ],
+        "previous_split": "dev"
+      },
+      {
+        "id": "s29_eval19:P011:metrics",
+        "paper_id": "P011",
+        "matched": [
+          "question_id:P011:metrics"
+        ],
+        "evidence": [
+          "docs/S30_OPTIMIZATION_REPORT.md:36"
+        ],
+        "previous_split": "heldout"
+      },
+      {
+        "id": "s29_eval19:P013:metrics",
+        "paper_id": "P013",
+        "matched": [
+          "question_id:P013:metrics"
+        ],
+        "evidence": [
+          "docs/S30_OPTIMIZATION_REPORT.md:36"
+        ],
+        "previous_split": "heldout"
+      },
+      {
+        "id": "s29_eval19:P018:datasets",
+        "paper_id": "P018",
+        "matched": [
+          "question_id:P018:datasets"
+        ],
+        "evidence": [
+          "docs/S30_OPTIMIZATION_REPORT.md:36"
+        ],
+        "previous_split": "heldout"
+      },
+      {
+        "id": "s29_eval19:P018:metrics",
+        "paper_id": "P018",
+        "matched": [
+          "question_id:P018:metrics"
+        ],
+        "evidence": [
+          "docs/S30_OPTIMIZATION_REPORT.md:36"
+        ],
+        "previous_split": "heldout"
+      }
+    ],
+    "heldout_was_contaminated": true,
+    "heldout_remaining_questions": 14,
+    "heldout_remaining_papers": [
+      "P011",
+      "P012",
+      "P013",
+      "P014",
+      "P015",
+      "P016",
+      "P017",
+      "P019"
+    ],
+    "target_heldout_questions": 30,
+    "new_heldout_questions_needed_for_target": 16,
+    "note": "部分留出题在 S24–S30 诊断/调参文档或脚本中出现过，已全部移入开发集；留出集当前只包含未被这些记录提及的题。"
+  },
+  "generated_at_utc": "2026-12-16T12:50:52.026572+00:00"
+}
