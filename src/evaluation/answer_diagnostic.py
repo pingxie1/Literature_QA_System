@@ -200,6 +200,27 @@ def extract_question_from_messages(messages: list[dict]) -> str | None:
     return None
 
 
+class OfflineReplayCacheMiss(BaseException):
+    """离线回放缓存未命中。
+
+    继承 ``BaseException`` 是有意的：LLMChannel / QAPipeline / batch_runner 都只
+    捕获 ``Exception``，这样缓存一旦未命中就立即中止，不重试、不落错误记录、
+    更不会回退到真实 API。
+    """
+
+
+class OfflineReplayLLM(BaseLLM):
+    """离线回放专用占位模型：不允许任何真实调用，缓存未命中即抛出并中止。"""
+
+    name = "offline-replay-no-api"
+
+    def generate(self, messages: list[dict], **kwargs) -> str:
+        del messages, kwargs
+        raise OfflineReplayCacheMiss(
+            "离线回放缓存未命中：已终止，未调用真实模型 API。"
+        )
+
+
 class RecordingLLM(BaseLLM):
     """只观测每次模型尝试的状态，不记录请求头、密钥或提示词正文。"""
 

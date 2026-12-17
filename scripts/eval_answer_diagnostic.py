@@ -46,6 +46,8 @@ from src.evaluation.answer_diagnostic import (
     DEFAULT_TASKS_PATH,
     DEFAULT_TOP_K,
     EXPECTED_SAMPLE_SIZE,
+    OfflineReplayCacheMiss,
+    OfflineReplayLLM,
     RecordingLLM,
     RecordingRuntime,
     build_tasks,
@@ -141,6 +143,14 @@ def main() -> int:
         action="store_true",
         help="只生成固定任务文件并退出（不加载模型/不调用在线 API）",
     )
+    parser.add_argument(
+        "--offline-replay",
+        action="store_true",
+        help=(
+            "只允许命中缓存文件：使用不联网的占位模型，任一缓存未命中立即中止；"
+            "缓存文件不存在时直接退出"
+        ),
+    )
     args = parser.parse_args()
 
     if args.top_k <= 0:
@@ -208,23 +218,33 @@ def main() -> int:
         print("FIXED_SAMPLE_ERROR: 任务文件题数与预期不一致", file=sys.stderr)
         return 3
 
+    if args.offline_replay and not cache_path.is_file():
+        print(
+            f"OFFLINE_REPLAY_CACHE_MISSING: 离线回放缓存文件不存在: {_display(cache_path)}",
+            file=sys.stderr,
+        )
+        return 4
+
     settings = load_config()
     settings.cache.llm_responses_path = str(cache_path)
     settings.batch.max_requests_per_run = args.max_requests
     settings.batch.max_consecutive_rate_limited = args.max_consecutive_rate_limited
-    settings.batch.interval_seconds = args.interval
+    settings.batch.interval_seconds = 0.0 if args.offline_replay else args.interval
     settings.batch.max_concurrency = 1
     if args.timeout_seconds is not None:
         settings.llm.timeout_seconds = args.timeout_seconds
 
-    base_llm = OpenAICompatibleLLM(
-        api_key=settings.llm.api_key,
-        base_url=settings.llm.base_url,
-        model_name=settings.llm.model_name,
-        temperature=settings.llm.temperature,
-        max_tokens=settings.llm.max_tokens,
-        timeout_seconds=settings.llm.timeout_seconds,
-    )
+    if args.offline_replay:
+        base_llm = OfflineReplayLLM()
+    else:
+        base_llm = OpenAICompatibleLLM(
+            api_key=settings.llm.api_key,
+            base_url=settings.llm.base_url,
+            model_name=settings.llm.model_name,
+            temperature=settings.llm.temperature,
+            max_tokens=settings.llm.max_tokens,
+            timeout_seconds=settings.llm.timeout_seconds,
+        )
     recording_llm = RecordingLLM(base_llm)
     runtime = build_runtime(settings=settings, llm=recording_llm)
 
@@ -262,6 +282,8 @@ def main() -> int:
     )
 
     run_parameters = {
+        "execution_mode": "offline_cache_replay" if args.offline_replay else "live_api",
+        "live_api_calls_allowed": not args.offline_replay,
         "mode": args.mode,
         "top_k": args.top_k,
         "config_default_mode": settings.retrieval.default_mode,
@@ -288,12 +310,16 @@ def main() -> int:
         "retrieval_log": _display(retrieval_path),
     }
 
-    batch_payload = run_batch(
-        loaded_tasks,
-        recording_runtime,
-        output_path,
-        config=settings.batch,
-    )
+    try:
+        batch_payload = run_batch(
+            loaded_tasks,
+            recording_runtime,
+            output_path,
+            config=settings.batch,
+        )
+    except OfflineReplayCacheMiss as exc:
+        print(f"OFFLINE_REPLAY_CACHE_MISS: {exc}", file=sys.stderr)
+        return 4
 
     # 正常情况下每题结束后已即时落盘；这里兜底写入尚未刷新的尾事件。
     _flush_task_observation("", {"retrieval_results": [], "timings": {}})

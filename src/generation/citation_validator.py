@@ -55,6 +55,19 @@ def _children(evidence: Sequence[Matched | RetrievalResult]) -> list[RetrievalRe
     return [item.child if isinstance(item, Matched) else item for item in evidence]
 
 
+def _normalize_declared_id(raw: str) -> str:
+    """只去掉声明 ID 的首尾空白与最外层一对方括号。
+
+    模型偶尔把 ``"vector:P002:c0063"`` 写成 ``"[vector:P002:c0063]"``；
+    这里只放宽外围格式，解析后的 ID 仍必须命中本次检索证据。
+    """
+
+    text = str(raw or "").strip()
+    if text.startswith("[") and text.endswith("]"):
+        text = text[1:-1].strip()
+    return text
+
+
 def _resolve_id(
     raw: str,
     by_id: dict[str, RetrievalResult],
@@ -62,14 +75,18 @@ def _resolve_id(
 ) -> str | None:
     """接受完整 result_id；也接受与唯一命中绑定一致的裸 chunk_id。
 
-    ``C1``（父块上下文编号）与 ``P999:c0001``（未命中）都不满足，直接丢弃。
+    容错前先规范化声明 ID 的外围空白/一对方括号；未知 ID、``C1``（父块上下文
+    编号）与 ``P999:c0001``（未命中）仍然直接丢弃。
     """
 
-    if raw in by_id:
-        return raw
-    if not _BARE_CHUNK_ID.fullmatch(raw):
+    normalized = _normalize_declared_id(raw)
+    if normalized in by_id:
+        return normalized
+    if not _BARE_CHUNK_ID.fullmatch(normalized):
         return None
-    matches = {item.result_id for item in evidence if item.chunk_id == raw}
+    matches = {
+        item.result_id for item in evidence if item.chunk_id == normalized
+    }
     if len(matches) == 1:
         return next(iter(matches))
     return None
@@ -398,8 +415,20 @@ def validate_citations(
     for sentence in dropped:
         warnings.append(f"已删除无证据支撑的句子: {sentence}")
 
+    # 裁剪后的正文仍有内联引用时，citations 与 evidence_ids 只保留最终正文
+    # 仍引用的有效结果 ID；无内联引用的历史式回答（含裁剪后只剩无引用句子的
+    # 情况）沿用原有“声明证据全局并集”兼容行为。
+    present_ids = set(
+        _sentence_inline_ids(answer_text, by_id, kept_ids, evidence)
+    )
+    final_ids = (
+        [evidence_id for evidence_id in kept_ids if evidence_id in present_ids]
+        if present_ids
+        else kept_ids
+    )
+
     citations = []
-    for index, evidence_id in enumerate(kept_ids, start=1):
+    for index, evidence_id in enumerate(final_ids, start=1):
         item = by_id[evidence_id]
         citations.append(
             {
@@ -414,7 +443,9 @@ def validate_citations(
             }
         )
 
-    if not any(char.isalnum() for char in _INLINE_ID.sub("", answer_text)):
+    if not final_ids or not any(
+        char.isalnum() for char in _INLINE_ID.sub("", answer_text)
+    ):
         grounded = answer.model_copy(
             update={
                 "answer": _REFUSAL,
@@ -429,7 +460,7 @@ def validate_citations(
             update={
                 "answer": answer_text,
                 "citations": citations,
-                "evidence_ids": kept_ids,
+                "evidence_ids": final_ids,
                 "status": AnswerStatus.ANSWERED,
                 "retrieval_results": [item.model_dump(mode="json") for item in evidence],
             }
