@@ -122,3 +122,19 @@
 - 测试：`python -m pytest` → **483 passed, 0 failed, 0 skipped, 0 errors（86.73 s）**（471 + 新增 12 项离线测试；pytest 不访问网络/不调用真实 LLM）。
 - 状态：`PASS_WITH_WARNINGS`（详见 `docs/OPT_PHASE_D_REPORT.md`：12 题完整完成，存在 2 timeout/1 truncated 重试、临时 120s 超时、个别答案/引用需人工复核）。
 - NOT_RUN：Neo4j、`hybrid_kg`/图谱端到端、人工 gold verdict、阶段 E；未修改核心问答/prompt/引用校验/检索配置/权重/gold/语料/索引；未提交原始回答/缓存/日志/密钥。
+
+## 阶段 E 执行记录（2026-12-17，分支 `opt/phase-e`，起点 `2abc80c`）
+
+用户授权阶段 E：修复阶段 D 引用校验的两个确定性边界缺陷（声明引用外围格式、裁剪/删除后引用列表与正文不一致），离线回放阶段 D 12 题缓存并完成测试、文档、提交与同步。本阶段未调用任何真实 LLM API；未修改模型/prompt/超时/重试/max_tokens/并发/embedding/reranker/top_k/candidate_k/检索模式/`config.yaml` 默认值/权重/gold/语料/切块/索引/图谱；未提交 `.env`/缓存/日志/原始回答/临时脚本；未提交 `docs/CONVERSATION_SUMMARY.md`；阶段 D 原始产物未覆盖。
+
+- 起点核对：`git fetch origin`、切换到 `codex实施上文里阶段123的优化`、`git pull --ff-only` 后 HEAD=`2abc80ce35455f45a7b877d43cdc7c77d72b2a61`（与阶段 D 文档提交一致）；工作区当时仅原有未跟踪 `.vscode/` 与 `docs/CONVERSATION_SUMMARY.md`；随后 `git switch -c opt/phase-e`。
+- 缺陷 A（声明 ID 包装）：旧 `_resolve_id()` 不识别 `"[vector:P002:c0063]"`，导致阶段 D H3 报“丢弃无法对应检索证据的引用”并降级 `insufficient_evidence`。修复 `src/generation/citation_validator.py`：新增 `_normalize_declared_id()` 仅 `strip()` + 去最外层一对方括号；规范化后仍只接受本次检索真实存在的 `result_id` 或唯一裸 `chunk_id`，未知 ID/父块 `C1`/未检索 ID 仍拒绝。
+- 缺陷 B/C（裁剪后引用列表残留）：旧 `validate_citations()` 在句子删除/数字指标删除/间接引用裁剪后仍按原 `kept_ids` 生成 citations，导致阶段 D H4 正文已删 `c0089` 但 citations/evidence_ids 仍含 `c0089`，datasets 整句删除含 `c0041` 但仍保留其引用。修复：基于最终 `answer_text` 重新提取仍出现的有效内联 ID（`present_ids`）；最终正文仍有内联引用时只保留这些 ID，按原顺序生成 citations 且 `citation_index` 从 1 连续编号，`evidence_ids` 同步；全部消除且无可展示文本时保持 `insufficient_evidence` 降级并清空引用；最终正文无内联引用的历史式回答保持声明证据并集兼容行为。未放宽数字/指标与引用校验规则。
+- 离线回放：`scripts/eval_answer_diagnostic.py` 新增 `--offline-replay`；`src/evaluation/answer_diagnostic.py` 新增 `OfflineReplayCacheMiss`（继承 `BaseException`，绕过 LLMChannel/QAPipeline/batch_runner 的 `Exception` 捕获）与不联网的 `OfflineReplayLLM`；缓存文件缺失或任一题未命中立即退出（退出码 4），不重试、不退避、不回退真实 API。复制阶段 D 缓存到独立文件 `storage/cache/llm_responses_phase_d_p002_flashx_replay_phase_e.json`（SHA-256 `fae32aa8...`，复制前后与原件一致），输出均写入新路径 `storage/logs/phase_e_replay_p002_*`，未覆盖阶段 D 原产物（`phase_d_p002_diag_flashx.json`、`phase_d_p002_summary_flashx.json` 哈希前后不变）。回放 `run_parameters.execution_mode=offline_cache_replay`、`live_api_calls_allowed=false`，与阶段 D 真实 API 结果明确区分。
+- 回放结果（缓存离线重算，非真实 API 新结果）：12/12 题 `cache_hits=12`、`attempts_total=0`、`retries=0`、`model_successful_responses=0`、`stop_reason=completed`；状态由阶段 D 的 11 answered + 1 insufficient_evidence（H3）变为 **12 answered / 0 insufficient_evidence / 0 error / 0 pending**；引用校验警告题数 3→2、降级拒答 1→0、删除句子总数仍 1、正文保留无效内联引用 0。H3 恢复为 answered（原文 + c0063，citation_index=1，无警告）；H4 正文不变，citations/evidence_ids 仅 c0066/c0065（index 1/2，保留裁剪 c0089 警告）；datasets 正文不变，citations/evidence_ids 仅 c0085/c0086（index 1/2，保留删除数字 12 与删除句警告）；其余 9 题状态/答案/引用不变。检索 top5 chunk 顺序与 gold 命中与阶段 D 完全一致：gold@5 15/20、至少命中 1 个 gold 11/12、全部命中 8/12；s24 机械关键词覆盖仍 8/13（0.6154，非准确率）。回放平均检索 34.79s（rerank 34.37s），批处理约 418s，脚本总耗时 448.3s。
+- 测试：定向相关测试 61 passed；全量 `python -m pytest` → **495 passed, 0 failed, 0 skipped, 0 errors（100.89 s）**（阶段 D 基线 483 + 本阶段新增 12 项离线测试；pytest 不访问网络/不调用真实 LLM）。
+- 提交：
+  - `f19c596` fix(citations): 修复声明引用包装与裁剪后引用列表不一致，并支持离线缓存回放
+  - 本报告/文档提交：`docs/OPT_PHASE_E_REPORT.md`、`docs/OPT_LOG.md` 追加。
+- 状态：`PASS_WITH_WARNINGS`（两缺陷已修复且离线回放 12 题通过；保留记录：rerank 延迟、检索 recall、datasets 中文日期字面 `12` 仍导致整句删除与可读性下降、metrics 证据未定义定义仍 answered；按约束未修启发式、未改 prompt/config/模型）。
+- NOT_RUN：真实 LLM API、Neo4j、`hybrid_kg`/图谱端到端、人工 gold verdict、重跑阶段 D 在线评测、修改缓存内容/权重/gold/语料/索引；未提交原始回答/缓存/日志/密钥。
