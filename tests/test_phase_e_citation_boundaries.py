@@ -71,7 +71,7 @@ _DATASETS_QUESTION = (
     "该论文中 English Wikipedia dump (2018-12) 在数据或语料方面起什么作用？"
 )
 _DATASETS_ANSWER = (
-    "该论文使用 2018 年 12 月的 Wikipedia dump 作为所有实验的非参数化知识源，"
+    "该论文使用 2018 年 11 月的 Wikipedia dump 作为所有实验的非参数化知识源，"
     "将其分割成 100 字的块，总共 21M 文档，并构建 MIPS 索引 [vector:P002:c0041]。"
     "它是主要结果的索引，用于与 2016 年的 dump 进行比较，以展示知识更新 "
     "[vector:P002:c0085][vector:P002:c0086]。"
@@ -242,7 +242,7 @@ def test_deleted_sentence_removes_its_citations_and_evidence_ids():
     )
     grounded = checked.details["answer"]
     assert grounded["status"] == AnswerStatus.ANSWERED
-    assert "2018 年 12 月" not in grounded["answer"]
+    assert "2018 年 11 月" not in grounded["answer"]
     assert "它" in grounded["answer"]
     assert "vector:P002:c0041" not in grounded["answer"]
     assert grounded["evidence_ids"] == ["vector:P002:c0085", "vector:P002:c0086"]

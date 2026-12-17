@@ -79,6 +79,7 @@ _WARNING_MARKERS = (
     "移除仅主题相关、未直接支撑该句的引用:",
     "已删除无证据支撑的句子:",
     "模型输出不是 JSON",
+    "问题要求给出评价指标的定义，但所引证据未给出该指标的定义或计算方式",
 )
 _INLINE_ID = re.compile(
     r"(?:vector|bm25|graph):[^\s\[\],，;；。]+|[A-Za-z0-9_]+:(?:c|r)\d+"
@@ -403,6 +404,9 @@ def _validation_summary(
         ),
         "sentences_deleted": notice.count("已删除无证据支撑的句子:"),
         "non_json_model_output": notice.count("模型输出不是 JSON"),
+        "metric_definition_missing": notice.count(
+            "问题要求给出评价指标的定义，但所引证据未给出该指标的定义或计算方式"
+        ),
     }
     retained_invalid = sorted(
         {match.group(0) for match in _INLINE_ID.finditer(answer_text)} - valid_result_ids

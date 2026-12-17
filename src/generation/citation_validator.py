@@ -48,6 +48,272 @@ _ACRONYM = re.compile(r"\b[A-Z][A-Z0-9]{1,}(?:[-'][A-Za-z0-9]+)*\b")
 _HYPHEN_NAME = re.compile(r"\b[A-Z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+\b")
 _CAP_PHRASE = re.compile(r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+\b")
 
+#: 评价指标定义不足的降级警告前缀（answer_diagnostic 按前缀计数）。
+METRIC_DEFINITION_MISSING_WARNING = (
+    "问题要求给出评价指标的定义，但所引证据未给出该指标的定义或计算方式"
+)
+
+# 等价日期表达：中文年月日 / ISO / 英文月份名（December 2018、20 Dec 2018 等）。
+_MONTH_NAME = (
+    r"(?:january|february|march|april|may|june|july|august|september|"
+    r"october|november|december|sept|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)\.?"
+)
+_MONTH_VALUES = {
+    "jan": 1,
+    "feb": 2,
+    "mar": 3,
+    "apr": 4,
+    "may": 5,
+    "jun": 6,
+    "jul": 7,
+    "aug": 8,
+    "sep": 9,
+    "sept": 9,
+    "oct": 10,
+    "nov": 11,
+    "dec": 12,
+}
+_CHINESE_DATE = re.compile(
+    r"(?<!\d)(\d{4})\s*年(?:\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*[日号])?)?"
+)
+_CHINESE_MONTH_DAY = re.compile(r"(?<!\d)(\d{1,2})\s*月(?:\s*(\d{1,2})\s*[日号])?")
+_ISO_DATE = re.compile(
+    r"(?<!\d)(\d{4})\s*[-/.]\s*(\d{1,2})(?:\s*[-/.]\s*(\d{1,2}))?(?!\d)"
+)
+_MONTH_DAY_YEAR = re.compile(
+    rf"(?<![A-Za-z])({_MONTH_NAME})\s+(\d{{1,2}})(?:st|nd|rd|th)?\.?,?\s+(\d{{4}})(?!\d)",
+    re.IGNORECASE,
+)
+_DAY_MONTH_YEAR = re.compile(
+    rf"(?<!\d)(\d{{1,2}})(?:st|nd|rd|th)?\s+({_MONTH_NAME})\s*,?\s+(\d{{4}})(?!\d)",
+    re.IGNORECASE,
+)
+_MONTH_YEAR = re.compile(
+    rf"(?<![A-Za-z])({_MONTH_NAME})\s*,?\s+(\d{{4}})(?!\d)", re.IGNORECASE
+)
+_YEAR_MONTH = re.compile(
+    rf"(?<!\d)(\d{{4}})\s+({_MONTH_NAME})(?![A-Za-z])", re.IGNORECASE
+)
+
+# 指标定义类问题的判定与证据侧定义/计算方式检测。
+_DEFINITION_ZH_CUES = (
+    "定义",
+    "含义",
+    "怎么计算",
+    "怎么算",
+    "如何计算",
+    "如何算",
+    "计算方式",
+    "计算公式",
+    "如何衡量",
+    "怎么衡量",
+    "解释",
+    "何为",
+    "指的是",
+    "是指",
+    "是什么",
+    "是什么意思",
+)
+_EN_DEFINITION_CUE = re.compile(
+    r"\b(?:defin(?:e|es|ed|ing|ition)|meaning|explain(?:s|ed|ing|ation)?|"
+    r"how\s+(?:is|are|do|does)\s+\S+(?:\s+\S+){0,6}\s+"
+    r"(?:computed|calculated|measured|defined)|"
+    r"how\s+to\s+(?:compute|calculate)|(?:computed|calculated)\s+as)\b",
+    re.IGNORECASE,
+)
+_METRIC_CUES = ("评价指标", "指标", "metric", "measure")
+_METRIC_STOPWORDS = {
+    "the",
+    "and",
+    "for",
+    "with",
+    "what",
+    "which",
+    "how",
+    "does",
+    "this",
+    "that",
+    "paper",
+    "used",
+    "uses",
+    "use",
+    "are",
+    "is",
+    "in",
+    "of",
+    "to",
+    "on",
+    "by",
+    "as",
+    "metric",
+    "metrics",
+    "measure",
+    "measures",
+    "evaluation",
+    "definition",
+    "define",
+    "defined",
+    "explain",
+    "llm",
+    "model",
+    "models",
+}
+_METRIC_DEFINITION_CUE = re.compile(
+    r"(?:"
+    r"\b(?:is|are)\s+(?:defined|calculated|computed|measured|obtained|evaluated|determined)\s+(?:as|by)\b"
+    r"|\b(?:defined|calculated|computed|measured|evaluated|determined)\s+(?:as|by)\b"
+    r"|\b(?:definition|formula|means|refers\s+to|denotes|stands\s+for|equals?)\b"
+    r"|\b(?:measures?|computes?|calculates?)\b"
+    r"|\b(?:is|are)\s+the\s+(?:percentage|fraction|proportion|ratio|number|count|average)\b"
+    r"|\b(?:percentage|fraction|proportion|ratio|number|count)\s+of\b"
+    r"|[=＝]|定义为|定义是|计算方法|计算方式|计算公式|指的是|是指|衡量|占比|比例|百分比|即"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def _extract_dates(text: str) -> list[tuple[int, int, tuple[int | None, int | None, int | None]]]:
+    """抽取等价日期表达，返回 ``(start, end, (year, month, day))``。"""
+
+    candidates: list[tuple[int, int, tuple[int | None, int | None, int | None]]] = []
+
+    def add(match: re.Match[str], year: int | None, month: int | None, day: int | None) -> None:
+        if month is not None and not 1 <= month <= 12:
+            return
+        if day is not None and not 1 <= day <= 31:
+            return
+        if year is not None and not 1000 <= year <= 2999:
+            return
+        if year is None and month is None and day is None:
+            return
+        candidates.append((match.start(), match.end(), (year, month, day)))
+
+    def month_value(raw: str) -> int | None:
+        key = raw.strip().rstrip(".").casefold()
+        return _MONTH_VALUES.get(key) or _MONTH_VALUES.get(key[:3])
+
+    for match in _CHINESE_DATE.finditer(text):
+        add(
+            match,
+            int(match.group(1)),
+            int(match.group(2)) if match.group(2) else None,
+            int(match.group(3)) if match.group(3) else None,
+        )
+    for match in _CHINESE_MONTH_DAY.finditer(text):
+        add(
+            match,
+            None,
+            int(match.group(1)),
+            int(match.group(2)) if match.group(2) else None,
+        )
+    for match in _ISO_DATE.finditer(text):
+        add(
+            match,
+            int(match.group(1)),
+            int(match.group(2)),
+            int(match.group(3)) if match.group(3) else None,
+        )
+    for match in _MONTH_DAY_YEAR.finditer(text):
+        add(match, int(match.group(3)), month_value(match.group(1)), int(match.group(2)))
+    for match in _DAY_MONTH_YEAR.finditer(text):
+        add(match, int(match.group(3)), month_value(match.group(2)), int(match.group(1)))
+    for match in _MONTH_YEAR.finditer(text):
+        add(match, int(match.group(2)), month_value(match.group(1)), None)
+    for match in _YEAR_MONTH.finditer(text):
+        add(match, int(match.group(1)), month_value(match.group(2)), None)
+
+    # 长匹配优先，丢弃被更长日期表达覆盖的碎片（如 “December 2018” 里的 “2018”）。
+    candidates.sort(key=lambda item: (-(item[1] - item[0]), item[0]))
+    chosen: list[tuple[int, int, tuple[int | None, int | None, int | None]]] = []
+    for candidate in candidates:
+        if all(
+            candidate[1] <= kept[0] or candidate[0] >= kept[1] for kept in chosen
+        ):
+            chosen.append(candidate)
+    chosen.sort(key=lambda item: item[0])
+    return chosen
+
+
+def _date_equivalent(
+    sentence_date: tuple[int | None, int | None, int | None],
+    evidence_date: tuple[int | None, int | None, int | None],
+) -> bool:
+    """答案中写出的日期分量都能在证据的某个日期表达中找到等价分量。"""
+
+    present = [index for index, value in enumerate(sentence_date) if value is not None]
+    if not present:
+        return False
+    return all(
+        evidence_date[index] is not None and evidence_date[index] == sentence_date[index]
+        for index in present
+    )
+
+
+def _mask_supported_dates(sentence: str, evidence_text: str) -> str:
+    """把「与证据等价」的日期表达替换为空格，避免中英文月份写法差异误删数字。"""
+
+    cleaned_sentence = _INLINE_ID.sub(" ", sentence)
+    sentence_dates = _extract_dates(cleaned_sentence)
+    if not sentence_dates or not evidence_text:
+        return cleaned_sentence
+    cleaned_evidence = _INLINE_ID.sub(" ", evidence_text)
+    evidence_dates = [date for _start, _end, date in _extract_dates(cleaned_evidence)]
+    if not evidence_dates:
+        return cleaned_sentence
+    chars = list(cleaned_sentence)
+    for start, end, date in sentence_dates:
+        if any(_date_equivalent(date, evidence_date) for evidence_date in evidence_dates):
+            for index in range(start, end):
+                chars[index] = " "
+    return "".join(chars)
+
+
+def _metric_definition_terms(question: str) -> list[str] | None:
+    """若问题在追问指标的定义/含义/计算方式，返回目标指标词列表；否则返回 None。"""
+
+    text = normalize_for_match(question or "")
+    if not text:
+        return None
+    folded = text.casefold()
+    has_definition_cue = any(cue in text for cue in _DEFINITION_ZH_CUES) or bool(
+        _EN_DEFINITION_CUE.search(folded)
+    )
+    if not has_definition_cue:
+        return None
+    terms: list[str] = []
+    for match in _METRIC.finditer(text):
+        key = normalize_for_match(match.group(0)).casefold()
+        if key and key not in terms:
+            terms.append(key)
+    has_metric_cue = bool(terms) or any(cue in folded for cue in _METRIC_CUES)
+    if not has_metric_cue:
+        return None
+    if not terms:
+        for match in re.finditer(r"[A-Za-z][A-Za-z0-9@\-]{2,}", text):
+            key = normalize_for_match(match.group(0)).casefold()
+            if key in _METRIC_STOPWORDS or key in terms:
+                continue
+            terms.append(key)
+    return terms
+
+
+def _evidence_defines_metric(evidence_text: str, metric_terms: Sequence[str]) -> bool:
+    """所引证据是否在目标指标词附近给出定义、计算方式或公式。"""
+
+    folded = normalize_for_match(evidence_text).casefold()
+    if not folded:
+        return False
+    if not metric_terms:
+        return _METRIC_DEFINITION_CUE.search(folded) is not None
+    for term in metric_terms:
+        pattern = r"(?<![a-z0-9_])" + re.escape(term) + r"(?![a-z0-9_])"
+        for match in re.finditer(pattern, folded):
+            start = max(0, match.start() - 180)
+            end = min(len(folded), match.end() + 220)
+            if _METRIC_DEFINITION_CUE.search(folded[start:end]):
+                return True
+    return False
+
 
 def _children(evidence: Sequence[Matched | RetrievalResult]) -> list[RetrievalResult]:
     """引用只能落到子块：父块是上下文附随品，不参与 citation（FIX-4 第 3 条）。"""
@@ -339,9 +605,10 @@ def _grounded_sentences(
             sentence_evidence = "\n".join(by_id[item].content for item in inline_ids)
         else:
             sentence_evidence = evidence_text
+        atom_source = _mask_supported_dates(sentence, sentence_evidence)
         missing = [
             surface
-            for surface, is_number in _atoms(sentence)
+            for surface, is_number in _atoms(atom_source)
             if not _supported(surface, sentence_evidence, is_number=is_number)
         ]
         if missing:
@@ -465,6 +732,28 @@ def validate_citations(
                 "retrieval_results": [item.model_dump(mode="json") for item in evidence],
             }
         )
+    metric_terms = _metric_definition_terms(answer.question)
+    if (
+        grounded.status == AnswerStatus.ANSWERED
+        and final_ids
+        and metric_terms is not None
+    ):
+        cited_text = "\n".join(by_id[evidence_id].content for evidence_id in final_ids)
+        if not _evidence_defines_metric(cited_text, metric_terms):
+            warnings.append(
+                f"{METRIC_DEFINITION_MISSING_WARNING}（指标: {'、'.join(metric_terms) or '未识别'}）"
+            )
+            grounded = answer.model_copy(
+                update={
+                    "answer": _REFUSAL,
+                    "citations": [],
+                    "evidence_ids": [],
+                    "status": AnswerStatus.INSUFFICIENT,
+                    "retrieval_results": [
+                        item.model_dump(mode="json") for item in evidence
+                    ],
+                }
+            )
     return ValidationResult(
         ok=True,
         errors=errors,
