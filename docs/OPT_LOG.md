@@ -138,3 +138,26 @@
   - 本报告/文档提交：`docs/OPT_PHASE_E_REPORT.md`、`docs/OPT_LOG.md` 追加。
 - 状态：`PASS_WITH_WARNINGS`（两缺陷已修复且离线回放 12 题通过；保留记录：rerank 延迟、检索 recall、datasets 中文日期字面 `12` 仍导致整句删除与可读性下降、metrics 证据未定义定义仍 answered；按约束未修启发式、未改 prompt/config/模型）。
 - NOT_RUN：真实 LLM API、Neo4j、`hybrid_kg`/图谱端到端、人工 gold verdict、重跑阶段 D 在线评测、修改缓存内容/权重/gold/语料/索引；未提交原始回答/缓存/日志/密钥。
+
+## 阶段 F 执行记录（2026-12-17，分支 `opt/phase-f`，起点 `8b11791`）
+
+用户授权阶段 F：本地检索延迟优化（受控变量实验）与 LLM 默认超时修正。本阶段未调用任何真实 LLM API；未修改/覆盖阶段 D/E 原始缓存与日志；未修改 `hybrid_kg`/KG/Neo4j 路径、语料/切块/索引/gold/权重/embedding/查询扩展/top_k/prompt/模型；未安装新依赖或下载模型；未提交 `.env`/缓存/日志/原始回答/临时脚本；未提交 `docs/CONVERSATION_SUMMARY.md`。
+
+- 起点核对：`git fetch origin`、`git switch codex实施上文里阶段123的优化`、`git pull --ff-only origin codex实施上文里阶段123的优化` 后 HEAD=`8b11791aa9e4c2fb90b8608e54ad275b2f6b9b39`；随后创建并切换到 `opt/phase-f`。
+- 离线基准：新增 `scripts/benchmark_local_retrieval.py`，复用固定 P002 dev 12 题（`mode=hybrid`、`top_k=5`、`rerank enabled=true`），MockLLM 不调用在线模型，记录每题 embed/vector_search/bm25/fuse/rerank/parent_expand/total、top5 与 gold 命中；并检查 rerank 输入长度：候选池 34～47 文本/题，query+text 最大 369 token（p95 309），无超 384/512 token，仅 30/488 超 256 token，字符最大 752，无异常超长块。基线复测：平均检索 35.53 s（rerank 35.10 s；embed 0.39），gold top5 15/20、至少命中 11/12、全部命中 8/12，12 题 top5 与阶段 D/E 一致；与阶段 E 参考 34.79 s / rerank 34.37 s 差异约 2%，属波动。
+- 受控实验（同机串行，每变体只改一个变量，基线 30/512/16/threads8）：
+  - cand24（candidate_k=24）：总 32.21 s、rerank 31.77 s（-9.5%），gold 15/20、11/12、8/12，top5 逐题一致；未达 20% 门槛，不采用。
+  - cand20（candidate_k=20）：总 29.21 s、rerank 28.76 s（-18.1%），gold 15/20、11/12、8/12，`s24:Q1` top5 变动（`c0023`→`c0136`，gold 命中仍 2/4）；未达 20% 且 top5 变动，不采用。
+  - maxlen256（max_length=256）：总 29.00 s、rerank 28.56 s（-18.6%），gold 15/20、11/12、8/12，4 题（Q4/Q5/H5/metrics）top5 排序/成员变动（gold 命中数未变）；未达 20% 且截断改变排序，不采用。
+  - batch8（batch_size=8）：总 24.72 s、rerank 24.30 s（**-30.8%**），gold 15/20、11/12、8/12，**12 题 top5 与基线逐题完全一致**；满足质量与速度门槛，**采用**。
+  - batch32（batch_size=32）：总 54.37 s、rerank 53.93 s（+53.6%），top5 一致；明显变慢，拒绝。
+  - threads16（torch_threads=16，其余基线）：总 26.33 s、rerank 25.91 s（-26.2%），top5 逐题一致；需进程/环境级线程设置、无持久化配置项，未采用（仅记录）。
+  - max_length=384 未单独运行：实测最长 369 token < 384/512，预期不截断；以 256 作为 max_length 对照。
+- 最终决策：采用 `batch_size=8`（现有配置项，无新依赖/新运行参数）。更新配置后默认复测 `final_default`：候选池 30/512/**8**/threads8，平均检索 **24.98 s**、平均 rerank **24.55 s**（较基线 -30.0%；两次 batch8 测量 24.30/24.55 s，可复现），gold top5 **15/20**、至少命中 **11/12**、全部命中 **8/12**，12 题 top5 与基线逐题完全一致。
+- 配置/代码变更：`config.yaml` 仅改 `retrieval.rerank.batch_size: 16→8` 与 `llm.timeout_seconds: 60→120`；`src/config/settings.py` 同步 `RerankConfig.batch_size=8`、`LLMConfig.timeout_seconds=120.0`，新增 timeout 必须 >0 的 `ConfigError` 校验；`src/retrieval/reranker.py` 默认 `batch_size=8`；`src/generation/llm_client.py` 默认 timeout=120.0。未改 max_retries/backoff/max_tokens/truncation_retry_max_tokens/prompt/模型/embedding/top_k/candidate_k/max_length。超时说明：120 s 仅基于阶段 D P002 12 题真实观察（平均模型延迟约 65 s、成功响应曾接近/超过 60 s），不是所有模型/时刻的通用 SLA。
+- 测试：新增 `tests/test_phase_f_config_and_benchmark.py`（10 项：默认 timeout/batch_size、其他默认不变、非法 timeout 拒绝、`eval_answer_diagnostic.py` 默认 120s 与 `--timeout-seconds 45` 单次覆盖、基准固定 12 题、汇总、rerank 统计包装器、脱敏）；定向相关测试通过；全量 `python -m pytest` → **505 passed, 0 failed, 0 skipped, 0 errors（94.00 s）**（阶段 E 基线 495 + 新增 10；不访问网络/不调用真实 LLM）。
+- 提交：
+  - `c56d9b1` perf(retrieval): 调整 rerank 默认 batch_size 与 LLM 默认超时并增加本地检索基准
+  - 本报告/文档提交：`docs/OPT_PHASE_F_REPORT.md`、`docs/OPT_LOG.md` 追加。
+- 状态：`PASS`（保留问题：检索 recall 仍 15/20，metrics/datasets 边界未改，gold 仍全部 `verified=false`，120 s 非通用 SLA 且模型延迟本身未根本优化，threads16 仅记录未采用）。
+- NOT_RUN：真实 LLM API/在线复测、Neo4j、`hybrid_kg`/KG 端到端、人工 gold verdict、全量 48 题 rerank 复测、max_length=384 单独变体、生产压测；未修改阶段 D/E 原始缓存与日志、权重/gold/语料/索引/模型/prompt。
