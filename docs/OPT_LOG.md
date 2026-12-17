@@ -106,3 +106,19 @@
   - 本报告/文档提交：`docs/OPT_PHASE_C_REPORT.md`（本阶段报告）与 `docs/OPT_LOG.md` 追加。
 - 阶段 C 报告：`docs/OPT_PHASE_C_REPORT.md`（结论 `PASS_WITH_OPEN_ITEMS`：离线交付完成，剩余人工判断事项已登记，原 shadow 未回写）。
 - NOT_RUN：Neo4j 真实连接/导入、生产导入、在线 LLM、Hybrid+KG 端到端、PDF 真实页码补全、shadow 重生成/回写、人工裁决；gold 48 题仍 `verified=false`。
+
+## 阶段 D 执行记录（2026-12-17，分支 `opt/phase-d`，起点 `3163e19`）
+
+用户授权阶段 D：端到端真实问答诊断评测（P002 固定 12 道 dev 题）。未修改问答核心链路、prompt、引用校验规则、检索模式/reranker/embedding/top_k/并行策略、`config.yaml`、权重、gold、语料、切块、向量索引、阶段 C shadow；未连接 Neo4j；未运行 `hybrid_kg`；未提交 `.env`/缓存/日志/原始回答/临时脚本；未提交 `docs/CONVERSATION_SUMMARY.md`；未将诊断结果称为正式准确率；gold 仍全部 `verified=false`。
+
+- 起始核对：分支 `codex实施上文里阶段123的优化` HEAD `3163e19a791dd50352512065ed06d3989d877e70` 与远端一致；基线 `python -m pytest` → 471 passed（91.31s）；`eval/gold.json` 中 P002 dev 恰好 12 题（全部 `verified=false`，不使用 heldout）。拉出本地分支 `opt/phase-d`。
+- 模型切换：原 `.env` 模型 `glm-4.7-flash` 首轮在线运行 12 次尝试 = 11×HTTP 429 + 1×timeout、0 成功、3 题 error、9 题 pending，触发连续 3 题限流停止；第二轮续跑被中断。旧模型日志/结果/缓存保留在本地忽略目录作为环境限制证据，不纳入 12 题完成样本。用户将 `.env` 模型改为 `glm-4.7-flashx` 后：轻量探测 2/2 OK（30.4s、5.4s，0 429/timeout）；完整 `QAPipeline` smoke test（s24:Q1，hybrid/top_k=5，独立 smoke 缓存）`answered`，86.38s（检索 29.86s 含 rerank 29.07s；LLM 56.51s，1 attempt，2 引用，无警告）。
+- 正式 12 题运行（全新输出/缓存文件，避免与旧模型混合）：mode=hybrid、top_k=5、串行 `max_concurrency=1`、60s 题间隔、`max_requests_per_run=60`、`max_consecutive_rate_limited=3`、LLM 重试参数沿用 config（max_retries=3，backoff 10/20/40s，truncation 12000）；因 smoke 模型延迟接近默认 60s，仅本次通过 `--timeout-seconds 120` 临时覆盖超时并在报告记录（`config.yaml` 未改）。输出/缓存/摘要/观测在 `storage/logs/phase_d_p002_diag_flashx.*`、`storage/cache/llm_responses_phase_d_p002_flashx.json` 等忽略路径。
+- 结果：12/12 完成（`stop_reason=completed`）：answered 11、insufficient_evidence 1（s29_heldout:H3）、error 0、pending 0。请求账本 15 次尝试 = ok 12 + timeout 2 + truncated 1，**429 = 0**，cache_hits=0；重试 3 次全部在 s24:Q4（timeout→truncated→timeout→ok，426.38s）。平均单题耗时 101.02s，平均检索 35.99s（rerank 35.49s），平均模型延迟 65.0s。检索 gold@5 命中 15/20，11/12 题至少命中 1 个 gold；引用校验 3 题有警告（H3 丢弃无效引用并降级拒答；H4 间接引用裁剪；datasets 删除未落地数字 12 并删除 1 句），删除句子总数 1、正文保留无效内联引用数 0。s24 机械关键词覆盖 8/13（0.6154，仅机械子串，不是准确率）。
+- 提交：
+  - `c465357` feat(eval): 增加阶段 D 端到端问答诊断入口与纯函数汇总
+  - `b4946a1` test(eval): 补充阶段 D 固定样本、汇总与只读观测离线测试
+  - 本报告/文档提交：`docs/OPT_PHASE_D_REPORT.md`、`docs/OPT_LOG.md` 追加。
+- 测试：`python -m pytest` → **483 passed, 0 failed, 0 skipped, 0 errors（86.73 s）**（471 + 新增 12 项离线测试；pytest 不访问网络/不调用真实 LLM）。
+- 状态：`PASS_WITH_WARNINGS`（详见 `docs/OPT_PHASE_D_REPORT.md`：12 题完整完成，存在 2 timeout/1 truncated 重试、临时 120s 超时、个别答案/引用需人工复核）。
+- NOT_RUN：Neo4j、`hybrid_kg`/图谱端到端、人工 gold verdict、阶段 E；未修改核心问答/prompt/引用校验/检索配置/权重/gold/语料/索引；未提交原始回答/缓存/日志/密钥。
