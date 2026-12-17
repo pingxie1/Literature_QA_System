@@ -25,7 +25,9 @@ llm:
   max_tokens: 8000
   # 截断且正文为空：只再请求一次，额度提高一档后停止
   truncation_retry_max_tokens: 12000
-  timeout_seconds: 60
+  # 默认 120s：阶段 F 基于 P002 12 题真实调用观察（平均约 65s，成功响应曾接近/超过 60s）；
+  # 这是当前观察值，不构成所有模型/所有时刻的通用 SLA。
+  timeout_seconds: 120
   # 限流 / 超时 / 网络 / 5xx 的最大重试次数（认证与响应格式错误不重试）
   # 实测 429 为服务端拥塞（code 1305），无 Retry-After，1s/2s/3s 退避全部失败；
   # 改为 10s/20s/40s（最坏累计 70s），仍为有限重试。
@@ -63,7 +65,8 @@ retrieval:
     model_path: models/reranker/bge-reranker-v2-m3
     candidate_k: 30
     max_length: 512
-    batch_size: 16
+    # 阶段 F：batch_size=8 相比 16 降低 rerank 约 30%，固定 12 题 top5 与 gold 命中不变
+    batch_size: 8
 
 chunking:
   # v1 遗留字段，仅 split_text 使用

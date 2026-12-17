@@ -97,7 +97,7 @@ class OpenAICompatibleLLM(BaseLLM):
         model_name: str | None,
         temperature: float = 0.2,
         max_tokens: int = 8000,
-        timeout_seconds: float = 60.0,
+        timeout_seconds: float = 120.0,
     ) -> None:
         self.api_key = api_key
         self.base_url = (base_url or "").rstrip("/")

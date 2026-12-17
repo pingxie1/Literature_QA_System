@@ -47,7 +47,7 @@ class LLMConfig(BaseModel):
     #: finish_reason=length 且正文为空时，只再请求一次，额度提高一档
     truncation_retry_max_tokens: int = 12000
     api_key: str | None = None
-    timeout_seconds: float = 60.0
+    timeout_seconds: float = 120.0
     #: 限流 / 超时 / 网络 / 5xx 的最大重试次数（不含首次调用）；认证与格式错误不重试
     max_retries: int = 3
     #: 退避基数（秒）：第 n 次重试等待 base * 2^(n-1)，封顶 retry_max_delay
@@ -89,7 +89,7 @@ class RerankConfig(BaseModel):
     model_path: str | None = None
     candidate_k: int = 30
     max_length: int = 512
-    batch_size: int = 16
+    batch_size: int = 8
 
 
 class RetrievalConfig(BaseModel):
@@ -311,6 +311,8 @@ def _validate_ranges(settings: Settings) -> None:
         raise ConfigError("retrieval.parent_context.max_contexts 必须大于 0")
     if parent.parent_max_chars <= 0:
         raise ConfigError("retrieval.parent_context.parent_max_chars 必须大于 0")
+    if not settings.llm.timeout_seconds > 0:
+        raise ConfigError("llm.timeout_seconds 必须大于 0")
     if settings.llm.max_retries < 0:
         raise ConfigError("llm.max_retries 不能为负")
     if settings.llm.retry_base_delay < 0 or settings.llm.retry_max_delay < settings.llm.retry_base_delay:

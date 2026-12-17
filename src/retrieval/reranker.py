@@ -25,7 +25,7 @@ class BgeReranker(BaseReranker):
         model_path: str | None,
         *,
         max_length: int = 512,
-        batch_size: int = 16,
+        batch_size: int = 8,
     ) -> None:
         self.model_path = model_path
         self.max_length = max_length
