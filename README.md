@@ -1,7 +1,7 @@
 # 融合 RAG 与知识图谱的科研文献智能问答系统
 
 已接入 19 篇复核文献（P001–P019，全部 `PASS_WITH_REVIEW`）的问答原型。项目现状、评测口径与阶段 1–3 实施基线见 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)。
-在线生成器为 **GLM-4.7-Flash**（智谱开放平台 OpenAI 兼容接口）。
+在线生成使用 OpenAI 兼容接口。以运行时配置为准，K1 实验使用 glm-4.7-flashx。最新验收与论文材料见 [K1 综合报告](docs/K1_K_FINAL_REPORT.md)。
 
 ## 模型权重（仅本地）
 
@@ -17,16 +17,16 @@
 - 解析 Markdown 结构并分块。表格、图注、公式、参考文献与正文段落分开。
 - 内存向量库、BM25、实体匹配和 Neo4j 内存客户端均可运行。
 - 用 RRF 融合多路结果，并保留每一路来源。
-- 调用 GLM-4.7-Flash 生成答案，再由程序按真实证据生成引用。伪造的文献编号和页码会被丢掉；证据不足时回答“无法确定”。
+- 调用配置的生成模型生成答案，再由程序按真实证据生成引用。伪造的文献编号和页码会被丢掉；证据不足时回答“无法确定”。
 - `vector`、`hybrid`、`hybrid_kg` 三种模式都能在 19 篇正式语料上走完。
 
 ## 当前不能做什么
 
 见 [docs/UNIMPLEMENTED.md](docs/UNIMPLEMENTED.md)。已知限制：
 
-- 复核数据中没有实体/关系抽取产物，图谱目前只有 Paper 节点，没有 PROPOSES/USES/CITES 等关系。
+- Curated v1 含 81 个 Paper、71 条已确认 CITES，只覆盖 10 篇来源论文。暂不支持 PROPOSES、USES 或入向查询。
 - 默认检索需要本地 BGE-M3 权重；权重保存在 `models/` 且不提交 Git。哈希向量仅用于显式测试。
-- 本地存在 19 篇 shadow 图谱产物，但含待复核 warning 且不入库；Neo4j 未连接，不作为生产图谱或效果结论。
+- 19 篇 shadow 产物与正式 Neo4j 数据集分开保存。154 条 FIX 未自动应用。
 - S29/S30 提供了小规模离线检索评测；`run_evaluation.py` 仍只是指标演示，详情见项目现状文档。
 
 ## 目录
@@ -51,7 +51,37 @@ docs/                   数据结构、接口、调用关系和接入说明
 数据来源：`D:/毕设/Literature Question Answering System Integrating RAG and Knowledge Graph/data/literature`。
 整合脚本 `scripts/ingest_reviewed_corpus.py` 可重复执行，只复制不修改来源文件。
 
-## 本地检查
+## 使用现有 K1 数据
+
+当前本机应从项目根目录运行。干净克隆还需准备正式语料、v3_s30 切块、匹配的向量索引、本地模型权重以及 Curated 文件。先检查就绪状态，不要覆盖已有数据。
+
+```powershell
+$py = 'E:/anaconda/python.exe'
+& $py scripts/check_readiness.py
+& $py scripts/check_neo4j_connection.py
+& $py -m streamlit run app.py
+```
+
+基础依赖见 requirements.txt。真实环境另需 torch、FlagEmbedding、sentence-transformers、neo4j、streamlit。版本记录见本轮 thesis/environment.json。参考 .env.example 在本机设置 LLM_API_KEY、LLM_BASE_URL、LLM_MODEL_NAME 和 Neo4j 连接字段，勿提交凭据。已有 Curated v1 使用 [Neo4j 接入说明](docs/NEO4J_SETUP.md) 的连接检查即可。检查节点总数不能代替运行期对 dataset_id、计数和清单摘要的验证。
+
+页面支持全库或单篇范围。选“默认”保留原模式选择，正式默认仍为 hybrid_kg、S0、配额 0、legacy。A 使用混合文本，B 使用原始图谱，S 和 S3 只对明确出向引用且唯一匹配的单篇访问出边，S3 在可用时至少保留 3 个图槽。结构化图提示词可独立切换。试用时选 P006、S3，提问“这篇论文引用了哪些工作？”。点击提交可能产生在线费用。按证据 ID 核对来源、目标及原文，缺失页码不推断。图服务断开时保留文本检索，页面展示状态。若连接参数不完整，请补齐配置或使用未配置真实 URI 的文本环境。
+
+```python
+from src.pipeline.qa_pipeline import build_runtime
+
+qa = build_runtime()
+try:
+    result = qa.answer_question("这篇论文引用了哪些工作？", paper_id="P006",
+                                strategy="S3", graph_candidate_k=30, top_k=5,
+                                prompt_style="structured_graph")
+    print(result.answer, result.citations, result.runtime)
+finally:
+    qa.close()
+```
+
+## 数据准备与历史诊断命令（按需选用）
+
+构建和导入命令会写本地产物。已有 K1 环境无需重建。
 
 ```bash
 pip install -r requirements.txt
@@ -59,8 +89,8 @@ pytest                                  # 测试数量以本次运行结果为�
 python scripts/check_corpus.py          # 19 篇全部 admissible
 python scripts/ingest_reviewed_corpus.py
 python scripts/build_chunks.py          # 生成 data/chunks/chunks.json
-python scripts/build_vector_index.py    # 生成哈希向量索引
-python scripts/build_knowledge_graph.py # 建立 19 个 Paper 节点
+python scripts/build_vector_index.py    # 按当前 embedding 配置建立索引
+python scripts/build_knowledge_graph.py # 早期 Paper 演示，不用于 Curated 接入
 python scripts/run_evaluation.py        # 指标函数演示
 python scripts/check_readiness.py       # 本地运行就绪情况（只读）
 python scripts/evaluate_retrieval_modes.py --sets dev,heldout # 真实 BM25/vector/hybrid/rerank 离线对比
@@ -98,6 +128,9 @@ result = answer_question("DPR 在 Natural Questions 上如何评测？", mode="h
 
 与现有质量复核结论对齐：`unreviewed`、`FAIL`、`PASS_WITH_REVIEW`、`PASS`。
 
-19 篇正式语料全部为 `PASS_WITH_REVIEW`（A 级 0 项，B 级项仍待人工处理）。
+19 篇正式语料保留 `PASS_WITH_REVIEW`。K1 已处置 552 条图谱复核记录，154 条 FIX 仍待实施。原始文献门禁、图谱处置和评测题确认分别记录。
+
+[Gold 确认表](eval/k1_gold_decisions.csv)中 31/48 题经双 Agent 对照原始 PDF 一致判定证据充分，按用户授权标为 `verified=true`。另有 16 题部分支持、1 题缺乏支持，均保留未确认。此处表示项目确认，未进行真人专家标注。详见[版本说明](docs/PROJECT_STATUS.md)。
+
 本系统按需求以该状态作为可进入正式流程的门禁依据；如需按原始质量规范收紧门禁，
 可将 `src/schemas/paper.py` 中的 `FORMAL_REVIEW_STATUSES` 改回仅 `(ReviewStatus.PASS,)`。

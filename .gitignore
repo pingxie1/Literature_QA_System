@@ -42,4 +42,5 @@ data/mock/vector_preview.json
 data/evaluation/*
 !data/evaluation/.gitkeep
 
-
+# Local editor settings
+/.vscode/
