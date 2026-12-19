@@ -1,0 +1,438 @@
+{
+  "schema": "kg_citation_probe_v1",
+  "note": "Functional citation probe constructed from frozen Curated v1. NOT human-verified gold. Do not merge into eval/gold.json.",
+  "source_papers": [
+    "P002",
+    "P004",
+    "P005",
+    "P006",
+    "P007",
+    "P008",
+    "P010",
+    "P016",
+    "P017",
+    "P018"
+  ],
+  "items": [
+    {
+      "id": "cite:P002:title_intent",
+      "paper_id": "P002",
+      "type": "title_citation_intent",
+      "question": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks citations",
+      "expected_relation_ids": [
+        "P002_R025",
+        "P002_R034",
+        "P002_R042",
+        "P002_R043",
+        "P002_R050",
+        "P002_R051",
+        "P002_R071"
+      ],
+      "expected_source_entity_id": "P002_PAPER",
+      "verified": false,
+      "note": "functional probe from curated; not human gold"
+    },
+    {
+      "id": "cite:P002:scope_nl",
+      "paper_id": "P002",
+      "type": "paper_scope_nl_citation",
+      "question": "这篇论文引用了哪些工作？",
+      "expected_relation_ids": [
+        "P002_R025",
+        "P002_R034",
+        "P002_R042",
+        "P002_R043",
+        "P002_R050",
+        "P002_R051",
+        "P002_R071"
+      ],
+      "expected_source_entity_id": "P002_PAPER",
+      "verified": false,
+      "note": "requires explicit paper scope + citation intent"
+    },
+    {
+      "id": "cite:P004:title_intent",
+      "paper_id": "P004",
+      "type": "title_citation_intent",
+      "question": "HippoRAG: Neurobiologically Inspired Long-Term Memory for Large Language Models citations",
+      "expected_relation_ids": [
+        "P004_R036",
+        "P004_R049",
+        "P004_R068",
+        "P004_R079",
+        "P004_R080",
+        "P004_R090",
+        "P004_R092",
+        "P004_R101",
+        "P004_R122"
+      ],
+      "expected_source_entity_id": "P004_PAPER",
+      "verified": false,
+      "note": "functional probe from curated; not human gold"
+    },
+    {
+      "id": "cite:P004:scope_nl",
+      "paper_id": "P004",
+      "type": "paper_scope_nl_citation",
+      "question": "这篇论文引用了哪些工作？",
+      "expected_relation_ids": [
+        "P004_R036",
+        "P004_R049",
+        "P004_R068",
+        "P004_R079",
+        "P004_R080",
+        "P004_R090",
+        "P004_R092",
+        "P004_R101",
+        "P004_R122"
+      ],
+      "expected_source_entity_id": "P004_PAPER",
+      "verified": false,
+      "note": "requires explicit paper scope + citation intent"
+    },
+    {
+      "id": "cite:P005:title_intent",
+      "paper_id": "P005",
+      "type": "title_citation_intent",
+      "question": "Knowledge Graph-Guided Retrieval Augmented Generation citations",
+      "expected_relation_ids": [
+        "P005_R029",
+        "P005_R031"
+      ],
+      "expected_source_entity_id": "P005_PAPER",
+      "verified": false,
+      "note": "functional probe from curated; not human gold"
+    },
+    {
+      "id": "cite:P005:scope_nl",
+      "paper_id": "P005",
+      "type": "paper_scope_nl_citation",
+      "question": "这篇论文引用了哪些工作？",
+      "expected_relation_ids": [
+        "P005_R029",
+        "P005_R031"
+      ],
+      "expected_source_entity_id": "P005_PAPER",
+      "verified": false,
+      "note": "requires explicit paper scope + citation intent"
+    },
+    {
+      "id": "cite:P006:title_intent",
+      "paper_id": "P006",
+      "type": "title_citation_intent",
+      "question": "REALM: Retrieval-Augmented Language Model Pre-Training citations",
+      "expected_relation_ids": [
+        "P006_R029",
+        "P006_R036",
+        "P006_R037"
+      ],
+      "expected_source_entity_id": "P006_PAPER",
+      "verified": false,
+      "note": "functional probe from curated; not human gold"
+    },
+    {
+      "id": "cite:P006:scope_nl",
+      "paper_id": "P006",
+      "type": "paper_scope_nl_citation",
+      "question": "这篇论文引用了哪些工作？",
+      "expected_relation_ids": [
+        "P006_R029",
+        "P006_R036",
+        "P006_R037"
+      ],
+      "expected_source_entity_id": "P006_PAPER",
+      "verified": false,
+      "note": "requires explicit paper scope + citation intent"
+    },
+    {
+      "id": "cite:P007:title_intent",
+      "paper_id": "P007",
+      "type": "title_citation_intent",
+      "question": "SELF-RAG: LEARNING TO RETRIEVE, GENERATE, AND CRITIQUE THROUGH SELF-REFLECTION citations",
+      "expected_relation_ids": [
+        "P007_R023",
+        "P007_R039"
+      ],
+      "expected_source_entity_id": "P007_PAPER",
+      "verified": false,
+      "note": "functional probe from curated; not human gold"
+    },
+    {
+      "id": "cite:P007:scope_nl",
+      "paper_id": "P007",
+      "type": "paper_scope_nl_citation",
+      "question": "这篇论文引用了哪些工作？",
+      "expected_relation_ids": [
+        "P007_R023",
+        "P007_R039"
+      ],
+      "expected_source_entity_id": "P007_PAPER",
+      "verified": false,
+      "note": "requires explicit paper scope + citation intent"
+    },
+    {
+      "id": "cite:P008:title_intent",
+      "paper_id": "P008",
+      "type": "title_citation_intent",
+      "question": "Retrieval-Augmented Generation with Graphs (GraphRAG) citations",
+      "expected_relation_ids": [
+        "P008_R018",
+        "P008_R023",
+        "P008_R040",
+        "P008_R055",
+        "P008_R138",
+        "P008_R250",
+        "P008_R266",
+        "P008_R299",
+        "P008_R300",
+        "P008_R323",
+        "P008_R483",
+        "P008_R505"
+      ],
+      "expected_source_entity_id": "P008_PAPER",
+      "verified": false,
+      "note": "functional probe from curated; not human gold"
+    },
+    {
+      "id": "cite:P008:scope_nl",
+      "paper_id": "P008",
+      "type": "paper_scope_nl_citation",
+      "question": "这篇论文引用了哪些工作？",
+      "expected_relation_ids": [
+        "P008_R018",
+        "P008_R023",
+        "P008_R040",
+        "P008_R055",
+        "P008_R138",
+        "P008_R250",
+        "P008_R266",
+        "P008_R299",
+        "P008_R300",
+        "P008_R323",
+        "P008_R483",
+        "P008_R505"
+      ],
+      "expected_source_entity_id": "P008_PAPER",
+      "verified": false,
+      "note": "requires explicit paper scope + citation intent"
+    },
+    {
+      "id": "cite:P010:title_intent",
+      "paper_id": "P010",
+      "type": "title_citation_intent",
+      "question": "ATLAS: Few-shot Learning with Retrieval Augmented Language Models citations",
+      "expected_relation_ids": [
+        "P010_R048",
+        "P010_R060",
+        "P010_R070"
+      ],
+      "expected_source_entity_id": "P010_PAPER",
+      "verified": false,
+      "note": "functional probe from curated; not human gold"
+    },
+    {
+      "id": "cite:P010:scope_nl",
+      "paper_id": "P010",
+      "type": "paper_scope_nl_citation",
+      "question": "这篇论文引用了哪些工作？",
+      "expected_relation_ids": [
+        "P010_R048",
+        "P010_R060",
+        "P010_R070"
+      ],
+      "expected_source_entity_id": "P010_PAPER",
+      "verified": false,
+      "note": "requires explicit paper scope + citation intent"
+    },
+    {
+      "id": "cite:P016:title_intent",
+      "paper_id": "P016",
+      "type": "title_citation_intent",
+      "question": "A Systematic Exploration of Knowledge Graph Alignment with Large Language Models in Retrieval Augmented Generation citations",
+      "expected_relation_ids": [
+        "P016_R021",
+        "P016_R027",
+        "P016_R032",
+        "P016_R045"
+      ],
+      "expected_source_entity_id": "P016_PAPER",
+      "verified": false,
+      "note": "functional probe from curated; not human gold"
+    },
+    {
+      "id": "cite:P016:scope_nl",
+      "paper_id": "P016",
+      "type": "paper_scope_nl_citation",
+      "question": "这篇论文引用了哪些工作？",
+      "expected_relation_ids": [
+        "P016_R021",
+        "P016_R027",
+        "P016_R032",
+        "P016_R045"
+      ],
+      "expected_source_entity_id": "P016_PAPER",
+      "verified": false,
+      "note": "requires explicit paper scope + citation intent"
+    },
+    {
+      "id": "cite:P017:title_intent",
+      "paper_id": "P017",
+      "type": "title_citation_intent",
+      "question": "Graph-based Approaches and Functionalities in Retrieval-Augmented Generation: A Comprehensive Survey citations",
+      "expected_relation_ids": [
+        "P017_R030",
+        "P017_R031",
+        "P017_R042",
+        "P017_R073",
+        "P017_R074",
+        "P017_R079",
+        "P017_R090",
+        "P017_R091",
+        "P017_R095",
+        "P017_R097",
+        "P017_R102",
+        "P017_R104",
+        "P017_R108",
+        "P017_R120",
+        "P017_R131",
+        "P017_R132",
+        "P017_R135",
+        "P017_R138",
+        "P017_R143",
+        "P017_R155",
+        "P017_R165",
+        "P017_R185",
+        "P017_R199",
+        "P017_R207"
+      ],
+      "expected_source_entity_id": "P017_PAPER",
+      "verified": false,
+      "note": "functional probe from curated; not human gold"
+    },
+    {
+      "id": "cite:P017:scope_nl",
+      "paper_id": "P017",
+      "type": "paper_scope_nl_citation",
+      "question": "这篇论文引用了哪些工作？",
+      "expected_relation_ids": [
+        "P017_R030",
+        "P017_R031",
+        "P017_R042",
+        "P017_R073",
+        "P017_R074",
+        "P017_R079",
+        "P017_R090",
+        "P017_R091",
+        "P017_R095",
+        "P017_R097",
+        "P017_R102",
+        "P017_R104",
+        "P017_R108",
+        "P017_R120",
+        "P017_R131",
+        "P017_R132",
+        "P017_R135",
+        "P017_R138",
+        "P017_R143",
+        "P017_R155",
+        "P017_R165",
+        "P017_R185",
+        "P017_R199",
+        "P017_R207"
+      ],
+      "expected_source_entity_id": "P017_PAPER",
+      "verified": false,
+      "note": "requires explicit paper scope + citation intent"
+    },
+    {
+      "id": "cite:P018:title_intent",
+      "paper_id": "P018",
+      "type": "title_citation_intent",
+      "question": "CRAG – Comprehensive RAG Benchmark citations",
+      "expected_relation_ids": [
+        "P018_R012",
+        "P018_R014",
+        "P018_R019",
+        "P018_R024",
+        "P018_R044"
+      ],
+      "expected_source_entity_id": "P018_PAPER",
+      "verified": false,
+      "note": "functional probe from curated; not human gold"
+    },
+    {
+      "id": "cite:P018:scope_nl",
+      "paper_id": "P018",
+      "type": "paper_scope_nl_citation",
+      "question": "这篇论文引用了哪些工作？",
+      "expected_relation_ids": [
+        "P018_R012",
+        "P018_R014",
+        "P018_R019",
+        "P018_R024",
+        "P018_R044"
+      ],
+      "expected_source_entity_id": "P018_PAPER",
+      "verified": false,
+      "note": "requires explicit paper scope + citation intent"
+    },
+    {
+      "id": "cite:P002:target_exists",
+      "paper_id": "P002",
+      "type": "target_existence",
+      "question": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks citations",
+      "expected_relation_ids": [
+        "P002_R025",
+        "P002_R034",
+        "P002_R042",
+        "P002_R043",
+        "P002_R050",
+        "P002_R051",
+        "P002_R071"
+      ],
+      "expected_source_entity_id": "P002_PAPER",
+      "verified": false
+    },
+    {
+      "id": "cite:neg:same_title_ids",
+      "paper_id": null,
+      "type": "same_name_different_ids",
+      "question": "Same Title",
+      "expected_relation_ids": [],
+      "verified": false,
+      "note": "matcher may hit multiple cited nodes; must not merge ids"
+    },
+    {
+      "id": "cite:neg:uncovered_P001",
+      "paper_id": "P001",
+      "type": "uncovered_paper",
+      "question": "这篇论文引用了哪些工作？",
+      "expected_relation_ids": [],
+      "verified": false
+    },
+    {
+      "id": "cite:neg:missing_entity",
+      "paper_id": "P999",
+      "type": "missing_entity",
+      "question": "P999_PAPER citations",
+      "expected_relation_ids": [],
+      "verified": false
+    },
+    {
+      "id": "cite:neg:no_intent_body",
+      "paper_id": "P002",
+      "type": "no_citation_intent",
+      "question": "模型的训练目标是什么？",
+      "expected_relation_ids": [],
+      "verified": false
+    },
+    {
+      "id": "cite:neg:rag_ambiguous",
+      "paper_id": null,
+      "type": "abbrev_ambiguity",
+      "question": "What is RAG?",
+      "expected_relation_ids": [],
+      "verified": false
+    }
+  ]
+}

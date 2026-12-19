@@ -64,6 +64,10 @@ class _FabricatingLLM(BaseLLM):
 
 def _runtime(tmp_path, llm=None, settings=None):
     active = settings or load_config()
+    # 离线单测强制 mock 图谱，避免误连本机正式 Neo4j / Curated
+    active.neo4j.uri = "mock://reviewed-corpus"
+    active.neo4j.user = None
+    active.neo4j.password = None
     active.embedding.provider = "hash"
     active.retrieval.rerank.enabled = False
     active.llm.max_retries = 0  # 测试里不等退避
@@ -111,6 +115,9 @@ def test_hybrid_kg_with_empty_graph_is_marked_not_ready(tmp_path):
 def test_parent_switch_does_not_change_children(tmp_path):
     on = _runtime(tmp_path / "on").answer_question(QUESTION, mode="hybrid", top_k=5)
     off_settings = load_config()
+    off_settings.neo4j.uri = "mock://reviewed-corpus"
+    off_settings.neo4j.user = None
+    off_settings.neo4j.password = None
     off_settings.embedding.provider = "hash"
     off_settings.retrieval.rerank.enabled = False
     off_settings.retrieval.parent_context.enabled = False

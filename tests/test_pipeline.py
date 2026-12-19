@@ -15,6 +15,9 @@ from src.schemas.retrieval import RetrievalResult
 
 def _hash_settings():
     settings = load_config()
+    settings.neo4j.uri = "mock://reviewed-corpus"
+    settings.neo4j.user = None
+    settings.neo4j.password = None
     settings.embedding.provider = "hash"
     settings.retrieval.rerank.enabled = False
     return settings

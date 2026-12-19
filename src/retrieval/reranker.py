@@ -18,7 +18,7 @@ class BaseReranker(ABC):
 
 
 class BgeReranker(BaseReranker):
-    """本地 ``bge-reranker-v2-m3``；FlagEmbedding 延迟导入。"""
+    """本地 bge-reranker-v2-m3；FlagEmbedding 延迟导入。"""
 
     def __init__(
         self,
@@ -106,7 +106,11 @@ def rerank_results(
     results: list[RetrievalResult],
     reranker: BaseReranker,
 ) -> list[RetrievalResult]:
-    """只重排有 chunk_id 的子块；无 chunk_id 的图谱命中保持原位置与顺序。"""
+    """只重排有 chunk_id 的子块；无 chunk_id 的图谱命中保持原位置与顺序。
+
+    可选缓存必须包在 CachingReranker 中且默认关闭；本函数语义不变。
+    未送入重排器的图结果不会产生虚构分数。
+    """
 
     slots = [index for index, item in enumerate(results) if item.chunk_id]
     if not slots:
@@ -120,7 +124,6 @@ def rerank_results(
     merged = list(results)
     for slot, (score, _index, item) in zip(slots, ranked):
         metadata = dict(item.metadata)
-        # 不改 item.score（RRF），只把重排分数并列写入 metadata。
         metadata["rerank_score"] = float(score)
         merged[slot] = item.model_copy(update={"metadata": metadata})
     return merged

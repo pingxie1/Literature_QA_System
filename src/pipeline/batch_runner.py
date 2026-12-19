@@ -13,7 +13,9 @@
 from __future__ import annotations
 
 import json
+import os
 import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable
@@ -90,10 +92,55 @@ def _now_iso() -> str:
 
 
 def _atomic_write(path: Path, data: dict) -> None:
+    """Same-directory atomic JSON write with unique temp name and Windows retries.
+
+    Retries only filesystem persistence (flush/fsync/replace). Callers must not
+    re-run business work such as ``runtime.answer_question`` because of these waits.
+    On replace failure the existing target file is left intact (no delete-then-rename).
+    Only the temp file created by this call is cleaned up.
+    """
+
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.replace(path)
+    payload = json.dumps(data, ensure_ascii=False, indent=1).encode("utf-8")
+    tmp = path.with_suffix(path.suffix + f".tmp.{os.getpid()}.{uuid.uuid4().hex[:8]}")
+    max_attempts = 8
+    delay = 0.05
+    max_total_wait = 2.0
+    waited = 0.0
+    last_err: BaseException | None = None
+    try:
+        with tmp.open("wb") as f:
+            f.write(payload)
+            f.flush()
+            os.fsync(f.fileno())
+        for attempt in range(max_attempts):
+            try:
+                os.replace(tmp, path)
+                tmp = None  # ownership transferred
+                return
+            except PermissionError as exc:
+                last_err = exc
+            except OSError as exc:
+                winerr = getattr(exc, "winerror", None)
+                # 5 = access denied, 32 = sharing violation (Windows)
+                if winerr in (5, 32) or getattr(exc, "errno", None) in (13, 11):
+                    last_err = exc
+                else:
+                    raise
+            if attempt + 1 >= max_attempts or (waited + delay) > max_total_wait:
+                break
+            time.sleep(delay)
+            waited += delay
+            delay = min(delay * 2.0, 0.4)
+        assert last_err is not None
+        raise last_err
+    finally:
+        if tmp is not None:
+            try:
+                if tmp.exists():
+                    tmp.unlink()
+            except OSError:
+                pass
 
 
 def _task_signature(task: BatchTask) -> dict:

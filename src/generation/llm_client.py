@@ -105,6 +105,10 @@ class OpenAICompatibleLLM(BaseLLM):
         self.temperature = temperature
         self.max_tokens = max_tokens
         self.timeout_seconds = timeout_seconds
+        self.before_request = None
+        self.last_usage = {}
+        self.last_http_status = None
+        self.last_error_code = None
 
     def generate(self, messages: list[dict], **kwargs) -> str:
         """发一次请求。失败按「认证 / 限流 / 超时 / 网络 / 服务端 / 响应格式」分类抛错。
@@ -112,6 +116,8 @@ class OpenAICompatibleLLM(BaseLLM):
         异常消息只写分类与状态码，**不回显密钥、请求头或响应体**。
         """
 
+        self.last_usage = {}
+        self.last_http_status = self.last_error_code = None
         if not self.api_key or not self.base_url or not self.model_name:
             raise LLMNotConfiguredError(
                 "在线大模型未配置（缺少 LLM_API_KEY / LLM_BASE_URL / LLM_MODEL_NAME）。"
@@ -130,10 +136,23 @@ class OpenAICompatibleLLM(BaseLLM):
             headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
             method="POST",
         )
+        # Batch reservations must succeed before *each* send, including retries.
+        send = request.urlopen
+        if self.before_request is not None:
+            send = request.build_opener(_NoRedirect()).open
+            self.before_request(payload)
         try:
-            with request.urlopen(req, timeout=self.timeout_seconds) as response:
+            with send(req, timeout=self.timeout_seconds) as response:
+                self.last_http_status = getattr(response, "status", 200)
                 payload_bytes = response.read()
         except error.HTTPError as exc:
+            self.last_http_status = exc.code
+            try:
+                code = str(json.loads(exc.read(8192))["error"]["code"])
+                if re.fullmatch(r"\d{1,8}", code):
+                    self.last_error_code = code
+            except Exception:
+                pass
             raise _http_error(exc.code) from None
         except (socket.timeout, TimeoutError):
             raise LLMTimeoutError(f"在线大模型请求超时（>{self.timeout_seconds:g}s）。") from None
@@ -147,7 +166,17 @@ class OpenAICompatibleLLM(BaseLLM):
             raw = json.loads(payload_bytes.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
             raise LLMResponseError("在线大模型响应不是合法 JSON。") from None
+        usage = raw.get("usage") if isinstance(raw, dict) else None
+        if isinstance(usage, dict):
+            self.last_usage = {k: usage[k] for k in (
+                "prompt_tokens", "completion_tokens", "total_tokens"
+            ) if isinstance(usage.get(k), int)}
         return _parse_response(raw)
+
+
+class _NoRedirect(request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
 
 
 def _parse_response(raw: dict) -> str:

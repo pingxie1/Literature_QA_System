@@ -65,6 +65,10 @@ class Neo4jConfig(BaseModel):
     database: str = "neo4j"
     user: str | None = None
     password: str | None = None
+    #: Curated 数据集命名空间；真实导入/查询默认 curated_v1
+    dataset_id: str = "curated_v1"
+    #: Curated 产物目录（相对项目根或绝对路径）
+    curated_dir: str = "data/graph/curated/v1"
 
 
 class ParentContextConfig(BaseModel):
@@ -256,6 +260,10 @@ def load_config(config_path: Path | None = None, env_path: Path | None = None) -
         settings.neo4j.password = password
     if database := _env("NEO4J_DATABASE"):
         settings.neo4j.database = database
+    if dataset_id := _env("NEO4J_DATASET_ID"):
+        settings.neo4j.dataset_id = dataset_id
+    if curated_dir := _env("NEO4J_CURATED_DIR"):
+        settings.neo4j.curated_dir = curated_dir
 
     if model_name := _env("LLM_MODEL_NAME"):
         settings.llm.model_name = model_name

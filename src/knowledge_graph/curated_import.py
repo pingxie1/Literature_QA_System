@@ -1,0 +1,408 @@
+"""Curated v1 引用子图的加载、校验与 Neo4j 导入适配。
+
+只处理正式 Curated 产物（跨论文实体/关系数组），不假设与 shadow 单篇文档同形。
+不把 review_item_resolutions 导入为图谱事实。
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from src.knowledge_graph.graph_artifact_adapter import select_relation_evidence
+from src.schemas.entity import Entity, EntityType
+from src.schemas.relation import Relation, RelationType
+
+DEFAULT_DATASET_ID = "curated_v1"
+DEFAULT_INPUT_DIR = Path("data/graph/curated/v1")
+EXPECTED_ENTITY_COUNT = 81
+EXPECTED_RELATION_COUNT = 71
+FORBIDDEN_RELATION_IDS = frozenset({"P017_R026", "P017_R034"})
+ALLOWED_RELATION_TYPES = frozenset({"CITES"})
+ALLOWED_ENTITY_TYPES = frozenset({"Paper"})
+
+FROZEN_HASHES = {
+    "entities.json": "e6ec592d10c7efe2e63623ee2955fd69cb64ee2dc58bb865c05c789f165aa58b",
+    "relations.json": "15be76235765388bbbb475a213c3b38ae1cca62e9a30dcc727c5379c5e3706e8",
+    "review_item_resolutions.json": "f3069a0adc1dcaa40446a59aa22239617717fbc24499143d6fb8beffa518caff",
+    "manifest.json": "7bbe5086ae8a2f9c86a2bc79e3b2e35fee2a8fc77b2097c3c692f9a121412bab",
+}
+
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def stable_json_dumps(value: Any) -> str:
+    """稳定、可逆的 JSON 序列化，用于 Neo4j 字符串属性。"""
+
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def stable_json_loads(text: str | None) -> Any:
+    if text is None or text == "":
+        return None
+    return json.loads(text)
+
+
+@dataclass
+class CuratedEntityRecord:
+    entity_id: str
+    entity_type: str
+    canonical_name: str
+    original_canonical_name: str | None
+    aliases: list[str]
+    description: str | None
+    paper_id: str | None
+    name_resolved: bool | None
+    name_resolution_review_keys: list[str]
+    external: Any
+    evidence: Any
+    raw: dict[str, Any]
+
+
+@dataclass
+class CuratedRelationRecord:
+    relation_id: str
+    relation_type: str
+    source_entity_id: str
+    target_entity_id: str
+    paper_id: str
+    review_key: str | None
+    shadow_path: str | None
+    confidence: Any
+    target_resolved: bool | None
+    human_decision: str | None
+    reviewer: str | None
+    reviewed_at: str | None
+    evidence: list[dict[str, Any]]
+    evidence_text: str
+    section: str | None
+    page: int | None
+    raw: dict[str, Any]
+
+
+@dataclass
+class CuratedBundle:
+    input_dir: Path
+    entities: list[CuratedEntityRecord]
+    relations: list[CuratedRelationRecord]
+    resolutions: list[dict[str, Any]]
+    manifest: dict[str, Any]
+    file_hashes: dict[str, str]
+    dataset_id: str = DEFAULT_DATASET_ID
+    warnings: list[str] = field(default_factory=list)
+
+
+class CuratedImportError(ValueError):
+    """Curated 数据或导入前置条件不满足。"""
+
+
+def _evidence_text(item: dict) -> str:
+    return str(item.get("evidence_text") or item.get("quote") or "").strip()
+
+
+def load_curated_bundle(
+    input_dir: Path,
+    *,
+    dataset_id: str = DEFAULT_DATASET_ID,
+    require_frozen_hashes: bool = True,
+) -> CuratedBundle:
+    """从目录加载并做结构校验。默认核对手动冻结哈希。"""
+
+    input_dir = Path(input_dir)
+    required = [
+        "entities.json",
+        "relations.json",
+        "review_item_resolutions.json",
+        "manifest.json",
+    ]
+    missing = [name for name in required if not (input_dir / name).is_file()]
+    if missing:
+        raise CuratedImportError(f"缺少 Curated 文件: {missing}")
+
+    try:
+        entities_raw = json.loads((input_dir / "entities.json").read_text(encoding="utf-8"))
+        relations_raw = json.loads((input_dir / "relations.json").read_text(encoding="utf-8"))
+        resolutions_raw = json.loads(
+            (input_dir / "review_item_resolutions.json").read_text(encoding="utf-8")
+        )
+        manifest = json.loads((input_dir / "manifest.json").read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise CuratedImportError(f"Curated JSON 损坏: {exc}") from exc
+
+    if not isinstance(entities_raw, list):
+        raise CuratedImportError("entities.json 必须是数组")
+    if not isinstance(relations_raw, list):
+        raise CuratedImportError("relations.json 必须是数组")
+    if not isinstance(resolutions_raw, list):
+        raise CuratedImportError("review_item_resolutions.json 必须是数组")
+    if not isinstance(manifest, dict):
+        raise CuratedImportError("manifest.json 必须是对象")
+
+    file_hashes = {name: sha256_file(input_dir / name) for name in required}
+    if require_frozen_hashes:
+        for name, expected in FROZEN_HASHES.items():
+            actual = file_hashes[name]
+            if actual != expected:
+                raise CuratedImportError(
+                    f"哈希不匹配: {name} expected={expected} actual={actual}"
+                )
+        outputs = manifest.get("output_files") or {}
+        for name in ("entities.json", "relations.json", "review_item_resolutions.json"):
+            declared = ((outputs.get(name) or {}).get("sha256") or "").strip()
+            if declared and declared != file_hashes[name]:
+                raise CuratedImportError(
+                    f"manifest 声明哈希与文件不符: {name} declared={declared} actual={file_hashes[name]}"
+                )
+
+    entities = [_parse_entity(row, index) for index, row in enumerate(entities_raw)]
+    relations = [_parse_relation(row, index) for index, row in enumerate(relations_raw)]
+    _validate_graph(entities, relations)
+
+    return CuratedBundle(
+        input_dir=input_dir,
+        entities=entities,
+        relations=relations,
+        resolutions=list(resolutions_raw),
+        manifest=manifest,
+        file_hashes=file_hashes,
+        dataset_id=dataset_id,
+    )
+
+
+def _parse_entity(row: Any, index: int) -> CuratedEntityRecord:
+    if not isinstance(row, dict):
+        raise CuratedImportError(f"entities[{index}] 不是对象")
+    entity_id = str(row.get("entity_id") or "").strip()
+    entity_type = str(row.get("entity_type") or "").strip()
+    canonical_name = str(row.get("canonical_name") or "").strip()
+    if not entity_id or not entity_type or not canonical_name:
+        raise CuratedImportError(f"entities[{index}] 缺少必要字段")
+    if entity_type not in ALLOWED_ENTITY_TYPES:
+        raise CuratedImportError(f"{entity_id}: 未授权实体类型 {entity_type}")
+    aliases = [str(a) for a in (row.get("aliases") or [])]
+    keys = row.get("name_resolution_review_keys") or []
+    if not isinstance(keys, list):
+        raise CuratedImportError(f"{entity_id}: name_resolution_review_keys 必须是数组")
+    return CuratedEntityRecord(
+        entity_id=entity_id,
+        entity_type=entity_type,
+        canonical_name=canonical_name,
+        original_canonical_name=(
+            None
+            if row.get("original_canonical_name") is None
+            else str(row.get("original_canonical_name"))
+        ),
+        aliases=aliases,
+        description=None if row.get("description") is None else str(row.get("description")),
+        paper_id=None if row.get("paper_id") is None else str(row.get("paper_id")),
+        name_resolved=row.get("name_resolved"),
+        name_resolution_review_keys=[str(k) for k in keys],
+        external=row.get("external"),
+        evidence=row.get("evidence"),
+        raw=dict(row),
+    )
+
+
+def _parse_relation(row: Any, index: int) -> CuratedRelationRecord:
+    if not isinstance(row, dict):
+        raise CuratedImportError(f"relations[{index}] 不是对象")
+    relation_id = str(row.get("relation_id") or "").strip()
+    relation_type = str(row.get("relation_type") or "").strip()
+    source_id = str(row.get("source_entity_id") or "").strip()
+    target_id = str(row.get("target_entity_id") or "").strip()
+    paper_id = str(row.get("paper_id") or "").strip()
+    if not relation_id or not relation_type or not source_id or not target_id or not paper_id:
+        raise CuratedImportError(f"relations[{index}] 缺少必要字段")
+    if relation_id in FORBIDDEN_RELATION_IDS:
+        raise CuratedImportError(f"禁止导入历史驳回关系: {relation_id}")
+    if relation_type not in ALLOWED_RELATION_TYPES:
+        raise CuratedImportError(f"{relation_id}: 未授权关系类型 {relation_type}")
+    decision = str(row.get("human_decision") or "").strip().upper()
+    if decision and decision != "CONFIRMED":
+        raise CuratedImportError(f"{relation_id}: 非 CONFIRMED 关系不得导入 ({decision})")
+    evidence = row.get("evidence")
+    if not isinstance(evidence, list) or not evidence:
+        raise CuratedImportError(f"{relation_id}: evidence 必须是非空数组")
+    selected = select_relation_evidence(evidence, relation_type)
+    text = _evidence_text(selected)
+    if not text:
+        raise CuratedImportError(f"{relation_id}: 无法选出代表性证据文本")
+    page = selected.get("page")
+    return CuratedRelationRecord(
+        relation_id=relation_id,
+        relation_type=relation_type,
+        source_entity_id=source_id,
+        target_entity_id=target_id,
+        paper_id=paper_id,
+        review_key=None if row.get("review_key") is None else str(row.get("review_key")),
+        shadow_path=None if row.get("shadow_path") is None else str(row.get("shadow_path")),
+        confidence=row.get("confidence"),
+        target_resolved=row.get("target_resolved"),
+        human_decision=row.get("human_decision"),
+        reviewer=None if row.get("reviewer") is None else str(row.get("reviewer")),
+        reviewed_at=None if row.get("reviewed_at") is None else str(row.get("reviewed_at")),
+        evidence=[item for item in evidence if isinstance(item, dict)],
+        evidence_text=text,
+        section=str(selected.get("section") or "") or None,
+        page=int(page) if page is not None else None,
+        raw=dict(row),
+    )
+
+
+def _validate_graph(
+    entities: list[CuratedEntityRecord], relations: list[CuratedRelationRecord]
+) -> None:
+    entity_ids = [e.entity_id for e in entities]
+    if len(entity_ids) != len(set(entity_ids)):
+        raise CuratedImportError("存在重复 entity_id")
+    relation_ids = [r.relation_id for r in relations]
+    if len(relation_ids) != len(set(relation_ids)):
+        raise CuratedImportError("存在重复 relation_id")
+    entity_set = set(entity_ids)
+    for rel in relations:
+        if rel.source_entity_id not in entity_set:
+            raise CuratedImportError(
+                f"{rel.relation_id}: 缺少源端点 {rel.source_entity_id}"
+            )
+        if rel.target_entity_id not in entity_set:
+            raise CuratedImportError(
+                f"{rel.relation_id}: 缺少目标端点 {rel.target_entity_id}"
+            )
+
+
+def summarize_bundle(bundle: CuratedBundle) -> dict[str, Any]:
+    sources = sorted({r.paper_id for r in bundle.relations})
+    targets = {r.target_entity_id for r in bundle.relations}
+    source_nodes = {r.source_entity_id for r in bundle.relations}
+    name_resolved_true = sum(1 for e in bundle.entities if e.name_resolved is True)
+    name_resolved_false = sum(1 for e in bundle.entities if e.name_resolved is False)
+    return {
+        "dataset_id": bundle.dataset_id,
+        "entities": len(bundle.entities),
+        "relations": len(bundle.relations),
+        "resolutions": len(bundle.resolutions),
+        "source_papers": sources,
+        "source_paper_count": len(sources),
+        "source_entity_count": len(source_nodes),
+        "target_entity_count": len(targets),
+        "dangling": 0,
+        "name_resolved_true": name_resolved_true,
+        "name_resolved_false": name_resolved_false,
+        "file_hashes": bundle.file_hashes,
+        "manifest_sha256": bundle.file_hashes.get("manifest.json"),
+        "forbidden_present": sorted(
+            rid
+            for rid in FORBIDDEN_RELATION_IDS
+            if rid in {r.relation_id for r in bundle.relations}
+        ),
+    }
+
+
+def to_matcher_entities(bundle: CuratedBundle) -> list[Entity]:
+    """供 EntityMatcher 使用的传输层实体（保留 aliases / canonical_name）。"""
+
+    return [
+        Entity(
+            entity_id=item.entity_id,
+            entity_type=EntityType.PAPER,
+            canonical_name=item.canonical_name,
+            aliases=list(item.aliases),
+        )
+        for item in bundle.entities
+    ]
+
+
+def to_transport_models(
+    bundle: CuratedBundle,
+) -> tuple[list[Entity], list[Relation]]:
+    """转成现有 Entity/Relation 传输模型（完整证据进 metadata）。"""
+
+    entities = to_matcher_entities(bundle)
+    relations: list[Relation] = []
+    for item in bundle.relations:
+        relations.append(
+            Relation(
+                relation_id=item.relation_id,
+                source_id=item.source_entity_id,
+                target_id=item.target_entity_id,
+                relation_type=RelationType.CITES,
+                evidence=item.evidence_text,
+                paper_id=item.paper_id,
+                section=item.section,
+                page=item.page,
+                metadata={
+                    "review_key": item.review_key,
+                    "shadow_path": item.shadow_path,
+                    "confidence": item.confidence,
+                    "target_resolved": item.target_resolved,
+                    "human_decision": item.human_decision,
+                    "reviewer": item.reviewer,
+                    "reviewed_at": item.reviewed_at,
+                    "evidence": item.evidence,
+                    "evidence_json": stable_json_dumps(item.evidence),
+                },
+            )
+        )
+    return entities, relations
+
+
+def entity_props(
+    entity: CuratedEntityRecord,
+    *,
+    dataset_id: str,
+    manifest_sha256: str,
+    dataset_version: str,
+) -> dict[str, Any]:
+    return {
+        "dataset_id": dataset_id,
+        "dataset_version": dataset_version,
+        "manifest_sha256": manifest_sha256,
+        "entity_id": entity.entity_id,
+        "entity_type": entity.entity_type,
+        "canonical_name": entity.canonical_name,
+        "original_canonical_name": entity.original_canonical_name,
+        "aliases": list(entity.aliases),
+        "description": entity.description,
+        "paper_id": entity.paper_id,
+        "name_resolved": entity.name_resolved,
+        "name_resolution_review_keys_json": stable_json_dumps(
+            entity.name_resolution_review_keys
+        ),
+        "external_json": stable_json_dumps(entity.external),
+        "evidence_json": stable_json_dumps(entity.evidence),
+    }
+
+
+def relation_props(
+    relation: CuratedRelationRecord,
+    *,
+    dataset_id: str,
+    manifest_sha256: str,
+    dataset_version: str,
+) -> dict[str, Any]:
+    return {
+        "dataset_id": dataset_id,
+        "dataset_version": dataset_version,
+        "manifest_sha256": manifest_sha256,
+        "relation_id": relation.relation_id,
+        "relation_type": relation.relation_type,
+        "source_id": relation.source_entity_id,
+        "target_id": relation.target_entity_id,
+        "paper_id": relation.paper_id,
+        "review_key": relation.review_key,
+        "shadow_path": relation.shadow_path,
+        "confidence": relation.confidence,
+        "target_resolved": relation.target_resolved,
+        "human_decision": relation.human_decision,
+        "reviewer": relation.reviewer,
+        "reviewed_at": relation.reviewed_at,
+        "evidence": relation.evidence_text,
+        "section": relation.section,
+        "page": relation.page,
+        "evidence_json": stable_json_dumps(relation.evidence),
+    }

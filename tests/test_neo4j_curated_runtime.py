@@ -1,0 +1,156 @@
+"""Curated Neo4j 运行时适配离线测试（默认 fake/mock）。"""
+
+from __future__ import annotations
+
+from src.knowledge_graph.neo4j_client import Neo4jClient
+from src.knowledge_graph.status import KGCapability, kg_capability
+from src.retrieval.graph_search import graph_search
+from src.schemas.entity import Entity
+from src.schemas.relation import Relation
+from src.schemas.retrieval import SourceType
+from src.fusion.deduplicator import deduplicate_results
+
+
+def _client(dataset_id="curated_v1"):
+    client = Neo4jClient(uri="mock://runtime", dataset_id=dataset_id)
+    client.connect()
+    return client
+
+
+def _seed(client: Neo4jClient):
+    a = Entity(entity_id="P002_PAPER", entity_type="Paper", canonical_name="RAG Paper", aliases=["RAG"])
+    b = Entity(entity_id="P002_CITED010", entity_type="Paper", canonical_name="SearchQA", aliases=[])
+    client.merge_entity(a, props={"dataset_id": client.dataset_id, "entity_type": "Paper"})
+    client.merge_entity(b, props={"dataset_id": client.dataset_id, "entity_type": "Paper"})
+    client.merge_relation(
+        Relation(
+            relation_id="P002_R025",
+            source_id="P002_PAPER",
+            target_id="P002_CITED010",
+            relation_type="CITES",
+            evidence="SearchQA reference evidence text",
+            paper_id="P002",
+            section="References",
+            page=10,
+            metadata={"review_key": "rk", "evidence_json": "[]"},
+        ),
+        props={
+            "dataset_id": client.dataset_id,
+            "review_key": "rk",
+            "evidence_json": "[]",
+            "relation_type": "CITES",
+        },
+    )
+
+
+def test_mock_vs_real_flags_and_relation_count():
+    mock = _client()
+    assert mock.is_mock is True
+    assert mock.relation_count() == 0
+    _seed(mock)
+    assert mock.relation_count() == 1
+    assert kg_capability(mock) == KGCapability.READY  # mock 无强制 verify
+
+
+def test_empty_partial_unavailable_status():
+    empty = _client()
+    assert kg_capability(empty) == KGCapability.EMPTY
+    partial = _client()
+    _seed(partial)
+    partial.partial_load = True
+    assert kg_capability(partial) == KGCapability.PARTIAL
+    assert kg_capability(None) == KGCapability.UNAVAILABLE
+    down = Neo4jClient(uri="mock://x", dataset_id="curated_v1")
+    assert kg_capability(down) == KGCapability.UNAVAILABLE
+
+
+def test_neighbors_structure_direction_and_dedupe():
+    client = _client()
+    _seed(client)
+    rows = client.neighbors(["P002_PAPER"], max_hops=1, limit=5, direction="outgoing")
+    assert len(rows) == 1
+    row = rows[0]
+    for key in [
+        "relation_id",
+        "relation_type",
+        "source_id",
+        "target_id",
+        "source_name",
+        "target_name",
+        "paper_id",
+        "evidence",
+        "section",
+        "page",
+        "hops",
+    ]:
+        assert key in row
+    assert row["source_id"] == "P002_PAPER"
+    assert row["target_id"] == "P002_CITED010"
+    # reverse start should not invent reverse CITES under outgoing
+    rev = client.neighbors(["P002_CITED010"], max_hops=1, limit=5, direction="outgoing")
+    assert rev == []
+
+
+def test_dataset_isolation_same_id():
+    a = _client("curated_v1")
+    b = Neo4jClient(uri="mock://other", dataset_id="other_ds")
+    b.connect()
+    _seed(a)
+    e = Entity(entity_id="P002_PAPER", entity_type="Paper", canonical_name="Other", aliases=[])
+    b.merge_entity(e, props={"dataset_id": "other_ds", "entity_type": "Paper"})
+    assert a.get_entity("P002_PAPER").canonical_name == "RAG Paper"
+    assert b.get_entity("P002_PAPER").canonical_name == "Other"
+
+
+def test_graph_search_result_id_and_chunk_none_fusion():
+    client = _client()
+    _seed(client)
+    entity = Entity(entity_id="P002_PAPER", entity_type="Paper", canonical_name="RAG Paper", aliases=[])
+    hits = graph_search([entity], "q", client=client, top_k=5, max_hops=1)
+    assert hits and hits[0].chunk_id is None
+    assert hits[0].result_id == "graph:P002_R025"
+    assert hits[0].source_type is SourceType.GRAPH
+    # duplicate should collapse by relation_id, not merge all graph hits
+    fused = deduplicate_results(hits + hits)
+    assert len(fused) == 1
+
+
+def test_close_releases_connection_flag():
+    client = _client()
+    client.close()
+    assert client.connected is False
+
+def test_hybrid_kg_disconnect_keeps_text_retrieval(tmp_path):
+    from src.config.settings import load_config
+    from src.generation.llm_cache import LLMResponseCache
+    from src.generation.llm_client import BaseLLM
+    from src.pipeline.qa_pipeline import build_runtime
+    from src.schemas.retrieval import SourceType
+
+    class _NoLLM(BaseLLM):
+        name = "offline"
+
+        def generate(self, messages, **kwargs):
+            raise RuntimeError("no llm")
+
+    settings = load_config()
+    settings.neo4j.uri = "mock://reviewed-corpus"
+    settings.neo4j.user = None
+    settings.neo4j.password = None
+    settings.embedding.provider = "hash"
+    settings.retrieval.rerank.enabled = False
+    pipe = build_runtime(
+        settings=settings,
+        llm=_NoLLM(),
+        cache=LLMResponseCache(tmp_path / "llm_cache.json"),
+    )
+    pipe.graph_client.close()
+    results = pipe.retrieve("Retrieval-Augmented Generation", mode="hybrid_kg", top_k=5, rerank=False)
+    assert results
+    assert pipe.kg_capability == KGCapability.UNAVAILABLE
+    assert pipe.last_graph_degradation
+    assert "KG_UNAVAILABLE" in pipe.last_graph_degradation
+    for item in results:
+        child = item.child if hasattr(item, "child") else item
+        assert child.source_type is not SourceType.GRAPH
+    pipe.close()

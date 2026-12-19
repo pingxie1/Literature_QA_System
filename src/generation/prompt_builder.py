@@ -21,10 +21,50 @@ from src.schemas.retrieval import Matched, RetrievalResult
 
 #: 提示词模板版本（缓存键组成项）。改渲染格式必须同步 +1。
 PROMPT_VERSION = "qa-answer-v6-direct-citations"
+PROMPT_VERSION_STRUCTURED_GRAPH = "qa-answer-v8-structured-graph-unique-id"
 
 
 def _as_matched(item: Matched | RetrievalResult) -> Matched:
     return item if isinstance(item, Matched) else Matched(child=item)
+
+
+def render_evidence_body(
+    child: RetrievalResult,
+    *,
+    structured_graph_evidence: bool = False,
+) -> str:
+    """渲染单条 EVIDENCE 正文。
+
+    默认保持历史行为：evidence or content。
+    当 structured_graph_evidence=True 且结果为图关系时，使用元数据结构化呈现，
+    避免数字引用标记覆盖完整关系事实。名称/方向只来自结果元数据，不用 gold 填补。
+    """
+
+    if not structured_graph_evidence:
+        return child.evidence or child.content
+    is_graph = (
+        getattr(child, "source_type", None) is not None
+        and str(getattr(child.source_type, "value", child.source_type)) == "graph"
+    ) or str(child.result_id).startswith("graph:")
+    if not is_graph:
+        return child.evidence or child.content
+    meta = dict(child.metadata or {})
+    # 正式可引用编号只有 EVIDENCE header 的 [result_id] 一处；正文不再重复方括号编号。
+    # 名称缺失时退回真实节点 ID，禁止编造 UNKNOWN_* 占位；review_key 仅保留在后台元数据。
+    source_name = meta.get("source_name") or meta.get("source_id") or ""
+    target_name = meta.get("target_name") or meta.get("target_id") or ""
+    relation_type = meta.get("relation_type") or "CITES"
+    raw_evidence = child.evidence or ""
+    section = meta.get("section")
+    page = meta.get("page")
+    lines = [
+        f"来源论文：{source_name}",
+        f"关系：{relation_type}（来源论文引用目标论文）",
+        f"目标论文：{target_name}",
+        f"原始证据：{raw_evidence}",
+        f"来源位置：section={section} page={page}",
+    ]
+    return "\n".join(lines)
 
 
 def build_prompt(
@@ -32,6 +72,7 @@ def build_prompt(
     evidence: Sequence[Matched | RetrievalResult],
     *,
     parent_max_chars: int = 1800,
+    structured_graph_evidence: bool = False,
 ) -> list[dict]:
     """返回 OpenAI 兼容的 messages。证据编号由程序分配。
 
@@ -71,7 +112,12 @@ def build_prompt(
         if item.context_label:
             header = f"{header} context={item.context_label}"
         lines.append(header)
-        lines.append(item.child.evidence or item.child.content)
+        lines.append(
+            render_evidence_body(
+                item.child,
+                structured_graph_evidence=structured_graph_evidence,
+            )
+        )
         lines.append("")
     contexts = collect_contexts(matched)
     if contexts:

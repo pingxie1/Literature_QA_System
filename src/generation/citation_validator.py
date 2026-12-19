@@ -697,18 +697,41 @@ def validate_citations(
     citations = []
     for index, evidence_id in enumerate(final_ids, start=1):
         item = by_id[evidence_id]
-        citations.append(
-            {
-                "citation_index": index,
-                "evidence_id": item.result_id,
-                "paper_id": item.paper_id,
-                "chunk_id": item.chunk_id,
-                "page": item.metadata.get("page"),
-                "section": item.metadata.get("section"),
-                "source_type": item.source_type.value,
-                "quote": (item.evidence or item.content)[:400],
-            }
-        )
+        citation = {
+            "citation_index": index,
+            "evidence_id": item.result_id,
+            "paper_id": item.paper_id,
+            "chunk_id": item.chunk_id,
+            "page": item.metadata.get("page"),
+            "section": item.metadata.get("section"),
+            "source_type": item.source_type.value,
+            "quote": (item.evidence or item.content)[:400],
+        }
+        if item.source_type.value == "graph":
+            meta = dict(item.metadata or {})
+            source_id = meta.get("source_id")
+            target_id = meta.get("target_id")
+            relation_type = meta.get("relation_type")
+            direction_verified = bool(
+                source_id and target_id and relation_type and source_id != target_id
+            )
+            citation.update(
+                {
+                    "relation_id": meta.get("relation_id"),
+                    "relation_type": relation_type,
+                    "source_id": source_id,
+                    "target_id": target_id,
+                    "source_name": meta.get("source_name"),
+                    "target_name": meta.get("target_name"),
+                    "direction": "source_to_target" if relation_type else None,
+                    "direction_verified": direction_verified,
+                }
+            )
+            if not direction_verified:
+                warnings.append(
+                    f"图谱引用缺少有效方向元数据（source_id/target_id/relation_type）: {item.result_id}"
+                )
+        citations.append(citation)
 
     if not final_ids or not any(
         char.isalnum() for char in _INLINE_ID.sub("", answer_text)

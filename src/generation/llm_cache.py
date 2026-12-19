@@ -48,8 +48,14 @@ def cache_key(
     max_tokens: int,
     prompt_version: str,
     messages: list[dict],
+    strategy: str | None = None,
+    prompt_style: str | None = None,
 ) -> str:
-    """缓存键。``endpoint`` 只进哈希摘要，不落盘明文。"""
+    """缓存键。``endpoint`` 只进哈希摘要，不落盘明文。
+
+    ``strategy`` / ``prompt_style`` 为实验入口的可选隔离字段：省略时保持历史键
+    完全不变；提供时同一提示词也不会在不同检索策略或提示词样式之间复用。
+    """
 
     payload = {
         "schema": CACHE_SCHEMA_VERSION,
@@ -60,6 +66,10 @@ def cache_key(
         "prompt_version": prompt_version,
         "prompt_sha256": prompt_digest(messages),
     }
+    if strategy is not None:
+        payload["strategy"] = str(strategy)
+    if prompt_style is not None:
+        payload["prompt_style"] = str(prompt_style)
     return hashlib.sha256(_canonical(payload).encode("utf-8")).hexdigest()[:32]
 
 

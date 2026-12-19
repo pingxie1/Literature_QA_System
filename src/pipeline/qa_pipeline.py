@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import time
 from collections.abc import Mapping
 
@@ -23,7 +25,18 @@ from src.generation.citation_validator import validate_citations
 from src.generation.llm_cache import LLMResponseCache, cache_key, prompt_digest
 from src.generation.llm_channel import LLMCallResult, LLMChannel, LLMStatus, scrub
 from src.generation.llm_client import BaseLLM, OpenAICompatibleLLM
-from src.generation.prompt_builder import PROMPT_VERSION, build_prompt
+from src.generation.prompt_builder import (
+    PROMPT_VERSION,
+    PROMPT_VERSION_STRUCTURED_GRAPH,
+    build_prompt,
+)
+from src.knowledge_graph.curated_import import (
+    DEFAULT_DATASET_ID,
+    EXPECTED_ENTITY_COUNT,
+    EXPECTED_RELATION_COUNT,
+    load_curated_bundle,
+    to_matcher_entities,
+)
 from src.knowledge_graph.graph_builder import build_graph
 from src.knowledge_graph.neo4j_client import Neo4jClient
 from src.knowledge_graph.status import KGCapability, kg_capability
@@ -32,6 +45,12 @@ from src.paths import PAPERS_META_DIR, VECTOR_DB_DIR
 from src.retrieval.bm25_search import BM25Searcher, bm25_search
 from src.retrieval.query_expand import expand_query_for_retrieval
 from src.retrieval.entity_matcher import EntityMatcher, match_entities
+from src.retrieval.entity_strategy import classify_citation_intent, resolve_entities
+from src.retrieval.graph_quota import (
+    apply_graph_min_slots,
+    should_enable_graph_quota,
+    snapshot_ranked,
+)
 from src.retrieval.graph_search import graph_search
 from src.retrieval.index_text import filter_indexable, render_index_text
 from src.retrieval.parent import expand_to_parents, parent_index
@@ -47,6 +66,54 @@ from src.schemas.runtime import RuntimeStatus
 logger = get_logger("pipeline")
 
 MODES = ("vector", "hybrid", "hybrid_kg")
+
+#: K1-J 实验性回答入口的固定策略映射。默认调用路径不经过此表。
+STRATEGY_PLANS = {
+    "A": {
+        "mode": "hybrid",
+        "entity_strategy": "S0",
+        "require_citation_intent": False,
+        "graph_min_slots": 0,
+    },
+    "B": {
+        "mode": "hybrid_kg",
+        "entity_strategy": "S0",
+        "require_citation_intent": False,
+        "graph_min_slots": 0,
+    },
+    "S": {
+        "mode": "hybrid_kg",
+        "entity_strategy": "S",
+        "require_citation_intent": True,
+        "graph_min_slots": 0,
+    },
+    "S3": {
+        "mode": "hybrid_kg",
+        "entity_strategy": "S3",
+        "require_citation_intent": True,
+        "graph_min_slots": 3,
+    },
+}
+PROMPT_STYLE_VERSIONS = {
+    "legacy": PROMPT_VERSION,
+    "structured_graph": PROMPT_VERSION_STRUCTURED_GRAPH,
+}
+
+
+def resolve_strategy_plan(strategy: str) -> dict:
+    key = str(strategy).strip().upper()
+    if key not in STRATEGY_PLANS:
+        raise ValueError(f"不支持的实验策略: {strategy}（可选 A/B/S/S3）")
+    return {"strategy": key, **STRATEGY_PLANS[key]}
+
+
+def resolve_prompt_style(prompt_style: str) -> tuple[str, str, bool]:
+    key = str(prompt_style).strip()
+    if key not in PROMPT_STYLE_VERSIONS:
+        raise ValueError(
+            f"不支持的提示词样式: {prompt_style}（可选 legacy/structured_graph）"
+        )
+    return key, PROMPT_STYLE_VERSIONS[key], key == "structured_graph"
 
 _KG_NOTE = {
     KGCapability.EMPTY: "图谱已装载 0 条关系（KG_EMPTY），本次实际只有向量 + BM25 两路。",
@@ -107,6 +174,18 @@ class QAPipeline:
             )
         self.reranker = reranker
         self.last_retrieve_timings: dict[str, float] = {}
+        #: 最近一次 hybrid_kg 因图谱不可用而降级的原因；未降级时为 None
+        self.last_graph_degradation: str | None = None
+        self.last_entity_resolve = None
+        self.last_quota_decision = None
+        self.last_graph_hops_config = None
+        self.last_graph_hops_effective = None
+        self.last_retrieval_stages = None
+        self.last_candidate_depth = None
+        self.last_graph_use_k = None
+        self.last_graph_query_attempted = False
+        #: 最近一次回答的完整实验追溯（默认路径也会写入；不改变 AnswerResult 结构）
+        self.last_answer_trace: dict | None = None
 
     def answer_question(
         self,
@@ -114,28 +193,94 @@ class QAPipeline:
         mode: str = "hybrid",
         top_k: int = 5,
         paper_id: str | None = None,
+        *,
+        strategy: str | None = None,
+        prompt_style: str = "legacy",
+        graph_candidate_k: int | None = None,
+        graph_hops: int | None = None,
+        record_stages: bool = False,
+        rerank: bool | None = None,
     ) -> AnswerResult:
-        """按模式检索、融合，再生成带引用校验的答案。"""
+        """按模式检索、融合，再生成带引用校验的答案。
 
+        默认调用与历史行为完全一致。实验性调用可通过 ``strategy`` 选择
+        ``A/B/S/S3``（覆盖 mode/实体策略/意图门禁/最低图配额），并通过
+        ``prompt_style`` 独立选择 ``legacy`` 或 ``structured_graph``。
+        最近一次完整追溯保存在 ``self.last_answer_trace``。
+        """
+
+        strategy_plan = None
+        strategy_name: str | None = None
+        if strategy is not None:
+            strategy_plan = resolve_strategy_plan(strategy)
+            strategy_name = strategy_plan["strategy"]
+            mode = strategy_plan["mode"]
+        prompt_style_key, prompt_version, structured_prompt = resolve_prompt_style(prompt_style)
         if mode not in MODES:
             raise ValueError(f"不支持的检索模式: {mode}")
         if top_k <= 0:
             raise ValueError("top_k 必须大于 0")
         paper_id = paper_id.strip() if paper_id is not None else None
         paper_id = paper_id or None
+        retrieval_kwargs = {
+            "entity_strategy": (
+                strategy_plan["entity_strategy"] if strategy_plan else "S0"
+            ),
+            "require_citation_intent": (
+                bool(strategy_plan["require_citation_intent"])
+                if strategy_plan
+                else False
+            ),
+            "graph_min_slots": (
+                int(strategy_plan["graph_min_slots"]) if strategy_plan else 0
+            ),
+            "graph_candidate_k": graph_candidate_k,
+            "graph_hops": graph_hops,
+            "record_stages": bool(record_stages),
+        }
+        self.last_answer_trace = None
+        started = time.perf_counter()
         logger.info(
-            "answer mode=%s top_k=%s paper_id=%s question_chars=%s",
+            "answer mode=%s top_k=%s paper_id=%s strategy=%s prompt_style=%s question_chars=%s",
             mode,
             top_k,
             paper_id or "-",
+            strategy_name or "-",
+            prompt_style_key,
             len(question),
         )
         try:
-            return self._answer(question, mode, top_k, paper_id)
+            return self._answer(
+                question,
+                mode,
+                top_k,
+                paper_id,
+                rerank=rerank,
+                strategy=strategy_name,
+                prompt_style=prompt_style_key,
+                prompt_version=prompt_version,
+                structured_prompt=structured_prompt,
+                retrieval_kwargs=retrieval_kwargs,
+                started=started,
+            )
         except Exception as exc:  # noqa: BLE001 — 对外返回可展示的失败，不抛出栈
             logger.exception("问答流程失败")
             # 兜底异常同样要脱敏：它可能来自第三方库，消息里带什么都不确定
             reason = scrub(str(exc)) or type(exc).__name__
+            trace = self._base_answer_trace(
+                question=question,
+                mode=mode,
+                top_k=top_k,
+                paper_id=paper_id,
+                strategy=strategy_name,
+                prompt_style=prompt_style_key,
+                prompt_version=prompt_version,
+                retrieval_kwargs=retrieval_kwargs,
+                started=started,
+                rerank=rerank,
+            )
+            trace.update({"status": AnswerStatus.ERROR, "failure_reason": reason})
+            self.last_answer_trace = trace
             return AnswerResult(
                 question=question,
                 answer="问答流程没有完成。",
@@ -151,31 +296,189 @@ class QAPipeline:
                 ),
             )
 
+    def _base_answer_trace(
+        self,
+        *,
+        question: str,
+        mode: str,
+        top_k: int,
+        paper_id: str | None,
+        strategy: str | None,
+        prompt_style: str,
+        prompt_version: str,
+        retrieval_kwargs: dict,
+        started: float,
+        rerank: bool | None = None,
+    ) -> dict:
+        resolved = self.last_entity_resolve
+        quota = self.last_quota_decision
+        rerank_enabled = (
+            bool(self.settings.retrieval.rerank.enabled)
+            if rerank is None
+            else bool(rerank)
+        )
+        return {
+            "question": question,
+            "strategy": strategy,
+            "prompt_style": prompt_style,
+            "prompt_version": prompt_version,
+            "mode": mode,
+            "retrieval_params": {
+                "scope": "paper" if paper_id else "global",
+                "paper_id": paper_id,
+                "top_k": int(top_k),
+                "rerank": rerank_enabled,
+                "entity_strategy": retrieval_kwargs.get("entity_strategy"),
+                "require_citation_intent": bool(
+                    retrieval_kwargs.get("require_citation_intent")
+                ),
+                "graph_min_slots": int(retrieval_kwargs.get("graph_min_slots") or 0),
+                "graph_candidate_k": retrieval_kwargs.get("graph_candidate_k"),
+                "graph_hops": retrieval_kwargs.get("graph_hops"),
+                "record_stages": bool(retrieval_kwargs.get("record_stages")),
+            },
+            "candidate_depth": (
+                dict(self.last_candidate_depth) if self.last_candidate_depth else None
+            ),
+            "entity_resolve": (
+                {
+                    "strategy": getattr(resolved, "strategy", None),
+                    "reason": getattr(resolved, "reason", None),
+                    "citation_intent_class": getattr(
+                        resolved, "citation_intent_class", None
+                    ),
+                    "paper_scope_used": getattr(resolved, "paper_scope_used", None),
+                    "entity_ids": [
+                        getattr(entity, "entity_id", str(entity))
+                        for entity in (getattr(resolved, "entities", None) or [])
+                    ],
+                }
+                if resolved is not None
+                else None
+            ),
+            "quota_decision": (
+                quota.model_dump(mode="json") if hasattr(quota, "model_dump") else None
+            ),
+            "graph_degradation": self.last_graph_degradation,
+            "retrieve_timings": dict(self.last_retrieve_timings or {}),
+            "elapsed_seconds": round(time.perf_counter() - started, 4),
+        }
+
     def _answer(
         self,
         question: str,
         mode: str,
         top_k: int,
         paper_id: str | None = None,
+        *,
+        rerank: bool | None = None,
+        strategy: str | None = None,
+        prompt_style: str = "legacy",
+        prompt_version: str = PROMPT_VERSION,
+        structured_prompt: bool = False,
+        retrieval_kwargs: dict | None = None,
+        started: float | None = None,
     ) -> AnswerResult:
         """一次问答的固定顺序：检索 → 提示词 → 通道（或缓存）→ 解析 → 引用校验。"""
 
-        evidence = self._retrieve(question, mode, top_k, paper_id)
+        started = time.perf_counter() if started is None else started
+        retrieval_kwargs = dict(retrieval_kwargs or {})
+        kwargs = {
+            "entity_strategy": retrieval_kwargs.get("entity_strategy", "S0"),
+            "require_citation_intent": bool(
+                retrieval_kwargs.get("require_citation_intent", False)
+            ),
+            "graph_candidate_k": retrieval_kwargs.get("graph_candidate_k"),
+            "graph_min_slots": int(retrieval_kwargs.get("graph_min_slots") or 0),
+            "graph_hops": retrieval_kwargs.get("graph_hops"),
+            "record_stages": bool(retrieval_kwargs.get("record_stages", False)),
+        }
+        evidence = self.retrieve(
+            question,
+            mode,
+            top_k,
+            paper_id,
+            rerank=rerank,
+            **kwargs,
+        )
+        trace = self._base_answer_trace(
+            question=question,
+            mode=mode,
+            top_k=top_k,
+            paper_id=paper_id,
+            strategy=strategy,
+            prompt_style=prompt_style,
+            prompt_version=prompt_version,
+            retrieval_kwargs=retrieval_kwargs,
+            started=started,
+            rerank=rerank,
+        )
+        graph_relations = []
+        for item in evidence:
+            if item.child.source_type is not SourceType.GRAPH:
+                continue
+            meta = dict(item.child.metadata or {})
+            graph_relations.append(
+                {
+                    "result_id": item.result_id,
+                    "relation_id": meta.get("relation_id"),
+                    "relation_type": meta.get("relation_type"),
+                    "source_id": meta.get("source_id"),
+                    "target_id": meta.get("target_id"),
+                    "source_name": meta.get("source_name"),
+                    "target_name": meta.get("target_name"),
+                    "evidence": item.child.evidence,
+                    "paper_id": item.paper_id,
+                    "section": meta.get("section"),
+                    "page": meta.get("page"),
+                }
+            )
+        trace.update(
+            {
+                "result_ids": [item.result_id for item in evidence],
+                "graph_relations": graph_relations,
+                "graph_results": len(graph_relations),
+                "evidence_count": len(evidence),
+                "effective_evidence": [
+                    item.child.model_dump(mode="json") for item in evidence
+                ],
+            }
+        )
         messages = build_prompt(
             question,
             evidence,
             parent_max_chars=self.settings.retrieval.parent_context.parent_max_chars,
+            structured_graph_evidence=structured_prompt,
+        )
+        trace["prompt_digest"] = prompt_digest(messages)
+        trace["prompt_chars"] = sum(
+            len(str(message.get("content") or "")) for message in messages
         )
         configured_max_tokens = self.llm_channel.max_tokens
         cache_tokens = [configured_max_tokens]
         retry_tokens = self.llm_channel.truncation_max_tokens
         if retry_tokens != configured_max_tokens:
             cache_tokens.append(retry_tokens)
+        cache_extra = (
+            {"strategy": strategy, "prompt_style": prompt_style}
+            if strategy is not None
+            else {}
+        )
         cached = None
-        key = self._cache_key(messages, max_tokens=configured_max_tokens)
+        key = self._cache_key(
+            messages,
+            max_tokens=configured_max_tokens,
+            prompt_version=prompt_version,
+            **cache_extra,
+        )
         cache_hit_tokens = configured_max_tokens
         for token_candidate in cache_tokens:
-            candidate_key = self._cache_key(messages, max_tokens=token_candidate)
+            candidate_key = self._cache_key(
+                messages,
+                max_tokens=token_candidate,
+                prompt_version=prompt_version,
+                **cache_extra,
+            )
             cached = self.cache.get(candidate_key)
             if cached is not None:
                 key = candidate_key
@@ -195,7 +498,29 @@ class QAPipeline:
             call = self.llm_channel.complete(messages)
             cache_hit = False
             if not call.ok:
-                return self._failed(question, mode, evidence, call)
+                answer = self._failed(question, mode, evidence, call)
+                trace.update(
+                    {
+                        "status": answer.status,
+                        "llm_status": call.status.value,
+                        "llm_attempts": call.attempts,
+                        "llm_latency_ms": call.latency_ms,
+                        "cache_hit": False,
+                        "llm_called": True,
+                        "model_name": (
+                            call.model_name
+                            or self.llm_channel.model_name
+                            or self.settings.llm.model_name
+                        ),
+                        "temperature": self.llm_channel.temperature,
+                        "max_tokens_configured": configured_max_tokens,
+                        "max_tokens_effective": call.max_tokens,
+                        "failure_reason": answer.runtime.failure_reason if answer.runtime else call.detail,
+                        "elapsed_seconds": round(time.perf_counter() - started, 4),
+                    }
+                )
+                self.last_answer_trace = trace
+                return answer
             raw = call.text or ""
         draft = parse_answer(raw, question=question, mode=mode)
         # 引用校验每次都跑：缓存只省模型调用，不省证据检查
@@ -203,19 +528,96 @@ class QAPipeline:
         answer = AnswerResult.model_validate(checked.details["answer"])
         if call.ok and not cache_hit and is_json_payload(raw):
             used_max_tokens = call.max_tokens or configured_max_tokens
-            store_key = self._cache_key(messages, max_tokens=used_max_tokens)
+            store_key = self._cache_key(
+                messages,
+                max_tokens=used_max_tokens,
+                prompt_version=prompt_version,
+                **cache_extra,
+            )
             self.cache.put(
                 store_key,
                 raw,
-                model_name=self.llm_channel.model_name or self.settings.llm.model_name,
-                prompt_version=PROMPT_VERSION,
+                model_name=(
+                    self.llm_channel.model_name or self.settings.llm.model_name
+                ),
+                prompt_version=prompt_version,
                 temperature=self.llm_channel.temperature,
                 max_tokens=used_max_tokens,
                 prompt_sha256=prompt_digest(messages),
             )
         answer.notice = self._notice(mode, checked.warnings)
         answer.runtime = self._runtime(mode, evidence, call, cache_hit=cache_hit)
+        trace.update(
+            {
+                "status": answer.status,
+                "answer": answer.answer,
+                "evidence_ids": list(answer.evidence_ids),
+                "citations": list(answer.citations),
+                "validation": {
+                    "ok": checked.ok,
+                    "errors": list(checked.errors),
+                    "warnings": list(checked.warnings),
+                },
+                "cache_hit": bool(cache_hit),
+                "llm_called": not cache_hit,
+                "llm_status": call.status.value,
+                "llm_attempts": call.attempts,
+                "llm_latency_ms": call.latency_ms,
+                "model_name": (
+                    call.model_name
+                    or self.llm_channel.model_name
+                    or self.settings.llm.model_name
+                ),
+                "temperature": self.llm_channel.temperature,
+                "max_tokens_configured": configured_max_tokens,
+                "max_tokens_effective": call.max_tokens,
+                "truncation_retry_max_tokens": retry_tokens,
+                "failure_reason": answer.runtime.failure_reason if answer.runtime else None,
+                "elapsed_seconds": round(time.perf_counter() - started, 4),
+            }
+        )
+        self.last_answer_trace = trace
         return answer
+
+    def answer_question_experimental(
+        self,
+        question: str,
+        *,
+        strategy: str,
+        top_k: int = 5,
+        paper_id: str | None = None,
+        prompt_style: str = "legacy",
+        graph_candidate_k: int | None = None,
+        graph_hops: int | None = None,
+        record_stages: bool = False,
+        rerank: bool | None = None,
+    ) -> dict:
+        """K1-J 实验入口：固定策略检索 + 独立提示词样式，返回完整答案与追溯。"""
+
+        answer = self.answer_question(
+            question,
+            mode="hybrid",
+            top_k=top_k,
+            paper_id=paper_id,
+            strategy=strategy,
+            prompt_style=prompt_style,
+            graph_candidate_k=graph_candidate_k,
+            graph_hops=graph_hops,
+            record_stages=record_stages,
+            rerank=rerank,
+        )
+        return {
+            "answer": answer.model_dump(mode="json"),
+            "trace": self.last_answer_trace,
+        }
+
+
+    def close(self) -> None:
+        """释放图谱连接等运行时资源。"""
+
+        client = getattr(self, "graph_client", None)
+        if client is not None and hasattr(client, "close"):
+            client.close()
 
     def retrieve(
         self,
@@ -224,7 +626,15 @@ class QAPipeline:
         top_k: int = 5,
         paper_id: str | None = None,
         rerank: bool | None = None,
+        *,
+        entity_strategy: str = "S0",
+        require_citation_intent: bool = False,
+        graph_candidate_k: int | None = None,
+        graph_min_slots: int = 0,
+        graph_hops: int | None = None,
+        record_stages: bool = False,
     ) -> list[Matched]:
+        # G3.2_ENTITY_STRATEGY_HOOKS：默认 S0，行为与优化前一致。
         """公开检索接口：返回 ``list[Matched]``（子块 + 父块上下文）。
 
         ``mode`` 支持 ``bm25``、``vector``、``hybrid``、``hybrid_kg``。
@@ -234,6 +644,13 @@ class QAPipeline:
 
         if mode not in {"bm25", "vector", "hybrid", "hybrid_kg"}:
             raise ValueError(f"不支持的检索模式: {mode}")
+        # H5.1: reset per-call entity resolve so hybrid does not inherit prior hybrid_kg state
+        self.last_entity_resolve = None
+        self.last_quota_decision = None
+        self.last_retrieval_stages = None
+        self.last_candidate_depth = None
+        self.last_graph_use_k = None
+        self.last_graph_query_attempted = False
         if top_k <= 0:
             raise ValueError("top_k 必须大于 0")
         paper_id = paper_id.strip() if paper_id is not None else None
@@ -253,21 +670,24 @@ class QAPipeline:
             "graph": 0.0,
             "fuse": 0.0,
             "rerank": 0.0,
+            "quota": 0.0,
             "parent_expand": 0.0,
             "total": 0.0,
         }
         started = time.perf_counter()
         lists = []
+        vector_results = []
+        bm25_results = []
+        graph_results = []
         if mode == "bm25":
             t0 = time.perf_counter()
-            lists.append(
-                bm25_search(
-                    search_query,
-                    fetch_k,
-                    searcher=self.bm25_searcher,
-                    paper_id=paper_id,
-                )
+            bm25_results = bm25_search(
+                search_query,
+                fetch_k,
+                searcher=self.bm25_searcher,
+                paper_id=paper_id,
             )
+            lists.append(bm25_results)
             timings["bm25"] = time.perf_counter() - t0
         else:
             t0 = time.perf_counter()
@@ -284,48 +704,134 @@ class QAPipeline:
             lists.append(vector_results)
             if mode in {"hybrid", "hybrid_kg"}:
                 t0 = time.perf_counter()
-                lists.append(
-                    bm25_search(
-                        search_query,
-                        fetch_k,
-                        searcher=self.bm25_searcher,
-                        paper_id=paper_id,
-                    )
+                bm25_results = bm25_search(
+                    search_query,
+                    fetch_k,
+                    searcher=self.bm25_searcher,
+                    paper_id=paper_id,
                 )
+                lists.append(bm25_results)
                 timings["bm25"] = time.perf_counter() - t0
             if mode == "hybrid_kg":
                 t0 = time.perf_counter()
-                entities = match_entities(search_query, matcher=self.entity_matcher)
-                lists.append(
-                    graph_search(
-                        entities,
-                        search_query,
-                        client=self.graph_client,
-                        top_k=top_k,
-                        max_hops=self.settings.retrieval.graph_max_hops,
-                    )
+                graph_results = self._graph_channel(
+                    search_query,
+                    top_k,
+                    entity_strategy=entity_strategy,
+                    require_citation_intent=require_citation_intent,
+                    graph_candidate_k=graph_candidate_k,
+                    paper_id_for_entities=paper_id,
+                    graph_hops=graph_hops,
                 )
+                lists.append(graph_results)
                 timings["graph"] = time.perf_counter() - t0
         t0 = time.perf_counter()
-        fused = rrf_fusion(lists, k=self.settings.retrieval.rrf_k)
-        if paper_id is not None:
-            fused = [item for item in fused if item.paper_id == paper_id]
+        fused_raw = rrf_fusion(lists, k=self.settings.retrieval.rrf_k)
+        fused = (
+            [item for item in fused_raw if item.paper_id == paper_id]
+            if paper_id is not None
+            else list(fused_raw)
+        )
         deduped = deduplicate_results(fused)
+        after_dedup = deduped
         timings["fuse"] = time.perf_counter() - t0
         if rerank_enabled:
             assert self.reranker is not None
             t0 = time.perf_counter()
             deduped = rerank_results(search_query, deduped, self.reranker)
             timings["rerank"] = time.perf_counter() - t0
+        # I1: 图最低配额在重排之后、top_k 截断与父块扩展之前。
+        t0 = time.perf_counter()
+        quota_slots = max(int(graph_min_slots or 0), 0)
+        enable_quota = False
+        quota_reason = "graph_min_slots_disabled"
+        if quota_slots > 0 and mode == "hybrid_kg":
+            resolved = self.last_entity_resolve
+            intent_class = getattr(resolved, "citation_intent_class", None)
+            if intent_class is None:
+                intent_class = classify_citation_intent(search_query)
+            capability = self._refresh_kg_capability()
+            kg_ready = capability is KGCapability.READY
+            has_graph = any(
+                (getattr(x, "source_type", None) is not None and str(getattr(x.source_type, "value", x.source_type)) == "graph")
+                or str(x.result_id).startswith("graph:")
+                for x in deduped
+            )
+            unique_resolved = bool(
+                resolved is not None
+                and resolved.entities
+                and bool(paper_id)
+                and resolved.paper_scope_used == paper_id
+                and resolved.reason
+                in {
+                    "paper_scope_source_entity",
+                    "paper_scope_unique_source",
+                    "strict_outbound_paper_scope_source_entity",
+                }
+            )
+            enable_quota, quota_reason = should_enable_graph_quota(
+                graph_min_slots=quota_slots,
+                citation_intent_outbound=(intent_class == "outbound"),
+                explicit_paper_id=paper_id,
+                unique_source_paper_resolved=unique_resolved or (
+                    resolved is not None
+                    and bool(paper_id)
+                    and bool(resolved.entities)
+                    and resolved.strategy == "S1"
+                    and resolved.paper_scope_used == paper_id
+                ),
+                kg_ready=kg_ready,
+                has_legal_outbound_graph_candidates=has_graph,
+            )
+        top, decision = apply_graph_min_slots(
+            deduped,
+            top_k=top_k,
+            graph_min_slots=quota_slots,
+            enable=enable_quota,
+            enable_reason=quota_reason,
+        )
+        decision.elapsed_seconds = time.perf_counter() - t0
+        self.last_quota_decision = decision
+        timings["quota"] = float(decision.elapsed_seconds or 0.0)
         t0 = time.perf_counter()
         # top_k 不降额（FIX-4 第 5 条）：子块仍是主单位，token 增量由 parent_max_chars 控制。
-        top = deduped[:top_k]
         expanded = expand_to_parents(
             top, self.parents, self.settings.retrieval.parent_context
         )
         timings["parent_expand"] = time.perf_counter() - t0
         timings["total"] = time.perf_counter() - started
         self.last_retrieve_timings = timings
+        candidate_depth = {
+            "requested_top_k": int(top_k),
+            "rerank_enabled": bool(rerank_enabled),
+            "rerank_candidate_k": int(rerank_cfg.candidate_k) if rerank_enabled else None,
+            "text_fetch_k": int(fetch_k),
+            "vector_returned": len(vector_results),
+            "bm25_returned": len(bm25_results),
+            "graph_returned": len(graph_results),
+            "graph_candidate_k_requested": graph_candidate_k,
+            "graph_use_k": self.last_graph_use_k,
+            "graph_query_attempted": bool(self.last_graph_query_attempted),
+            "after_rrf": len(fused_raw),
+            "after_paper_filter": len(fused),
+            "after_dedup": len(after_dedup),
+            "after_quota": len(top),
+            "final_returned": len(expanded),
+        }
+        self.last_candidate_depth = candidate_depth
+        if record_stages:
+            self.last_retrieval_stages = {
+                "candidate_depth": dict(candidate_depth),
+                "graph_candidate_ids": [x.result_id for x in graph_results],
+                "after_rrf_ids": [x.result_id for x in fused_raw],
+                "after_paper_filter_ids": [x.result_id for x in fused],
+                "after_dedup_ids": [x.result_id for x in after_dedup],
+                "after_rerank_ids": [x.result_id for x in deduped],
+                "before_quota_topk_ids": [x.result_id for x in deduped[: max(int(top_k), 0)]],
+                "after_quota_ids": [x.result_id for x in top],
+                "replaced_text_ids": list(decision.replaced_text_ids),
+                "full_ranked_snapshot": snapshot_ranked(deduped),
+            }
         return expanded
 
     def _retrieve(
@@ -339,6 +845,69 @@ class QAPipeline:
 
         return self.retrieve(question, mode, top_k, paper_id)
 
+    def _refresh_kg_capability(self) -> KGCapability:
+        """按客户端当前连接和数据集状态重算，避免启动时的 READY 过期。"""
+
+        self.kg_capability = kg_capability(self.graph_client)
+        return self.kg_capability
+
+    def _graph_channel(
+        self,
+        search_query: str,
+        top_k: int,
+        *,
+        entity_strategy: str = "S0",
+        require_citation_intent: bool = False,
+        graph_candidate_k: int | None = None,
+        paper_id_for_entities: str | None = None,
+        graph_hops: int | None = None,
+    ):
+        """图谱可用时返回真实图结果；不可用时不查图，保留文本通道。"""
+
+        capability = self._refresh_kg_capability()
+        if capability is not KGCapability.READY:
+            self.last_graph_degradation = (
+                f"图谱不可用（{capability.value}），本次实际只有向量 + BM25。"
+            )
+            self.last_entity_resolve = None
+            return []
+        try:
+            resolved = resolve_entities(
+                search_query,
+                matcher=self.entity_matcher,
+                strategy=entity_strategy,
+                paper_id=paper_id_for_entities,
+                require_citation_intent=require_citation_intent,
+            )
+            self.last_entity_resolve = resolved
+            entities = resolved.entities
+            use_k = top_k if graph_candidate_k is None else max(int(graph_candidate_k), 0)
+            self.last_graph_use_k = use_k
+            self.last_graph_hops_config = int(self.settings.retrieval.graph_max_hops)
+            effective_hops = self.last_graph_hops_config if graph_hops is None else int(graph_hops)
+            self.last_graph_hops_effective = effective_hops
+            self.last_graph_degradation = None
+            if not entities:
+                # 严格路由或无实体：图查询之前即返回，不触达 Neo4j。
+                return []
+            self.last_graph_query_attempted = True
+            rows = graph_search(
+                entities,
+                search_query,
+                client=self.graph_client,
+                top_k=use_k,
+                max_hops=effective_hops,
+            )
+        except Exception as exc:  # noqa: BLE001 — 断连或查询失败时降级，不伪造图谱证据
+            self.kg_capability = KGCapability.UNAVAILABLE
+            self.last_graph_degradation = (
+                f"图谱查询失败，已降级为向量 + BM25：{type(exc).__name__}"
+            )
+            self.last_entity_resolve = None
+            return []
+        self.last_graph_degradation = None
+        return rows
+
     def _channels(self, mode: str) -> list[str]:
         """实际执行的检索通道（图谱通道被执行 ≠ 拿到图谱证据）。"""
 
@@ -349,7 +918,15 @@ class QAPipeline:
             channels.append("graph")
         return channels
 
-    def _cache_key(self, messages: list[dict], *, max_tokens: int | None = None) -> str:
+    def _cache_key(
+        self,
+        messages: list[dict],
+        *,
+        max_tokens: int | None = None,
+        prompt_version: str = PROMPT_VERSION,
+        strategy: str | None = None,
+        prompt_style: str | None = None,
+    ) -> str:
         return cache_key(
             model_name=(
                 self.llm_channel.model_name
@@ -361,12 +938,16 @@ class QAPipeline:
             max_tokens=(
                 self.llm_channel.max_tokens if max_tokens is None else max_tokens
             ),
-            prompt_version=PROMPT_VERSION,
+            prompt_version=prompt_version,
             messages=messages,
+            strategy=strategy,
+            prompt_style=prompt_style,
         )
 
     def _notice(self, mode: str, warnings: list[str]) -> str | None:
         notes = [self.notice] if self.notice else []
+        if mode == "hybrid_kg":
+            self._refresh_kg_capability()
         if mode == "hybrid_kg" and self.kg_capability is not KGCapability.READY:
             notes.append(_KG_NOTE.get(self.kg_capability, ""))
         notes.extend(warnings)
@@ -381,7 +962,11 @@ class QAPipeline:
         cache_hit: bool,
     ) -> RuntimeStatus:
         graph_results = sum(1 for item in evidence if item.child.source_type is SourceType.GRAPH)
-        kg_degraded = mode == "hybrid_kg" and self.kg_capability is not KGCapability.READY
+        if mode == "hybrid_kg":
+            self._refresh_kg_capability()
+        kg_degraded = mode == "hybrid_kg" and (
+            self.kg_capability is not KGCapability.READY or bool(self.last_graph_degradation)
+        )
         return RuntimeStatus(
             requested_mode=mode,
             channels=self._channels(mode),
@@ -393,7 +978,11 @@ class QAPipeline:
             llm_latency_ms=call.latency_ms,
             cache_hit=cache_hit,
             degraded=kg_degraded or not call.ok,
-            failure_reason=None if call.ok else call.detail,
+            failure_reason=(
+                None
+                if call.ok and not (kg_degraded and self.last_graph_degradation)
+                else (call.detail if not call.ok else self.last_graph_degradation)
+            ),
         )
 
     def _failed(
@@ -419,14 +1008,86 @@ class QAPipeline:
         )
 
 
-def _bootstrap_graph(chunks) -> tuple[list[Entity], list[Relation], Neo4jClient]:
-    """用已切块文献的题录构造最小内存图谱。
+def _bootstrap_graph(
+    chunks,
+    settings: Settings | None = None,
+) -> tuple[list[Entity], list[Relation], Neo4jClient]:
+    """装载图谱后端。
 
-    复核数据中没有实体/关系抽取产物，这里只按文献标题建立 Paper 实体，
-    不产生 PROPOSES/USES 等未复核关系，避免把臆造关系写进结果。
+    - 配置了真实 Neo4j URI 时：连接真实库，按 dataset_id 验证 Curated 装载，
+      EntityMatcher 使用 Curated 的 81 个 Paper（P00x_PAPER / cited id），
+      不再使用 mock 的 paper:P00x ID。
+    - 未配置或显式 mock URI：保留最小内存 mock（仅 Paper 节点、0 关系），
+      供离线测试；不会在真实连接失败后静默回退 mock。
     """
 
-    entities: list[Entity] = []
+    active = settings or load_config()
+    neo = active.neo4j
+    uri = neo.uri
+    use_real = bool(uri) and not str(uri).startswith("mock:")
+
+    if use_real:
+        # G3.1_STARTUP_DEGRADE：真实库启动失败时仍返回文本运行时所需对象；
+        # 不回退 mock，也不把未连接客户端报成 READY。
+        if not neo.user or not neo.password:
+            raise DependencyError("已配置 Neo4j URI 但缺少用户名或密码，拒绝静默回退 mock。")
+        dataset_id = neo.dataset_id or DEFAULT_DATASET_ID
+        client = Neo4jClient(
+            uri=uri,
+            user=neo.user,
+            password=neo.password,
+            database=neo.database or "neo4j",
+            dataset_id=dataset_id,
+        )
+        curated_dir = Path(neo.curated_dir)
+        if not curated_dir.is_absolute():
+            curated_dir = Path(active.project_root) / curated_dir
+        entities: list[Entity] = []
+        bundle_error: str | None = None
+        try:
+            bundle = load_curated_bundle(curated_dir, dataset_id=dataset_id, require_frozen_hashes=True)
+            entities = to_matcher_entities(bundle)
+        except Exception as exc:  # noqa: BLE001
+            bundle_error = f"{type(exc).__name__}: {exc}"
+            entities = []
+        try:
+            client.connect()
+        except Exception as exc:  # noqa: BLE001
+            # 保留真实客户端身份（非 mock），但保持未连接；文本通道可继续。
+            client.last_error = (
+                f"startup_connect_failed:{type(exc).__name__}"
+                + (f"; curated_load_failed:{bundle_error}" if bundle_error else "")
+            )
+            try:
+                client.close()
+            except Exception:  # noqa: BLE001
+                pass
+            client.dataset_verified = False
+            client.partial_load = False
+            return entities, [], client
+        if bundle_error is not None:
+            # 已连接但 Curated 文件损坏/不一致：关闭连接，避免带着坏源文件虚报 READY。
+            client.last_error = f"curated_load_failed:{bundle_error}"
+            try:
+                client.close()
+            except Exception:  # noqa: BLE001
+                pass
+            client.dataset_verified = False
+            return entities, [], client
+        try:
+            client.verify_dataset_integrity(
+                expected_entities=EXPECTED_ENTITY_COUNT,
+                expected_relations=EXPECTED_RELATION_COUNT,
+                expected_manifest_sha256=bundle.file_hashes.get("manifest.json"),
+            )
+        except Exception as exc:  # noqa: BLE001
+            client.last_error = f"integrity_check_failed:{type(exc).__name__}: {exc}"
+            client.dataset_verified = False
+            # 仍返回已连接客户端；kg_capability 会按计数/verified 给出 EMPTY/PARTIAL/UNAVAILABLE
+        return entities, [], client
+
+    # mock / 未配置：最小内存图谱
+    entities = []
     for chunk in chunks:
         entity_id = f"paper:{chunk.paper_id}"
         if any(item.entity_id == entity_id for item in entities):
@@ -439,7 +1100,7 @@ def _bootstrap_graph(chunks) -> tuple[list[Entity], list[Relation], Neo4jClient]
                 aliases=[],
             )
         )
-    client = Neo4jClient(uri="mock://reviewed-corpus")
+    client = Neo4jClient(uri=uri or "mock://reviewed-corpus", dataset_id=None)
     client.connect()
     build_graph(entities, [], client)
     return entities, [], client
@@ -519,7 +1180,7 @@ def build_runtime(
         )
         configured.load_model()
         reranker = configured
-    entities, relations, client = _bootstrap_graph(chunks)
+    entities, relations, client = _bootstrap_graph(chunks, active)
     generator = llm or OpenAICompatibleLLM(
         api_key=active.llm.api_key,
         base_url=active.llm.base_url,

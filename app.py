@@ -1,42 +1,75 @@
-"""Streamlit 问答页：接入 19 篇复核文献 + GLM-4.7-Flash。
-
-运行前需要另行安装 streamlit 并在 .env 填写 LLM_API_KEY。
-自动化测试不依赖本页面。
-"""
-
+"""Streamlit 文献问答入口。使用当前环境的模型配置。"""
 from __future__ import annotations
+
+import json
 
 
 def main() -> None:
     try:
         import streamlit as st
     except ImportError as exc:
-        raise SystemExit("未安装 streamlit。请先 pip install streamlit 并填写 .env 中的 LLM_API_KEY。") from exc
-
+        raise SystemExit("请先安装 streamlit 并配置 .env。") from exc
+    from src.config.settings import load_config
+    from src.paths import PAPERS_META_DIR
     from src.pipeline.qa_pipeline import build_runtime
 
     st.set_page_config(page_title="文献智能问答", layout="wide")
-    st.title("融合 RAG 与知识图谱的科研文献智能问答")
-    st.caption("语料：19 篇已复核文献（PASS_WITH_REVIEW）　生成器：GLM-4.7-Flash")
-
+    st.title("科研文献智能问答")
+    cfg = load_config()
+    papers = {p.stem: json.loads(p.read_text(encoding="utf-8"))["title"]
+              for p in sorted(PAPERS_META_DIR.glob("P*.json"))}
+    st.caption(f"{len(papers)} 篇论文 · {cfg.llm.model_name} · 图谱仅覆盖部分论文的出向引用")
+    paper = st.selectbox("论文范围", [None, *papers],
+                         format_func=lambda p: f"{p} · {papers[p]}" if p else "全部论文")
+    strategies = {"默认": None, "A · 文本混合": "A", "B · 原始图谱": "B",
+                  "S · 严格出向引用": "S", "S3 · 严格出向引用，至少保留 3 条可用图证据": "S3"}
+    strategy = strategies[st.selectbox("检索策略", list(strategies))]
+    if strategy is None:
+        mode = st.radio("检索模式", ["vector", "hybrid", "hybrid_kg"], index=2, horizontal=True)
+    else:
+        mode = "hybrid" if strategy == "A" else "hybrid_kg"
+        st.caption(f"检索模式 {mode} · 图候选上限 30")
+    if strategy in {"S", "S3"} and not paper:
+        st.info("请选定一篇论文以查询其引用的工作。全库范围下严格策略只检索文本。")
+    structured = st.checkbox("在提示词中展示图关系的来源、方向和目标")
+    top_k = st.slider("返回证据数", 1, 8, 5)
     question = st.text_area("问题", value="DPR 在 Natural Questions 上如何评测？")
-    mode = st.radio("检索模式", ["vector", "hybrid", "hybrid_kg"], index=2, horizontal=True)
-    top_k = st.slider("Top-K", min_value=1, max_value=8, value=5)
-    if st.button("提交问题", type="primary"):
-        pipeline = build_runtime()
-        result = pipeline.answer_question(question, mode=mode, top_k=top_k)
-        st.subheader("回答")
-        st.write(result.answer)
-        st.write(f"状态：{result.status}　模式：{result.mode}")
-        if result.notice:
-            st.info(result.notice)
-        st.subheader("文献引用")
-        if result.citations:
-            st.json(result.citations)
-        else:
-            st.write("没有可落地的引用。")
-        st.subheader("检索证据")
-        st.json(result.retrieval_results)
+    if not st.button("提交问题", type="primary", disabled=not question.strip()):
+        return
+    with st.spinner("正在检索并核对引用"):
+        if "qa_runtime" not in st.session_state:
+            st.session_state.qa_runtime = build_runtime(settings=cfg)
+        pipeline = st.session_state.qa_runtime
+        result = pipeline.answer_question(
+            question.strip(), mode=mode, top_k=top_k, paper_id=paper, strategy=strategy,
+            graph_candidate_k=30 if strategy else None,
+            prompt_style="structured_graph" if structured else "legacy")
+    st.subheader("回答")
+    st.text(result.answer)
+    st.caption(f"状态 {result.status} · 模式 {result.mode}")
+    runtime = result.runtime
+    if runtime:
+        st.caption(f"{runtime.kg_capability} · 图证据 {runtime.graph_results} 条 · 生成 {runtime.llm_status}")
+        if runtime.degraded:
+            st.warning("本次服务降级，请核对可用证据与生成状态。")
+    if result.notice:
+        st.info(result.notice)
+    st.subheader("引用追溯")
+    if not result.citations:
+        st.write("没有可落地的引用。")
+    for item in result.citations:
+        st.text(f"[{item['evidence_id']}]  {item['paper_id']}  "
+                f"{item.get('section') or ''}  页码 {item.get('page') or '未标注'}")
+        if item.get("relation_id"):
+            st.text(f"{item['source_name']} → {item['relation_type']} → {item['target_name']}")
+        st.text(item.get("quote", ""))
+    st.subheader("全部检索证据")
+    for hit in result.retrieval_results:
+        with st.expander(hit["result_id"]):
+            st.text(hit["content"])
+            meta = hit.get("metadata") or {}
+            st.json({key: meta[key] for key in ("page", "section", "source_id", "target_id",
+                                                "relation_type", "relation_id") if key in meta})
 
 
 if __name__ == "__main__":

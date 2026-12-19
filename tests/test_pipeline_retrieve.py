@@ -42,6 +42,9 @@ def test_vector_searcher_records_timings():
 
 def test_public_retrieve_modes_and_timings():
     settings = load_config()
+    settings.neo4j.uri = "mock://reviewed-corpus"
+    settings.neo4j.user = None
+    settings.neo4j.password = None
     settings.embedding.provider = "hash"
     settings.retrieval.rerank.enabled = False
     pipeline = build_runtime(settings=settings, llm=MockLLM())

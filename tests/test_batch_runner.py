@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+from pathlib import Path
 
 import pytest
 
@@ -10,7 +12,7 @@ from src.config.settings import BatchConfig, load_config
 from src.exceptions import LLMRateLimitError
 from src.generation.llm_cache import LLMResponseCache
 from src.generation.llm_client import BaseLLM
-from src.pipeline.batch_runner import BatchTask, load_tasks, run_batch
+from src.pipeline.batch_runner import BatchTask, load_tasks, run_batch, _atomic_write
 from src.pipeline.qa_pipeline import build_runtime
 from src.schemas.answer import AnswerResult, AnswerStatus
 from src.schemas.runtime import RuntimeStatus
@@ -225,3 +227,134 @@ def test_batch_llm_rate_limit_does_not_pollute_success_cache(tmp_path):
     assert len(cache) == 1
     entries = json.loads(cache_path.read_text(encoding="utf-8"))["entries"]
     assert len(entries) == 1
+
+
+def test_atomic_write_retries_transient_permission_error(tmp_path, monkeypatch):
+    """First os.replace PermissionError then success; JSON intact; unique temps cleaned."""
+    target = tmp_path / "out.json"
+    target.write_text(json.dumps({"keep": 1}, ensure_ascii=False), encoding="utf-8")
+    before = target.read_bytes()
+    calls = {"n": 0}
+    real_replace = os.replace
+
+    def flaky(src, dst):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise PermissionError(5, "拒绝访问")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", flaky)
+    _atomic_write(target, {"ok": True, "v": 2})
+    assert calls["n"] == 2
+    data = json.loads(target.read_text(encoding="utf-8"))
+    assert data == {"ok": True, "v": 2}
+    assert before != target.read_bytes()
+    assert list(tmp_path.glob("out.json.tmp*")) == []
+
+
+def test_atomic_write_retries_two_transient_errors_then_succeeds(tmp_path, monkeypatch):
+    target = tmp_path / "out2.json"
+    calls = {"n": 0}
+    real_replace = os.replace
+
+    def flaky(src, dst):
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            err = OSError(13, "sharing violation")
+            err.winerror = 32
+            raise err
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", flaky)
+    _atomic_write(target, {"n": 3})
+    assert calls["n"] == 3
+    assert json.loads(target.read_text(encoding="utf-8"))["n"] == 3
+
+
+def test_atomic_write_exceeds_retry_limit_preserves_target(tmp_path, monkeypatch):
+    target = tmp_path / "stable.json"
+    target.write_text(json.dumps({"stable": True}, ensure_ascii=False), encoding="utf-8")
+    before = target.read_bytes()
+
+    def always_deny(src, dst):
+        raise PermissionError(5, "拒绝访问")
+
+    monkeypatch.setattr(os, "replace", always_deny)
+    with pytest.raises(PermissionError):
+        _atomic_write(target, {"stable": False})
+    assert target.read_bytes() == before
+    assert list(tmp_path.glob("stable.json.tmp*")) == []
+
+
+def test_atomic_write_non_retryable_oserror_fails_immediately(tmp_path, monkeypatch):
+    target = tmp_path / "x.json"
+    calls = {"n": 0}
+
+    def bad(src, dst):
+        calls["n"] += 1
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(os, "replace", bad)
+    with pytest.raises(OSError, match="No space left"):
+        _atomic_write(target, {"a": 1})
+    assert calls["n"] == 1
+
+
+def test_atomic_write_retry_does_not_recall_answer_question(tmp_path, monkeypatch):
+    """File persistence retries must not re-execute runtime.answer_question."""
+    tasks = _tasks(2)
+    fake = _FakeRuntime([_result(t.question) for t in tasks])
+    calls = {"n": 0}
+    real_replace = os.replace
+
+    def flaky(src, dst):
+        calls["n"] += 1
+        if calls["n"] in (1, 2, 3):
+            raise PermissionError(5, "拒绝访问")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", flaky)
+    out = tmp_path / "retry_business.json"
+    data = run_batch(tasks, fake, out, config=_cfg(interval_seconds=0.0))
+    assert fake.calls == [tasks[0].question, tasks[1].question]
+    assert data["results"]["T1"]["status"] == AnswerStatus.ANSWERED
+    assert data["results"]["T2"]["status"] == AnswerStatus.ANSWERED
+    assert json.loads(out.read_text(encoding="utf-8"))
+    assert list(tmp_path.glob("retry_business.json.tmp*")) == []
+
+
+def test_atomic_write_does_not_delete_foreign_temp_files(tmp_path, monkeypatch):
+    foreign = tmp_path / "out.json.tmp.otherpid.deadbeef"
+    foreign.write_text("foreign", encoding="utf-8")
+    target = tmp_path / "out.json"
+    real_replace = os.replace
+    calls = {"n": 0}
+
+    def once(src, dst):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise PermissionError(5, "拒绝访问")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", once)
+    _atomic_write(target, {"ok": 1})
+    assert foreign.exists()
+    assert foreign.read_text(encoding="utf-8") == "foreign"
+
+
+def test_multiple_atomic_writes_and_resume_still_work(tmp_path, monkeypatch):
+    """Normal multi-write + resume path unchanged under hardened atomic write."""
+    tasks = _tasks(2)
+    out = tmp_path / "multi.json"
+    first = _FakeRuntime(
+        [
+            _result(tasks[0].question),
+            _result(tasks[1].question, status=AnswerStatus.ERROR, llm_status="timeout", attempts=2),
+        ]
+    )
+    run_batch(tasks, first, out, config=_cfg())
+    second = _FakeRuntime([_result(tasks[1].question)])
+    data2 = run_batch(tasks, second, out, config=_cfg())
+    assert second.calls == [tasks[1].question]
+    assert data2["results"]["T2"]["status"] == AnswerStatus.ANSWERED
+    json.loads(out.read_text(encoding="utf-8"))
