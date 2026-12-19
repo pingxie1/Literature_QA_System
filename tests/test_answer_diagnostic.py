@@ -131,12 +131,13 @@ def _retrieval(*chunk_ids: str, section="1 Intro"):
 
 def test_selects_exactly_12_p002_dev_items_in_original_order_without_heldout():
     items = _gold_items()
+    original_verified = {item["id"]: item["verified"] for item in items}
     selected = select_diagnostic_items(items)
     assert [item["id"] for item in selected] == EXPECTED_IDS
     assert len(selected) == 12
     assert all(item["paper_id"] == "P002" for item in selected)
     assert all(item["split"] == "dev" for item in selected)
-    assert all(item["verified"] is False for item in selected)
+    assert all(item["verified"] is original_verified[item["id"]] for item in selected)
     assert not any(item["split"] == "heldout" for item in selected)
     # 不能根据结果临时增删：P002 没有 heldout，隐藏集合必须报错
     with pytest.raises(ValueError, match="固定样本数量不符"):

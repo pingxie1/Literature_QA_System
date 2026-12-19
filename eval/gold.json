@@ -17,12 +17,13 @@
         "P002:c0032",
         "P002:c0028"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s24",
       "source_id": "Q1",
       "question_sha256": "53d792fece79173ded143d729c7d06424f768d0aebf89aee09b2dc367379cb3e",
-      "gold_chunk_ids_sha256": "39755909015b7f9668b51bfa1f9688fc27367d8c7a9662a4d6ea997597b3bbbd"
+      "gold_chunk_ids_sha256": "39755909015b7f9668b51bfa1f9688fc27367d8c7a9662a4d6ea997597b3bbbd",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 3 | high"
     },
     {
       "id": "s24:Q2",
@@ -35,12 +36,13 @@
         "P002:c0025",
         "P002:c0032"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s24",
       "source_id": "Q2",
       "question_sha256": "209cf410b02b5ae66870dfb228a8ac95af06ef6cf189dd2b52f0d87f70aeabd1",
-      "gold_chunk_ids_sha256": "c2ff707a05d42ab75b9c1410006fe14cb5e0553a417547e657fef339d3a462b9"
+      "gold_chunk_ids_sha256": "c2ff707a05d42ab75b9c1410006fe14cb5e0553a417547e657fef339d3a462b9",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 3 | high"
     },
     {
       "id": "s24:Q3",
@@ -49,12 +51,13 @@
       "gold_chunk_ids": [
         "P002:c0045"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s24",
       "source_id": "Q3",
       "question_sha256": "dbed257cf6a01fbc7174c5da7d7558f71321466342815f3364fe4bd7db738086",
-      "gold_chunk_ids_sha256": "706b0eebfb2b12e492e99e9d112084bf0ab7c5714b76692aa01cff9da7a52d51"
+      "gold_chunk_ids_sha256": "706b0eebfb2b12e492e99e9d112084bf0ab7c5714b76692aa01cff9da7a52d51",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 4 | high"
     },
     {
       "id": "s24:Q4",
@@ -64,12 +67,13 @@
         "P002:c0045",
         "P002:c0055"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s24",
       "source_id": "Q4",
       "question_sha256": "90229b6ccc075fd833aafe159e6af45af59924cc1e98a7eead97636fbe8ae608",
-      "gold_chunk_ids_sha256": "9dc94334d5534cd17ee2ced615bf7e4a353f5b6bd6b356c332f70669a035f66a"
+      "gold_chunk_ids_sha256": "9dc94334d5534cd17ee2ced615bf7e4a353f5b6bd6b356c332f70669a035f66a",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 4,5,8 | high"
     },
     {
       "id": "s24:Q5",
@@ -78,12 +82,13 @@
       "gold_chunk_ids": [
         "P002:c0058"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s24",
       "source_id": "Q5",
       "question_sha256": "4a2df930c3d12cd62d54324e26a60e9aa155c8bd1fdfb85a3c45244369c6f948",
-      "gold_chunk_ids_sha256": "09656c4c22dc82ca6578970d86aff2678ee5db334e463702efca945647c5d643"
+      "gold_chunk_ids_sha256": "09656c4c22dc82ca6578970d86aff2678ee5db334e463702efca945647c5d643",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 6 | high"
     },
     {
       "id": "s29_heldout:H1",
@@ -92,12 +97,13 @@
       "gold_chunk_ids": [
         "P002:c0046"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s29_heldout",
       "source_id": "H1",
       "question_sha256": "3d87cae59d925510d49f55da69bcdc71e341759e940d31fc0e13443d1c1d0975",
-      "gold_chunk_ids_sha256": "0cea3c2c870dabdd4973a7862941cbbc091e7bc1d9892e176ca47197c0799757"
+      "gold_chunk_ids_sha256": "0cea3c2c870dabdd4973a7862941cbbc091e7bc1d9892e176ca47197c0799757",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 4,5 | high"
     },
     {
       "id": "s29_heldout:H2",
@@ -106,12 +112,13 @@
       "gold_chunk_ids": [
         "P002:c0051"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s29_heldout",
       "source_id": "H2",
       "question_sha256": "e969da702ff25d39ca2731f59eb27e34c1a9f2071e1b2123c9d2fff093a2af64",
-      "gold_chunk_ids_sha256": "6c986379030e6da15ede73a930b458178b1913e226828bc8f2cc7fcc1f1d363b"
+      "gold_chunk_ids_sha256": "6c986379030e6da15ede73a930b458178b1913e226828bc8f2cc7fcc1f1d363b",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 5,6,8 | high"
     },
     {
       "id": "s29_heldout:H3",
@@ -120,12 +127,13 @@
       "gold_chunk_ids": [
         "P002:c0063"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s29_heldout",
       "source_id": "H3",
       "question_sha256": "5a75c571a387a8430e13afef108719b7f577340d8a60d8bd517a4d69889d7aad",
-      "gold_chunk_ids_sha256": "979fd01a488e081dbd126ba8476245e35ad8053927754e70dd4bf4fddac89c70"
+      "gold_chunk_ids_sha256": "979fd01a488e081dbd126ba8476245e35ad8053927754e70dd4bf4fddac89c70",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 6 | high"
     },
     {
       "id": "s29_heldout:H4",
@@ -134,12 +142,13 @@
       "gold_chunk_ids": [
         "P002:c0066"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s29_heldout",
       "source_id": "H4",
       "question_sha256": "9b5a1e534262cdf13b8ac88e670fff39a46f82250e01dc05c235a7f4b6b724ab",
-      "gold_chunk_ids_sha256": "7a47ae4afdbddfa3593301af2cc8648d5d921a652a88670fe11425c94b3eda53"
+      "gold_chunk_ids_sha256": "7a47ae4afdbddfa3593301af2cc8648d5d921a652a88670fe11425c94b3eda53",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 6,8 | high"
     },
     {
       "id": "s29_heldout:H5",
@@ -148,12 +157,13 @@
       "gold_chunk_ids": [
         "P002:c0080"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s29_heldout",
       "source_id": "H5",
       "question_sha256": "357ee34f9474112203513519c7a40c891fed5488966784134c38466362c03e1c",
-      "gold_chunk_ids_sha256": "9262829fdcb7ba6261753203ded119e3410b4d7d5cab3dc3bc303efbcb5bbbd0"
+      "gold_chunk_ids_sha256": "9262829fdcb7ba6261753203ded119e3410b4d7d5cab3dc3bc303efbcb5bbbd0",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 6,7 | high"
     },
     {
       "id": "s29_eval19:P001:datasets",
@@ -176,12 +186,13 @@
       "gold_chunk_ids": [
         "P001:c0029"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s29_eval19",
       "source_id": "P001:metrics",
       "question_sha256": "2accedc5f42bf925a6a0eab4e7e1a8f747fbe5f6d08b53f3b2d3eb6eebb1c2dd",
-      "gold_chunk_ids_sha256": "dd05c8ed8811f049185ee3d2e45da46cfa28c3dae30d418ef57661778b4e7d88"
+      "gold_chunk_ids_sha256": "dd05c8ed8811f049185ee3d2e45da46cfa28c3dae30d418ef57661778b4e7d88",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P001 PDF p. 2,5 | high"
     },
     {
       "id": "s29_eval19:P002:datasets",
@@ -190,12 +201,13 @@
       "gold_chunk_ids": [
         "P002:c0041"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s29_eval19",
       "source_id": "P002:datasets",
       "question_sha256": "68e2dd53578c0ef554b0b3049a574621d0a7201514eac41634ef4ce6cee095fb",
-      "gold_chunk_ids_sha256": "8ebe2f54559e739ae2cc30093278ac8ebb3b19420ec6e6ab61c4e16136399882"
+      "gold_chunk_ids_sha256": "8ebe2f54559e739ae2cc30093278ac8ebb3b19420ec6e6ab61c4e16136399882",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 4 | high"
     },
     {
       "id": "s29_eval19:P002:metrics",
@@ -246,12 +258,13 @@
       "gold_chunk_ids": [
         "P004:c0053"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s29_eval19",
       "source_id": "P004:datasets",
       "question_sha256": "b512ccfe2bd30bd44dfb52ac20bb61179854a986528ed0324d5c1e67aba3409c",
-      "gold_chunk_ids_sha256": "f40f6e255b2f3fef7d167d4fdbd7f03b1d3e619956b437e5c98eba3d0a232a77"
+      "gold_chunk_ids_sha256": "f40f6e255b2f3fef7d167d4fdbd7f03b1d3e619956b437e5c98eba3d0a232a77",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P004 PDF p. 5 | high"
     },
     {
       "id": "s29_eval19:P004:metrics",
@@ -260,12 +273,13 @@
       "gold_chunk_ids": [
         "P004:c0088"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s29_eval19",
       "source_id": "P004:metrics",
       "question_sha256": "930f6ac8f11245f3fbb77202b8d9709e6b0b12c993254a8d2aa5db8eab5c2efd",
-      "gold_chunk_ids_sha256": "64bc687c2634828b07c0a81a4c84d60ebad3ae37d41cd643a72cecdaf7de913b"
+      "gold_chunk_ids_sha256": "64bc687c2634828b07c0a81a4c84d60ebad3ae37d41cd643a72cecdaf7de913b",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P004 PDF p. 8 | high"
     },
     {
       "id": "s29_eval19:P005:datasets",
@@ -274,12 +288,13 @@
       "gold_chunk_ids": [
         "P005:c0070"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s29_eval19",
       "source_id": "P005:datasets",
       "question_sha256": "0abc00d79bcedf0974c3e7d7364c26cfbd5d49ec3fdb0d1972d29d5ab614c08f",
-      "gold_chunk_ids_sha256": "703d10b9817eba02761114964129e4227446848d5d349e7b9dac72e155337910"
+      "gold_chunk_ids_sha256": "703d10b9817eba02761114964129e4227446848d5d349e7b9dac72e155337910",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P005 PDF p. 5,6 | high"
     },
     {
       "id": "s29_eval19:P005:metrics",
@@ -302,12 +317,13 @@
       "gold_chunk_ids": [
         "P006:c0075"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s29_eval19",
       "source_id": "P006:datasets",
       "question_sha256": "0d2004610af46b93cefae12d6f18e706afc60946c7250a60d4a230bd1baf5fd1",
-      "gold_chunk_ids_sha256": "d1ccfc9c27992504501090179e93bb760ecad78c45adbb25cb766e5117eacca4"
+      "gold_chunk_ids_sha256": "d1ccfc9c27992504501090179e93bb760ecad78c45adbb25cb766e5117eacca4",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P006 PDF p. 6,7 | high"
     },
     {
       "id": "s29_eval19:P006:metrics",
@@ -316,12 +332,13 @@
       "gold_chunk_ids": [
         "P006:c0074"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s29_eval19",
       "source_id": "P006:metrics",
       "question_sha256": "40a035080c677ae2980d9c35b27dc4011613355bab4998f80bec20318378e1bc",
-      "gold_chunk_ids_sha256": "abbcc7e8cfa52a8dcccedfd5ca4dd6411088941e8a4170d3e326237974c6498a"
+      "gold_chunk_ids_sha256": "abbcc7e8cfa52a8dcccedfd5ca4dd6411088941e8a4170d3e326237974c6498a",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P006 PDF p. 6,7 | high"
     },
     {
       "id": "s29_eval19:P007:datasets",
@@ -330,12 +347,13 @@
       "gold_chunk_ids": [
         "P007:c0074"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s29_eval19",
       "source_id": "P007:datasets",
       "question_sha256": "05045209a419cfabd2eeb8b414c4cfeb3131d086968445552b5ef6c037cff2f0",
-      "gold_chunk_ids_sha256": "159711ee59aacc8f5afd0d7dfd285bbc576d692d48216420bb53777590db7944"
+      "gold_chunk_ids_sha256": "159711ee59aacc8f5afd0d7dfd285bbc576d692d48216420bb53777590db7944",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P007 PDF p. 6 | high"
     },
     {
       "id": "s29_eval19:P007:metrics",
@@ -358,12 +376,13 @@
       "gold_chunk_ids": [
         "P008:c0483"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s29_eval19",
       "source_id": "P008:datasets",
       "question_sha256": "e1b947bfaebccc773bc8fd2d5bd31563aa7612f9caa551ba61d712d61665533d",
-      "gold_chunk_ids_sha256": "0ae4989916e62899d2396e07ff2c2ef20917589cf7b5a0cc1a1a4d1410e98099"
+      "gold_chunk_ids_sha256": "0ae4989916e62899d2396e07ff2c2ef20917589cf7b5a0cc1a1a4d1410e98099",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P008 PDF p. 37 | high"
     },
     {
       "id": "s29_eval19:P008:metrics",
@@ -372,12 +391,13 @@
       "gold_chunk_ids": [
         "P008:c0685"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s29_eval19",
       "source_id": "P008:metrics",
       "question_sha256": "4758669a8db90c6b00ae0b53e3d2e2db43973a5460cbb86392578826e8b48c17",
-      "gold_chunk_ids_sha256": "5e0c657499cf4e6db2754e97b6bae7911d1ccc3074dfb33bf134143c414ef626"
+      "gold_chunk_ids_sha256": "5e0c657499cf4e6db2754e97b6bae7911d1ccc3074dfb33bf134143c414ef626",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P008 PDF p. 52 | high"
     },
     {
       "id": "s29_eval19:P009:datasets",
@@ -400,12 +420,13 @@
       "gold_chunk_ids": [
         "P009:c0040"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s29_eval19",
       "source_id": "P009:metrics",
       "question_sha256": "40a035080c677ae2980d9c35b27dc4011613355bab4998f80bec20318378e1bc",
-      "gold_chunk_ids_sha256": "c527653edc252d047e28f5f509175d3c1ad12413f592a6eeecb4535df32aa507"
+      "gold_chunk_ids_sha256": "c527653edc252d047e28f5f509175d3c1ad12413f592a6eeecb4535df32aa507",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P009 PDF p. 4 | high"
     },
     {
       "id": "s29_eval19:P010:datasets",
@@ -428,12 +449,13 @@
       "gold_chunk_ids": [
         "P010:c0147"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s29_eval19",
       "source_id": "P010:metrics",
       "question_sha256": "40a035080c677ae2980d9c35b27dc4011613355bab4998f80bec20318378e1bc",
-      "gold_chunk_ids_sha256": "08cff8708c4e092d7d985a14cac09e3fa32ae45d5d8e49dbbbe6cb5703460a85"
+      "gold_chunk_ids_sha256": "08cff8708c4e092d7d985a14cac09e3fa32ae45d5d8e49dbbbe6cb5703460a85",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P010 PDF p. 13 | high"
     },
     {
       "id": "s29_eval19:P011:datasets",
@@ -442,12 +464,13 @@
       "gold_chunk_ids": [
         "P011:c0056"
       ],
-      "verified": false,
+      "verified": true,
       "split": "heldout",
       "origin": "s29_eval19",
       "source_id": "P011:datasets",
       "question_sha256": "2245fbe54e4893c44029be3914ea0249e29cc8f4536ea2c067ca5b69451bb5cd",
-      "gold_chunk_ids_sha256": "73a10b7b3b8a8009d4368c4a8a03c238cf25e07b973fe78606c5976bc2a84c13"
+      "gold_chunk_ids_sha256": "73a10b7b3b8a8009d4368c4a8a03c238cf25e07b973fe78606c5976bc2a84c13",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P011 PDF p. 5,17,18 | high"
     },
     {
       "id": "s29_eval19:P011:metrics",
@@ -470,12 +493,13 @@
       "gold_chunk_ids": [
         "P012:c0040"
       ],
-      "verified": false,
+      "verified": true,
       "split": "heldout",
       "origin": "s29_eval19",
       "source_id": "P012:datasets",
       "question_sha256": "421183404f89e9a18b27ed70a040d8f13476a17afcbdcdfdde87b46b6758f781",
-      "gold_chunk_ids_sha256": "b8b17d10107b582ca4605142b6cf06ee974d5d1dadb1c7b076c64b0d7aeb2885"
+      "gold_chunk_ids_sha256": "b8b17d10107b582ca4605142b6cf06ee974d5d1dadb1c7b076c64b0d7aeb2885",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P012 PDF p. 4 | high"
     },
     {
       "id": "s29_eval19:P012:metrics",
@@ -484,12 +508,13 @@
       "gold_chunk_ids": [
         "P012:c0076"
       ],
-      "verified": false,
+      "verified": true,
       "split": "heldout",
       "origin": "s29_eval19",
       "source_id": "P012:metrics",
       "question_sha256": "f887819c77619394c55d821886398afffb917e43d113af1dbd9b8a84d74b5172",
-      "gold_chunk_ids_sha256": "56c4d65be809e9f804c428450b42d167b368cc923cdee2f94a7fc1b15a8cc549"
+      "gold_chunk_ids_sha256": "56c4d65be809e9f804c428450b42d167b368cc923cdee2f94a7fc1b15a8cc549",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P012 PDF p. 7 | high"
     },
     {
       "id": "s29_eval19:P013:datasets",
@@ -526,12 +551,13 @@
       "gold_chunk_ids": [
         "P014:c0089"
       ],
-      "verified": false,
+      "verified": true,
       "split": "heldout",
       "origin": "s29_eval19",
       "source_id": "P014:datasets",
       "question_sha256": "d467bf7d6e5f1067a7a42c08ca3f06700222dc2d9e912581dff50f314256bf2a",
-      "gold_chunk_ids_sha256": "ab55d74bf226ec9b37d21cc3fc16d75113ad251e49af340be623aca27d931b45"
+      "gold_chunk_ids_sha256": "ab55d74bf226ec9b37d21cc3fc16d75113ad251e49af340be623aca27d931b45",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P014 PDF p. 6 | high"
     },
     {
       "id": "s29_eval19:P014:metrics",
@@ -554,12 +580,13 @@
       "gold_chunk_ids": [
         "P015:c0058"
       ],
-      "verified": false,
+      "verified": true,
       "split": "heldout",
       "origin": "s29_eval19",
       "source_id": "P015:datasets",
       "question_sha256": "23eaa482c8a25b21f32b5ee353cd963f229423342bb9691e5cbfec378bfd954f",
-      "gold_chunk_ids_sha256": "cf98879d4839ed2802c4f4811b65a87e3f8098ae577b1c5efaee3632f8331a0b"
+      "gold_chunk_ids_sha256": "cf98879d4839ed2802c4f4811b65a87e3f8098ae577b1c5efaee3632f8331a0b",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P015 PDF p. 5,7 | high"
     },
     {
       "id": "s29_eval19:P015:metrics",
@@ -596,12 +623,13 @@
       "gold_chunk_ids": [
         "P016:c0065"
       ],
-      "verified": false,
+      "verified": true,
       "split": "heldout",
       "origin": "s29_eval19",
       "source_id": "P016:metrics",
       "question_sha256": "8d59d1883918693cd0ab4adc6af0e467ec7464e6ace8f618dad5d6407bd45007",
-      "gold_chunk_ids_sha256": "1908660f7d17791f03c6c594bd854f9601cec01f9bae1a30902e4cd1c33e8546"
+      "gold_chunk_ids_sha256": "1908660f7d17791f03c6c594bd854f9601cec01f9bae1a30902e4cd1c33e8546",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P016 PDF p. 4 | high"
     },
     {
       "id": "s29_eval19:P017:datasets",
@@ -610,12 +638,13 @@
       "gold_chunk_ids": [
         "P017:c0264"
       ],
-      "verified": false,
+      "verified": true,
       "split": "heldout",
       "origin": "s29_eval19",
       "source_id": "P017:datasets",
       "question_sha256": "9bb580022eda67bec874ccf4dae158ba04954607d618f22403d9581e8734e3a7",
-      "gold_chunk_ids_sha256": "617af43ba8792844c8318acaeb9bec8a86c2f7f4687e9bb6202050e7261b89d2"
+      "gold_chunk_ids_sha256": "617af43ba8792844c8318acaeb9bec8a86c2f7f4687e9bb6202050e7261b89d2",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P017 PDF p. 23,37 | high"
     },
     {
       "id": "s29_eval19:P017:metrics",
@@ -652,12 +681,13 @@
       "gold_chunk_ids": [
         "P018:c0074"
       ],
-      "verified": false,
+      "verified": true,
       "split": "dev",
       "origin": "s29_eval19",
       "source_id": "P018:metrics",
       "question_sha256": "e2f7d577f2aee4ee37f6bed96d4fd5e375c52a19dc4349872ad7be203b8eb709",
-      "gold_chunk_ids_sha256": "54969bb136b472a1cd6e1047026b38273245a0c211ca444d82eefd4c2d2aac31"
+      "gold_chunk_ids_sha256": "54969bb136b472a1cd6e1047026b38273245a0c211ca444d82eefd4c2d2aac31",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P018 PDF p. 7 | medium"
     },
     {
       "id": "s29_eval19:P019:datasets",
@@ -666,12 +696,13 @@
       "gold_chunk_ids": [
         "P019:c0062"
       ],
-      "verified": false,
+      "verified": true,
       "split": "heldout",
       "origin": "s29_eval19",
       "source_id": "P019:datasets",
       "question_sha256": "bdf30636c2d5da217da35cd4f4505075b2cf42f147e621eaa775a2433aa06a04",
-      "gold_chunk_ids_sha256": "81f718d4d582889f4b3f66796520efebc8bbad6b99df034fd81e03fc48fe78ec"
+      "gold_chunk_ids_sha256": "81f718d4d582889f4b3f66796520efebc8bbad6b99df034fd81e03fc48fe78ec",
+      "review_note": "项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P019 PDF p. 4,5 | high"
     },
     {
       "id": "s29_eval19:P019:metrics",

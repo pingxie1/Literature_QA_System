@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "gold_sha256": "391e75671c41fcd217e1a60fae87bf3c4e26b4378f896b5ed708cb4b8a9437f5",
+  "gold_sha256": "11fc0a9d485eb2cf8f39dad292f92a306415bc81e222461605fb540f87744526",
   "rules": {
     "dev_papers": [
       "P001",
@@ -411,5 +411,6 @@
     "new_heldout_questions_needed_for_target": 16,
     "note": "部分留出题在 S24–S30 诊断/调参文档或脚本中出现过，已全部移入开发集；留出集当前只包含未被这些记录提及的题。"
   },
-  "generated_at_utc": "2026-12-16T12:50:52.026572+00:00"
+  "generated_at_utc": "2026-12-16T12:50:52.026572+00:00",
+  "reviews_applied_at_utc": "2026-12-19T22:47:34.893606+00:00"
 }

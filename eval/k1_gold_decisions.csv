@@ -1,0 +1,49 @@
+﻿id,paper_id,split,verdict,note,status,pdf_decision,primary,cross_decision,confidence,pdf_page,suggestion
+s24:Q1,P002,dev,ok,项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 3 | high,CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,3,keep
+s24:Q2,P002,dev,ok,项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 3 | high,CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,3,keep
+s24:Q3,P002,dev,ok,项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 4 | high,CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,4,keep
+s24:Q4,P002,dev,ok,"项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 4,5,8 | high",CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,"4,5,8",keep
+s24:Q5,P002,dev,ok,项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 6 | high,CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,6,keep
+s29_heldout:H1,P002,dev,ok,"项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 4,5 | high",CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,"4,5",keep
+s29_heldout:H2,P002,dev,ok,"项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 5,6,8 | high",CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,"5,6,8",supplement
+s29_heldout:H3,P002,dev,ok,项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 6 | high,CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,6,keep
+s29_heldout:H4,P002,dev,ok,"项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 6,8 | high",CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,"6,8",keep
+s29_heldout:H5,P002,dev,ok,"项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 6,7 | high",CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,"6,7",supplement
+s29_eval19:P001:datasets,P001,dev,,,PENDING,PARTIAL,SUPPORTED,PARTIAL,medium,4,supplement
+s29_eval19:P001:metrics,P001,dev,ok,"项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P001 PDF p. 2,5 | high",CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,"2,5",keep
+s29_eval19:P002:datasets,P002,dev,ok,项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P002 PDF p. 4 | high,CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,4,keep
+s29_eval19:P002:metrics,P002,dev,,,PENDING,PARTIAL,PARTIAL,PARTIAL,high,"4,8,18",revise_question_or_abstain
+s29_eval19:P003:datasets,P003,dev,,,PENDING,PARTIAL,PARTIAL,PARTIAL,high,"7,8,9",supplement
+s29_eval19:P003:metrics,P003,dev,,,PENDING,PARTIAL,PARTIAL,PARTIAL,high,"7,8,26",supplement
+s29_eval19:P004:datasets,P004,dev,ok,项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P004 PDF p. 5 | high,CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,5,keep
+s29_eval19:P004:metrics,P004,dev,ok,项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P004 PDF p. 8 | high,CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,8,keep
+s29_eval19:P005:datasets,P005,dev,ok,"项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P005 PDF p. 5,6 | high",CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,"5,6",keep
+s29_eval19:P005:metrics,P005,dev,,,PENDING,PARTIAL,PARTIAL,PARTIAL,high,6,revise_question_or_abstain
+s29_eval19:P006:datasets,P006,dev,ok,"项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P006 PDF p. 6,7 | high",CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,"6,7",keep
+s29_eval19:P006:metrics,P006,dev,ok,"项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P006 PDF p. 6,7 | high",CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,"6,7",keep
+s29_eval19:P007:datasets,P007,dev,ok,项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P007 PDF p. 6 | high,CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,6,keep
+s29_eval19:P007:metrics,P007,dev,,,PENDING,PARTIAL,PARTIAL,PARTIAL,high,"6,20",supplement
+s29_eval19:P008:datasets,P008,dev,ok,项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P008 PDF p. 37 | high,CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,37,keep
+s29_eval19:P008:metrics,P008,dev,ok,项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P008 PDF p. 52 | high,CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,52,keep
+s29_eval19:P009:datasets,P009,dev,,,PENDING,PARTIAL,PARTIAL,PARTIAL,medium,"3,4",supplement
+s29_eval19:P009:metrics,P009,dev,ok,项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P009 PDF p. 4 | high,CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,4,keep
+s29_eval19:P010:datasets,P010,dev,,,PENDING,PARTIAL,PARTIAL,PARTIAL,high,"13,18",supplement
+s29_eval19:P010:metrics,P010,dev,ok,项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P010 PDF p. 13 | high,CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,13,keep
+s29_eval19:P011:datasets,P011,heldout,ok,"项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P011 PDF p. 5,17,18 | high",CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,"5,17,18",keep
+s29_eval19:P011:metrics,P011,dev,,,PENDING,PARTIAL,PARTIAL,PARTIAL,high,5,supplement
+s29_eval19:P012:datasets,P012,heldout,ok,项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P012 PDF p. 4 | high,CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,4,keep
+s29_eval19:P012:metrics,P012,heldout,ok,项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P012 PDF p. 7 | high,CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,7,keep
+s29_eval19:P013:datasets,P013,heldout,,,PENDING,PARTIAL,PARTIAL,SUPPORTED,medium,5,supplement
+s29_eval19:P013:metrics,P013,dev,,,PENDING,PARTIAL,PARTIAL,PARTIAL,medium,5–7,supplement
+s29_eval19:P014:datasets,P014,heldout,ok,项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P014 PDF p. 6 | high,CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,6,keep
+s29_eval19:P014:metrics,P014,heldout,,,PENDING,PARTIAL,PARTIAL,PARTIAL,high,7,supplement
+s29_eval19:P015:datasets,P015,heldout,ok,"项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P015 PDF p. 5,7 | high",CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,"5,7",keep
+s29_eval19:P015:metrics,P015,heldout,,,PENDING,PARTIAL,PARTIAL,PARTIAL,high,"4,7",supplement
+s29_eval19:P016:datasets,P016,heldout,,,PENDING,PARTIAL,PARTIAL,SUPPORTED,medium,"4,5",supplement
+s29_eval19:P016:metrics,P016,heldout,ok,项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P016 PDF p. 4 | high,CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,4,keep
+s29_eval19:P017:datasets,P017,heldout,ok,"项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P017 PDF p. 23,37 | high",CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,"23,37",keep
+s29_eval19:P017:metrics,P017,heldout,,,PENDING,PARTIAL,PARTIAL,PARTIAL,high,23,revise_question_or_abstain
+s29_eval19:P018:datasets,P018,dev,,,PENDING,UNSUPPORTED,UNSUPPORTED,UNSUPPORTED,high,"7,18",replace
+s29_eval19:P018:metrics,P018,dev,ok,项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P018 PDF p. 7 | medium,CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,medium,7,keep
+s29_eval19:P019:datasets,P019,heldout,ok,"项目确认（用户授权，双 Agent 独立 PDF 复核一致，非真人专家标注） | P019 PDF p. 4,5 | high",CONFIRMED,SUPPORTED,SUPPORTED,SUPPORTED,high,"4,5",keep
+s29_eval19:P019:metrics,P019,heldout,,,PENDING,PARTIAL,PARTIAL,PARTIAL,medium,5,supplement
