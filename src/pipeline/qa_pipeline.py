@@ -1119,7 +1119,9 @@ def _load_or_build_chunks(settings: Settings) -> tuple[list[Chunk], list[Chunk]]
         return build_chunks_with_parents(load_corpus(PAPERS_META_DIR), settings)
     recorded = report.get("chunking_config")
     if "page_sources" in report:
-        papers = load_corpus(PAPERS_META_DIR)
+        # 增量语料可能只在未激活版本中，按实际切块限定校验范围。
+        ids = {chunk.paper_id for chunk in children}
+        papers = [p for p in load_corpus(PAPERS_META_DIR) if p.paper_id in ids]
         if report["page_sources"] != page_sources(papers):
             raise CorpusNotReadyError("正文或页码映射已更新，请重新生成切块和索引。")
     if recorded is not None and recorded != settings.chunking.model_dump():

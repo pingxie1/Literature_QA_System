@@ -1,159 +1,69 @@
-"""把已复核的 19 篇文献整合进系统的数据目录。
-
-来源：D:/毕设/Literature Question Answering System Integrating RAG and Knowledge Graph/data/literature
-去向（均按 src/paths.py 的正式目录约定）：
-    data/raw/         <- papers/P00X/P00X_clean.md            正文
-    data/extraction/  <- papers/P00X/P00X_*.json              v1.1 结构化抽取
-    data/metadata/    <- evidence/P00X/P00X_review.json       复核结论
-    data/metadata/    <- 自动生成的 P00X_meta.json            Paper 元数据视图
-
-幂等：重复执行只覆盖目标文件，不修改任何来源文件。
-复核状态取自 review.json 的 decision 字段，脚本不会自行提升状态。
-"""
-
-from __future__ import annotations
-
+"""只读核对上游交付及历史语料，为 V2 增量导入 P020。"""
+import hashlib
 import json
-import shutil
+import sqlite3
+import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from _bootstrap import ROOT
+from src.corpus.loader import paper_from_extraction
 
-# 来源目录：复核完成后的语料库（只读）
-SOURCE = Path(
-    "D:/毕设/Literature Question Answering System Integrating RAG and Knowledge Graph/data/literature"
-)
-
-RAW_DIR = ROOT / "data" / "raw"
-EXTRACTION_DIR = ROOT / "data" / "extraction"
-METADATA_DIR = ROOT / "data" / "metadata"
-PAPERS_META_DIR = METADATA_DIR / "papers"       # Paper 元数据视图，load_corpus 读这里
-REVIEWS_DIR = METADATA_DIR / "reviews"          # 原始复核结论，仅归档不参与加载
-
-ALLOWED_DECISIONS = {"PASS", "PASS_WITH_REVIEW"}
+UPSTREAM = ROOT.parent / "语料清理与复核系统"
 
 
-def _read_json(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
+def verify(path, expected):
+    if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+        raise ValueError(f"SHA-256 不一致，停止入库 {path}")
 
 
-def ingest() -> int:
-    if not SOURCE.is_dir():
-        print(f"来源目录不存在: {SOURCE}")
-        return 1
-
-    for folder in (RAW_DIR, EXTRACTION_DIR, METADATA_DIR, PAPERS_META_DIR, REVIEWS_DIR):
-        folder.mkdir(parents=True, exist_ok=True)
-
-    review_files = sorted((SOURCE / "evidence").glob("P0*/P0*_review.json"))
-    if not review_files:
-        print("未找到任何复核文件")
-        return 1
-
-    ok_count = 0
-    skipped: list[str] = []
-    for review_file in review_files:
-        paper_id = review_file.stem.split("_")[0]
-        review = _read_json(review_file)
-        decision = review.get("decision")
-        if decision not in ALLOWED_DECISIONS:
-            skipped.append(f"{paper_id}: decision={decision}")
-            continue
-
-        paper_dir = SOURCE / "papers" / paper_id
-        if not paper_dir.is_dir():
-            skipped.append(f"{paper_id}: 缺少 papers 目录")
-            continue
-
-        clean_md = paper_dir / f"{paper_id}_clean.md"
-        extraction_candidates = [p for p in paper_dir.glob("*.json") if not p.name.endswith(".pages.json")]
-        if not clean_md.is_file() or not extraction_candidates:
-            skipped.append(f"{paper_id}: 缺少 clean.md 或结构化 JSON")
-            continue
-
-        # 正文 -> data/raw
-        shutil.copy2(clean_md, RAW_DIR / clean_md.name)
-        pages = clean_md.with_suffix(".pages.json")
-        if pages.is_file():
-            shutil.copy2(pages, RAW_DIR / pages.name)
-        # 结构化抽取 + 复核结论 -> data/extraction / data/metadata
-        for src in extraction_candidates:
-            shutil.copy2(src, EXTRACTION_DIR / src.name)
-        shutil.copy2(review_file, REVIEWS_DIR / review_file.name)
-
-        # 生成 Paper 元数据视图（供 load_corpus 使用，状态来自复核结论）
-        extraction = _read_json(extraction_candidates[0])
-        paper_block = extraction.get("paper", extraction)
-
-        def field(name: str):
-            raw = paper_block.get(name)
-            if isinstance(raw, dict) and "value" in raw:
-                return raw["value"]
-            return raw
-
-        authors_raw = paper_block.get("authors") or []
-        authors = []
-        for item in authors_raw:
-            if isinstance(item, str):
-                authors.append(item)
-            elif isinstance(item, dict) and item.get("name"):
-                authors.append(str(item["name"]))
-
-        year = field("year")
-        if year in {"unknown", "", None}:
-            year = None
-        elif isinstance(year, str) and year.isdigit():
-            year = int(year)
-        if not isinstance(year, int):
-            year = None
-
-        abstract = field("abstract")
-        if abstract in {"unknown", ""}:
-            abstract = None
-
-        meta = {
-            "paper_id": paper_id,
-            "title": str(field("title") or ""),
-            "authors": authors,
-            "year": year,
-            "abstract": None if abstract is None else str(abstract),
-            "source_file": str((RAW_DIR / clean_md.name).relative_to(ROOT)),
-            "review_status": decision,
-            "dataset": "formal",
-        }
-        (PAPERS_META_DIR / f"{paper_id}.json").write_text(
-            json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
-        ok_count += 1
-
-    # 写整合清单
-    manifest = {
-        "source": str(SOURCE),
-        "paper_count": ok_count,
-        "review_status_basis": "review.json -> decision",
-        "targets": {
-            "raw": str(RAW_DIR.relative_to(ROOT)),
-            "extraction": str(EXTRACTION_DIR.relative_to(ROOT)),
-            "paper_metadata": str(PAPERS_META_DIR.relative_to(ROOT)),
-            "reviews": str(REVIEWS_DIR.relative_to(ROOT)),
-        },
-        "skipped": skipped,
-    }
-    (METADATA_DIR / "ingest_manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
-
-    print(f"已整合 {ok_count} 篇复核文献")
-    print(f"  raw:        {RAW_DIR}")
-    print(f"  extraction: {EXTRACTION_DIR}")
-    print(f"  metadata:   {METADATA_DIR}")
-    if skipped:
-        print("跳过:")
-        for line in skipped:
-            print("  -", line)
-    return 0
+def ingest(upstream=UPSTREAM, data=ROOT / "data"):
+    formal = upstream / "02_语料库" / "正式语料"
+    database = upstream / "06_运行数据" / "流程.db"
+    pending = {}
+    with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        for number in range(1, 21):
+            pid = f"P{number:03d}"
+            row = db.execute("""
+                SELECT state, batch, original_hash, meta_hash,
+                    (SELECT count(*) FROM flags WHERE pid=docs.pid AND state IN ('待预审','待裁决'))
+                FROM docs WHERE pid=?
+            """, (pid,)).fetchone()
+            if not row or row[0] != "已交付" or row[4]:
+                raise ValueError(f"{pid} 尚未交付或有未裁决项")
+            md = formal / "Markdown" / f"{pid}_clean.md"
+            info, = (formal / "json结构化论文信息").glob(f"{pid}_*.json")
+            for src, folder, digest in [(md, "raw", row[2]), (info, "extraction", row[3])]:
+                verify(src, digest)
+                target = data / folder / src.name
+                if number < 20 or target.exists():
+                    verify(target, digest)
+                else:
+                    pending[target] = src.read_bytes()
+    paper = paper_from_extraction(json.loads(info.read_text(encoding="utf8")),
+                                  review_status="PASS_WITH_REVIEW", source_file=f"data/raw/{md.name}")
+    if paper.paper_id != pid:
+        raise ValueError("交付文件与编号不符")
+    meta = data / "metadata" / "papers" / f"{pid}.json"
+    pending[meta] = paper.model_dump_json(indent=2).encode()
+    pages = data / "raw" / md.with_suffix(".pages.json").name
+    with TemporaryDirectory() as temp:
+        (Path(temp) / md.name).write_bytes(md.read_bytes())
+        subprocess.run([sys.executable, str(upstream / "04_清理程序" / "export_page_maps.py"),
+                        temp], check=True, cwd=upstream)
+        pending[pages] = (Path(temp) / pages.name).read_bytes()
+    for path, content in pending.items():
+        if path.exists():
+            verify(path, hashlib.sha256(content).hexdigest())
+    for path, content in pending.items():
+        if not path.exists():
+            with path.open("xb") as output:
+                output.write(content)
+            print("新增", path)
+    print(f"{pid} {row[1]} 已交付，前 19 篇正文及结构化数据一致")
 
 
 if __name__ == "__main__":
-    sys.exit(ingest())
+    ingest()

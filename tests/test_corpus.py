@@ -10,11 +10,12 @@ from src.schemas.paper import ReviewStatus
 
 def test_formal_corpus_loads_and_is_admissible():
     papers = load_corpus(PAPERS_META_DIR)
-    assert len(papers) == 19
-    assert {paper.paper_id for paper in papers} == {f"P{i:03d}" for i in range(1, 20)}
+    assert len(papers) == 20
+    assert {paper.paper_id for paper in papers} == {f"P{i:03d}" for i in range(1, 21)}
+    assert papers[-1].review_status is ReviewStatus.PASS_WITH_REVIEW
     assert all(paper.dataset == "formal" for paper in papers)
     report = validate_corpus(papers)
-    assert report.admissible == 19
+    assert report.admissible == 20
     assert report.blocked == 0
 
 

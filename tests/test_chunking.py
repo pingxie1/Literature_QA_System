@@ -56,7 +56,7 @@ Karpukhin 2020.
 def test_formal_builder_keeps_structure_and_refuses_unconfirmed(tmp_path):
     papers = load_corpus(PAPERS_META_DIR)
     chunks = build_chunks(papers, require_pass=True)
-    assert len(papers) == 19
+    assert len(papers) == 20
     assert chunks
     assert any(chunk.paper_id.startswith("P0") for chunk in chunks)
     assert any(chunk.block_type is BlockType.PARAGRAPH for chunk in chunks)

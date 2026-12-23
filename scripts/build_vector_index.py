@@ -55,7 +55,8 @@ def main() -> int:
 
     # 一致性校验：产物必须是「当前参数 + 当前语料」生成的
     source = args.directory or str(PAPERS_META_DIR)
-    papers = load_corpus(source)
+    ids = {chunk.paper_id for chunk in chunks}
+    papers = [p for p in load_corpus(source) if p.paper_id in ids]
     config = load_config()
     problem = check_artifacts(report, config.chunking.model_dump(), _corpus_fingerprint(papers))
     if "page_sources" in report and report["page_sources"] != page_sources(papers):
