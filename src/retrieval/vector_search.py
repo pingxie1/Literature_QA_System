@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 
+from src.chunking.pages import page_metadata
 from src.embedding.base import BaseEmbedding
 from src.embedding.vector_store import BaseVectorStore
 from src.exceptions import RetrievalError
@@ -70,6 +71,7 @@ class VectorSearcher:
                         "rank": rank,
                         "section": chunk.section,
                         "page": chunk.page,
+                        **page_metadata(chunk.metadata),
                         "block_type": chunk.block_type.value,
                         "paper_title": chunk.metadata.get("paper_title"),
                         "caption_text": chunk.metadata.get("caption_text"),

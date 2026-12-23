@@ -24,6 +24,7 @@ from _bootstrap import ROOT  # noqa: F401
 from src.chunking.builder import build_chunks_with_parents
 from src.chunking.packer import reconstruct_block
 from src.chunking.parser import parse_document, resolve_source
+from src.chunking.store import page_sources
 from src.config.settings import load_config
 from src.corpus.loader import load_corpus
 from src.exceptions import CorpusNotReadyError
@@ -131,6 +132,7 @@ def main() -> int:
     )
     parser.add_argument("--paper", default="", help="只处理指定 paper_id，如 P001（单篇先行验证）。")
     parser.add_argument("--version", default="v3", help="产物版本目录名，默认 v3。")
+    parser.add_argument("--no-activate", action="store_true", help="暂不切换 ACTIVE，便于验收新索引")
     args = parser.parse_args()
 
     source = args.directory or str(PAPERS_META_DIR)
@@ -166,6 +168,7 @@ def main() -> int:
         # 产物与参数 / 语料绑定：索引与运行时据此判断能不能直接用这批块
         "chunking_config": load_config().chunking.model_dump(),
         "corpus_fingerprint": _corpus_fingerprint(papers),
+        "page_sources": page_sources(papers),
         "counts": {
             "children_total": len(children),
             "children": len(kids),
@@ -190,6 +193,9 @@ def main() -> int:
             "reconstruct_failures": failures,
             "child_without_parent": sum(1 for chunk in kids if not chunk.metadata.get("parent_id")),
             "page_non_null": sum(1 for chunk in children if chunk.page is not None),
+            "parent_page_non_null": sum(p.page is not None for p in parents),
+            "multi_page_children": sum(len(c.metadata.get("pdf_pages", [])) > 1 for c in children),
+            "page_unresolved": [c.chunk_id for c in children if c.page is None],
             "heading_children": sum(1 for chunk in kids if chunk.block_type.value == "heading"),
             "hard_split": sum(1 for chunk in kids if chunk.metadata.get("hard_split")),
         },
@@ -198,7 +204,8 @@ def main() -> int:
     (target_dir / "build_report.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    (CHUNKS_DIR / "ACTIVE").write_text(args.version, encoding="utf-8")
+    if not args.no_activate:
+        (CHUNKS_DIR / "ACTIVE").write_text(args.version, encoding="utf-8")
 
     print(
         f"{len(papers)} 篇 → 子块 {len(kids)}（引用条目 {len(children) - len(kids)}）、"
@@ -209,7 +216,7 @@ def main() -> int:
         f"已吸附题注的表分片 {report['counts']['caption_attached']}。"
     )
     print(f"重建校验失败 {len(failures)} 块；无父块子块 {report['checks']['child_without_parent']} 个。")
-    print(f"写入 {target_dir.relative_to(ROOT)}，ACTIVE={args.version}。")
+    print(f"写入 {target_dir.relative_to(ROOT)}，页码覆盖 {report['checks']['page_non_null']}/{len(children)}。")
     return 0 if not failures else 1
 
 

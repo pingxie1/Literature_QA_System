@@ -4,6 +4,16 @@ from __future__ import annotations
 import json
 
 
+def page_label(item: dict) -> str:
+    pages = item.get("pdf_pages")
+    if not pages:
+        return f"页码 {item.get('page') or '未标注'}"
+    label = "PDF 第 " + "、".join(map(str, pages)) + " 页"
+    if item.get("printed_pages") and item["printed_pages"] != pages:
+        label += "（印刷页 " + "、".join(map(str, item["printed_pages"])) + "）"
+    return label
+
+
 def main() -> None:
     try:
         import streamlit as st
@@ -59,7 +69,7 @@ def main() -> None:
         st.write("没有可落地的引用。")
     for item in result.citations:
         st.text(f"[{item['evidence_id']}]  {item['paper_id']}  "
-                f"{item.get('section') or ''}  页码 {item.get('page') or '未标注'}")
+                f"{item.get('section') or ''}  {page_label(item)}")
         if item.get("relation_id"):
             st.text(f"{item['source_name']} → {item['relation_type']} → {item['target_name']}")
         st.text(item.get("quote", ""))
@@ -68,7 +78,8 @@ def main() -> None:
         with st.expander(hit["result_id"]):
             st.text(hit["content"])
             meta = hit.get("metadata") or {}
-            st.json({key: meta[key] for key in ("page", "section", "source_id", "target_id",
+            st.json({key: meta[key] for key in ("page", "pdf_pages", "printed_pages", "page_methods",
+                                                "section", "source_id", "target_id",
                                                 "relation_type", "relation_id") if key in meta})
 
 

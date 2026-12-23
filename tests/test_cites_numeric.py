@@ -25,7 +25,7 @@ from src.extraction.cites_channel import build_cites, scan_numeric_citations
 from src.extraction.references_parser import parse_reference
 from src.paths import PROJECT_ROOT
 
-EXTRACTION_DIR = PROJECT_ROOT.parent / "语料库准备_V2" / "json结构化论文信息"
+EXTRACTION_DIR = PROJECT_ROOT.parent / "语料清理与复核系统" / "02_语料库" / "正式语料" / "json结构化论文信息"
 
 
 class _Chunk:

@@ -67,13 +67,16 @@ def ingest() -> int:
             continue
 
         clean_md = paper_dir / f"{paper_id}_clean.md"
-        extraction_candidates = [p for p in paper_dir.glob("*.json")]
+        extraction_candidates = [p for p in paper_dir.glob("*.json") if not p.name.endswith(".pages.json")]
         if not clean_md.is_file() or not extraction_candidates:
             skipped.append(f"{paper_id}: 缺少 clean.md 或结构化 JSON")
             continue
 
         # 正文 -> data/raw
         shutil.copy2(clean_md, RAW_DIR / clean_md.name)
+        pages = clean_md.with_suffix(".pages.json")
+        if pages.is_file():
+            shutil.copy2(pages, RAW_DIR / pages.name)
         # 结构化抽取 + 复核结论 -> data/extraction / data/metadata
         for src in extraction_candidates:
             shutil.copy2(src, EXTRACTION_DIR / src.name)

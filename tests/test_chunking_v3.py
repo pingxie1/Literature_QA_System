@@ -134,15 +134,9 @@ def test_table_block_keeps_cells_and_shape():
     assert {"row", "col", "rowspan", "colspan", "text"} <= set(hardest["table"]["cells"][0])
 
 
-def test_page_always_none():
-    """语料里 0 个页标记，页码必须为 None，不得推断后伪装成真实页码。"""
-
-    pages = {
-        block["page"]
-        for paper in PAPERS
-        for block in parse_document(paper)
-    }
-    assert pages == {None}
+def test_unmapped_text_keeps_null_page():
+    blocks = parse_document(_paper(), text="# Section\n\nNo PDF mapping here.")
+    assert {b["page"] for b in blocks} == {None}
 
 
 def test_block_id_sequential_and_prefixed():

@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
+from src.chunking.pages import page_metadata
 from src.schemas.answer import AnswerResult, AnswerStatus
 from src.schemas.retrieval import Matched, RetrievalResult
 from src.schemas.validation import ValidationResult
@@ -703,6 +704,7 @@ def validate_citations(
             "paper_id": item.paper_id,
             "chunk_id": item.chunk_id,
             "page": item.metadata.get("page"),
+            **page_metadata(item.metadata),
             "section": item.metadata.get("section"),
             "source_type": item.source_type.value,
             "quote": (item.evidence or item.content)[:400],

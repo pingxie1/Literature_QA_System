@@ -617,7 +617,7 @@ def test_validate_doc_does_not_mutate_input():
 # S15 判据：P001 人工产物 0 error
 # ---------------------------------------------------------------------------
 
-BASELINE = PROJECT_ROOT.parent / "语料库准备_V2" / "知识图谱" / "P001_graph.json"
+BASELINE = PROJECT_ROOT.parent / "语料清理与复核系统" / "02_语料库" / "正式语料" / "知识图谱" / "P001_graph.json"
 
 
 @pytest.mark.skipif(not BASELINE.is_file(), reason="人工基线不在本机")

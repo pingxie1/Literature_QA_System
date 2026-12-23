@@ -20,6 +20,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from src.chunking.pages import attach_pages
 from src.chunking.table_parser import convert_html_table
 from src.paths import PROJECT_ROOT
 from src.schemas.paper import Paper
@@ -323,4 +324,7 @@ def parse_document(paper: Paper, text: str | None = None) -> list[dict]:
     """解析一篇文献。``text`` 仅用于测试注入，正式脚本应读取 ``source_file``。"""
 
     raw = text if text is not None else _read_source(paper)
-    return _Parser(paper).feed(raw.splitlines())
+    blocks = _Parser(paper).feed(raw.splitlines())
+    if text is None:
+        attach_pages(blocks, resolve_source(paper.source_file), raw, paper.paper_id)
+    return blocks

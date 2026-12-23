@@ -5,14 +5,31 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
+from src.chunking.parser import resolve_source
 from src.exceptions import CorpusNotReadyError
 from src.paths import CHUNKS_DIR
 from src.schemas.chunk import Chunk
+from src.schemas.paper import Paper
 
 ACTIVE_FILE = CHUNKS_DIR / "ACTIVE"
+
+
+def page_sources(papers: list[Paper]) -> dict[str, str]:
+    """正文或独立映射更新，都应使旧页码失效。"""
+    sources = {}
+    for paper in papers:
+        md = resolve_source(paper.source_file)
+        path = md.with_suffix(".pages.json")
+        if path.is_file():
+            digest = hashlib.sha256(md.read_bytes())
+            digest.update(b"\0")
+            digest.update(path.read_bytes())
+            sources[paper.paper_id] = digest.hexdigest()
+    return sources
 
 
 def active_version() -> str | None:

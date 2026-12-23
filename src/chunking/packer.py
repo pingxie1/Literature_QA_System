@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import re
 
+from src.chunking.pages import locate_children, locate_parent
 from src.chunking.splitter import split_sentences
 from src.schemas.chunk import BlockType, Chunk
 from src.text_utils import normalize_for_match
@@ -234,7 +235,7 @@ class _ChildPacker:
             paper_id=self.paper_id,
             content=content,
             section=block.get("section"),
-            page=None,  # C8：本批语料无可靠页码，一律 null
+            page=block.get("page"),
             block_type=block_type,
             metadata={
                 "level": LEVEL_CHILD,
@@ -269,7 +270,7 @@ class _ChildPacker:
                 paper_id=self.paper_id,
                 content=content,
                 section=block.get("section"),
-                page=None,
+                page=block.get("page"),
                 block_type=BlockType.REFERENCE_ENTRY,
                 metadata={
                     "level": LEVEL_REFERENCE,
@@ -502,6 +503,7 @@ class _ChildPacker:
             for index, chunk in enumerate(parts, start=1):
                 chunk.metadata["part_index"] = index
                 chunk.metadata["part_count"] = total
+        locate_children(blocks, self.children)
         return self.children
 
 
@@ -688,7 +690,6 @@ def pack_parents(children: list[Chunk], config: dict | None = None) -> list[Chun
                 paper_id=paper_id,
                 content=content,
                 section=head.section,
-                page=None,
                 block_type=_parent_type(group),
                 metadata={
                     "level": LEVEL_PARENT,
@@ -704,6 +705,7 @@ def pack_parents(children: list[Chunk], config: dict | None = None) -> list[Chun
                 },
             )
         )
+        locate_parent(parents[-1], group)
         for item in group:
             item.metadata["parent_id"] = parent_id
     return parents

@@ -15,7 +15,7 @@ import sys
 
 from _bootstrap import ROOT  # noqa: F401
 from src.chunking.parser import resolve_source
-from src.chunking.store import active_version, check_artifacts, load_artifacts
+from src.chunking.store import active_version, check_artifacts, load_artifacts, page_sources
 from src.config.settings import load_config
 from src.corpus.loader import load_corpus
 from src.embedding.factory import build_embedder
@@ -43,6 +43,7 @@ def main() -> int:
         help=f"文献元数据目录。默认 {PAPERS_META_DIR.relative_to(ROOT)}。",
     )
     parser.add_argument("--version", default="", help="切块版本，默认取 data/chunks/ACTIVE。")
+    parser.add_argument("--reuse-vectors-from", help="只更新元数据时，复用指定版本的相同索引文本向量。")
     args = parser.parse_args()
 
     try:
@@ -57,26 +58,35 @@ def main() -> int:
     papers = load_corpus(source)
     config = load_config()
     problem = check_artifacts(report, config.chunking.model_dump(), _corpus_fingerprint(papers))
+    if "page_sources" in report and report["page_sources"] != page_sources(papers):
+        problem = "页码映射已变化"
     if problem:
         print(f"{problem}（{version}），拒绝建索引。请先重跑 scripts/build_chunks.py。")
         return 3
 
     indexed = filter_indexable(chunks)
     skipped = len(chunks) - len(indexed)
+    target = vector_index_path(version) or (VECTOR_DB_DIR / "vector_index.json")
+    index_texts = [render_index_text(chunk) for chunk in indexed]
+    manifest = build_index_manifest(config.embedding.model_dump(), indexed, index_texts)
+    if args.reuse_vectors_from:
+        source_path = vector_index_path(args.reuse_vectors_from)
+        if not source_path or not source_path.is_file() or target == source_path:
+            parser.error("需指定另一版本的现有索引")
+        store = InMemoryVectorStore()
+        store.persist_path = target.with_suffix(".tmp")
+        store.reuse_vectors(InMemoryVectorStore(source_path), indexed, manifest)
+        store.persist_path.replace(target)
+        print(f"已复用 {len(store)} 条向量，元数据已同步到 {target}")
+        return 0
     try:
         embedder = build_embedder(config.embedding)
     except DependencyError as exc:
         print(f"向量模型不可用：{exc}")
         return 2
-    target = vector_index_path(version) or (VECTOR_DB_DIR / "vector_index.json")
     target.parent.mkdir(parents=True, exist_ok=True)
     store = InMemoryVectorStore(target)
-    index_texts = [render_index_text(chunk) for chunk in indexed]
-    store.manifest = build_index_manifest(
-        config.embedding.model_dump(),
-        indexed,
-        index_texts,
-    )
+    store.manifest = manifest
     # 先按论文清退旧条目：切块规则一变，老的 chunk_id 可能已经不存在，
     # add_documents 只覆盖不删除，会留下幽灵条目污染检索。
     for paper_id in sorted({chunk.paper_id for chunk in chunks}):

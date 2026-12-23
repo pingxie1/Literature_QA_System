@@ -26,7 +26,7 @@ from src.extraction.seed_channel import (
 from src.extraction.validators import PROFILE_AUTO, build_context, validate_doc
 from src.paths import PROJECT_ROOT
 
-EXTRACTION = PROJECT_ROOT.parent / "语料库准备_V2" / "json结构化论文信息" / "P001_DPR.json"
+EXTRACTION = PROJECT_ROOT.parent / "语料清理与复核系统" / "02_语料库" / "正式语料" / "json结构化论文信息" / "P001_DPR.json"
 
 needs_data = pytest.mark.skipif(not EXTRACTION.is_file(), reason="抽取产物不在本机")
 

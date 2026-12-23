@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections import Counter
 
+from src.chunking.pages import page_metadata
 from src.exceptions import RetrievalError
 from src.schemas.chunk import Chunk
 from src.schemas.retrieval import RetrievalResult, SourceType
@@ -84,6 +85,7 @@ class BM25Searcher:
                         "rank": rank,
                         "section": chunk.section,
                         "page": chunk.page,
+                        **page_metadata(chunk.metadata),
                         "block_type": chunk.block_type.value,
                         "paper_title": chunk.metadata.get("paper_title"),
                         "caption_text": chunk.metadata.get("caption_text"),

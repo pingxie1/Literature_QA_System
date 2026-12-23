@@ -34,7 +34,7 @@ from src.extraction.validators import PROFILE_AUTO, build_context, validate_doc
 from src.paths import PROJECT_ROOT
 from src.text_utils import normalize_for_match
 
-BASELINE = PROJECT_ROOT.parent / "语料库准备_V2" / "知识图谱" / "P001_graph.json"
+BASELINE = PROJECT_ROOT.parent / "语料清理与复核系统" / "02_语料库" / "正式语料" / "知识图谱" / "P001_graph.json"
 
 
 class _Chunk:
@@ -321,7 +321,7 @@ def test_p001_cites_pass_validator(p001_cites):
     from src.extraction.seed_channel import build_for_paper
 
     extraction = json.loads(
-        (PROJECT_ROOT.parent / "语料库准备_V2" / "json结构化论文信息" / "P001_DPR.json").read_text(
+        (PROJECT_ROOT.parent / "语料清理与复核系统" / "02_语料库" / "正式语料" / "json结构化论文信息" / "P001_DPR.json").read_text(
             encoding="utf-8"
         )
     )

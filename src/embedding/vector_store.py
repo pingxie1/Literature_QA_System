@@ -8,6 +8,7 @@ import math
 from abc import ABC, abstractmethod
 from pathlib import Path
 
+from src.chunking.pages import page_metadata
 from src.schemas.chunk import Chunk
 from src.text_utils import cosine
 
@@ -55,6 +56,20 @@ class InMemoryVectorStore(BaseVectorStore):
 
     def __len__(self) -> int:
         return len(self._items)
+
+    def reuse_vectors(self, source: InMemoryVectorStore, chunks: list[Chunk], manifest: dict) -> None:
+        """只允许相同模型、顺序、编号及索引文本的快照复用向量。"""
+        def identity(data):
+            return {k: v for k, v in (data or {}).items() if k != "page_sha256"}
+
+        if (identity(source.manifest) != identity(manifest)
+                or list(source._items) != [c.chunk_id for c in chunks]
+                or any(source._items[c.chunk_id][0].content != c.content for c in chunks)):
+            raise ValueError("索引文本、编号或模型不一致，无法复用旧向量")
+        self.manifest = manifest
+        self._items = {c.chunk_id: (c, source._items[c.chunk_id][1]) for c in chunks}
+        self._invalidate_cache()
+        self._dump()
 
     def add_documents(self, chunks: list[Chunk], vectors: list[list[float]]) -> int:
         if len(chunks) != len(vectors):
@@ -256,9 +271,11 @@ def build_index_manifest(
         digest.update(b"\0")
         digest.update(text.encode("utf-8"))
         digest.update(b"\0")
+    pages = [(c.page, page_metadata(c.metadata)) for c in chunks]
     return {
         "version": 1,
         "chunk_count": len(chunks),
         "chunk_text_sha256": digest.hexdigest(),
+        "page_sha256": hashlib.sha256(json.dumps(pages, sort_keys=True).encode()).hexdigest(),
         "embedding": dict(embedding_config),
     }

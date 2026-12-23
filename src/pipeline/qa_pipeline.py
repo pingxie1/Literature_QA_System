@@ -12,7 +12,7 @@ import time
 from collections.abc import Mapping
 
 from src.chunking.builder import build_chunks_with_parents
-from src.chunking.store import active_version, load_artifacts
+from src.chunking.store import active_version, load_artifacts, page_sources
 from src.config.settings import Settings, load_config
 from src.corpus.loader import load_corpus
 from src.embedding.factory import build_embedder
@@ -1118,6 +1118,10 @@ def _load_or_build_chunks(settings: Settings) -> tuple[list[Chunk], list[Chunk]]
     except (CorpusNotReadyError, ValueError):
         return build_chunks_with_parents(load_corpus(PAPERS_META_DIR), settings)
     recorded = report.get("chunking_config")
+    if "page_sources" in report:
+        papers = load_corpus(PAPERS_META_DIR)
+        if report["page_sources"] != page_sources(papers):
+            raise CorpusNotReadyError("正文或页码映射已更新，请重新生成切块和索引。")
     if recorded is not None and recorded != settings.chunking.model_dump():
         return build_chunks_with_parents(load_corpus(PAPERS_META_DIR), settings)
     return children, parents

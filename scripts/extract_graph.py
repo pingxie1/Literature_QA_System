@@ -39,8 +39,8 @@ from src.paths import GRAPH_DIR, PROJECT_ROOT
 #: 唯一允许的产物目录。人工产物在 ``data/graph/v1``，语料库基线在项目外。
 SHADOW_DIR = GRAPH_DIR / "v2" / "_shadow"
 
-EXTRACTION_DIR = PROJECT_ROOT.parent / "语料库准备_V2" / "json结构化论文信息"
-BASELINE_DIR = PROJECT_ROOT.parent / "语料库准备_V2" / "知识图谱"
+EXTRACTION_DIR = PROJECT_ROOT.parent / "语料清理与复核系统" / "02_语料库" / "正式语料" / "json结构化论文信息"
+BASELINE_DIR = PROJECT_ROOT.parent / "语料清理与复核系统" / "02_语料库" / "正式语料" / "知识图谱"
 
 
 def _load_extraction(paper_id: str) -> dict | None:

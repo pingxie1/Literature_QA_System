@@ -22,8 +22,8 @@ from src.extraction.validators import PROFILE_AUTO, build_context, validate_doc
 from src.paths import GRAPH_DIR, PROJECT_ROOT
 from src.text_utils import normalize_for_match
 
-EXTRACTION_DIR = PROJECT_ROOT.parent / "语料库准备_V2" / "json结构化论文信息"
-BASELINE = PROJECT_ROOT.parent / "语料库准备_V2" / "知识图谱" / "P001_graph.json"
+EXTRACTION_DIR = PROJECT_ROOT.parent / "语料清理与复核系统" / "02_语料库" / "正式语料" / "json结构化论文信息"
+BASELINE = PROJECT_ROOT.parent / "语料清理与复核系统" / "02_语料库" / "正式语料" / "知识图谱" / "P001_graph.json"
 SHADOW_DIR = GRAPH_DIR / "v2" / "_shadow"
 
 needs_data = pytest.mark.skipif(

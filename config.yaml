@@ -21,7 +21,7 @@ llm:
   temperature: 0.0
   # 推理模型：reasoning 会吃掉额度。实测同一提示词 1455 / 1717 / 1994 个 reasoning token，
   # 且出现过 4000 仍被截断（finish_reason=length、正文 0 字符）。取 8000 留余量。
-  # 见 PRE_IMPL_BASELINE.md S22 节。
+  # 早期实测：推理 token 会占满较小额度，正文可能为空。
   max_tokens: 8000
   # 截断且正文为空：只再请求一次，额度提高一档后停止
   truncation_retry_max_tokens: 12000

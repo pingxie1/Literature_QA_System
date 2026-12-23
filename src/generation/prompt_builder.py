@@ -20,8 +20,8 @@ from src.retrieval.parent import collect_contexts, section_path_text
 from src.schemas.retrieval import Matched, RetrievalResult
 
 #: 提示词模板版本（缓存键组成项）。改渲染格式必须同步 +1。
-PROMPT_VERSION = "qa-answer-v6-direct-citations"
-PROMPT_VERSION_STRUCTURED_GRAPH = "qa-answer-v8-structured-graph-unique-id"
+PROMPT_VERSION = "qa-answer-v9-pdf-pages"
+PROMPT_VERSION_STRUCTURED_GRAPH = "qa-answer-v10-structured-graph-pdf-pages"
 
 
 def _as_matched(item: Matched | RetrievalResult) -> Matched:
@@ -104,6 +104,8 @@ def build_prompt(
         lines.append("没有检索到证据。")
     for item in matched:
         page = item.child.metadata.get("page")
+        if item.child.metadata.get("pdf_pages"):
+            page = ",".join(map(str, item.child.metadata["pdf_pages"]))
         section = item.child.metadata.get("section")
         header = (
             f"[{item.result_id}] paper={item.paper_id} source={item.channel} "

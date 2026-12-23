@@ -23,7 +23,7 @@ from src.knowledge_graph.phase_c_audit import (
 
 ROOT = Path(__file__).resolve().parents[1]
 SHADOW_DIR = ROOT / "data" / "graph" / "v2" / "_shadow"
-EXTRACTION_DIR = ROOT.parent / "语料库准备_V2" / "json结构化论文信息"
+EXTRACTION_DIR = ROOT.parent / "语料清理与复核系统" / "02_语料库" / "正式语料" / "json结构化论文信息"
 SCRIPT = ROOT / "scripts" / "audit_shadow_cites_review.py"
 
 KNOWN_RED_FLAGS = {

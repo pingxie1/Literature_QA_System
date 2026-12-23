@@ -27,7 +27,7 @@ from src.extraction.validators import PROFILE_AUTO, PROFILE_MANUAL, validate_doc
 from src.paths import GRAPH_DIR, PROJECT_ROOT
 
 #: 人工基线：本项目之外的复核产物，作为「口径不能比人更严」的参照。
-BASELINE_DIR = PROJECT_ROOT.parent / "语料库准备_V2" / "知识图谱"
+BASELINE_DIR = PROJECT_ROOT.parent / "语料清理与复核系统" / "02_语料库" / "正式语料" / "知识图谱"
 
 
 def _candidate_paths(paper_id: str, graph: str) -> list[Path]:

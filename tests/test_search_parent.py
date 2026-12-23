@@ -1,6 +1,6 @@
 """S19：子块命中 + 父块上下文（FIX-4）。
 
-验收要点（`IMPLEMENTATION_PLAN.md` S20 / 设计 §8）：
+验收要点（父块接入检索，且不覆盖子块 content）：
 
 1. ``Matched.child.content`` 不被父块替换；
 2. 同父块多子块命中 → 上下文只渲染一份；

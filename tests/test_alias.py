@@ -22,8 +22,8 @@ from src.extraction.alias import (
 )
 from src.paths import PROJECT_ROOT
 
-BASELINE = PROJECT_ROOT.parent / "语料库准备_V2" / "知识图谱" / "P001_graph.json"
-EXTRACTION = PROJECT_ROOT.parent / "语料库准备_V2" / "json结构化论文信息" / "P001_DPR.json"
+BASELINE = PROJECT_ROOT.parent / "语料清理与复核系统" / "02_语料库" / "正式语料" / "知识图谱" / "P001_graph.json"
+EXTRACTION = PROJECT_ROOT.parent / "语料清理与复核系统" / "02_语料库" / "正式语料" / "json结构化论文信息" / "P001_DPR.json"
 
 needs_data = pytest.mark.skipif(
     not (BASELINE.is_file() and EXTRACTION.is_file()), reason="语料不在本机"
