@@ -15,12 +15,15 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from dataclasses import dataclass, field
 
 from src.schemas.chunk import Chunk
 from src.text_utils import normalize_for_match
 
-_CELL_TOKEN = re.compile(r"[A-Za-z][A-Za-z\-]{1,}|\d[\d,.\-]{2,}")
+_CELL_TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9\-]+|\d[\d,.\-]{2,}")
+# 一篇文献的每条证据都反查同一批只读块。
+_normalized_block = lru_cache(maxsize=2048)(normalize_for_match)
 _HTML_TAG = re.compile(r"<[^>\n]{1,40}>")
 
 MODE_BLOCK = "block"
@@ -71,7 +74,7 @@ def _coverage(parts: list[Chunk], start: int, end: int) -> list[Chunk]:
 
 
 def _locate_in_block(block: dict, quote: str, children: list[Chunk]) -> Location | None:
-    normalized = normalize_for_match(str(block.get("content", "")))
+    normalized = _normalized_block(str(block.get("content", "")))
     if not normalized:
         return None
     index = normalized.find(quote)

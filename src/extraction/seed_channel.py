@@ -1,23 +1,4 @@
-"""A 种子通道：从抽取产物长出「本文提出 / 本文使用」的方法子图（S16）。
-
-对应 FIX-1 / FIX-2 / FIX-3：
-
-1. ``method.proposed[0]`` → ``PROPOSES``；``proposed[1:]`` + 全部
-   ``used_not_proposed`` → ``USES``。二者互斥（同一实体不能既是提出又是使用）。
-2. **不产 ``APPLIED_TO``**。A 通道只认「方法本身」，方法用到哪个任务/数据集需要
-   跨句证据，属于确定性通道（M3）的职责；在这里顺手建边会把 19 篇的
-   Task × Method 笛卡尔积全铺开，而 P001 实测召回只有 2/5。
-3. 证据先过 ``is_quotable``。被拒的**不静默丢弃**，落 ``review_items`` 说明原因
-   （FIX-10：修正与拒绝都必须留痕）。
-
-名称对齐不在这里做——``paper.method.proposed[*].name`` 是自然语言短语，与图谱
-``canonical_name`` 不同名，一律查 ``alias`` 表（见 ``alias.py``）。查表未命中或
-证据不可引用的条目，既不建实体也不建边，避免造出悬空或无法追溯的节点。
-
-产出是**与语料库产物同形的 dict**，不是 ``src.schemas.relation.Relation``：
-后者字段名（``source_id``/``evidence: str``）与产物（``source_entity_id``/
-``evidence: list``）不同，混用会让 R1–R13 读不到字段。
-"""
+"""A 通道。正式语料按 V2 核验表抽取，aligned 和 self_named 供旧版对照。"""
 
 from __future__ import annotations
 
@@ -479,10 +460,7 @@ def _unmapped_review(
                 "同一实体不能既被提出又被使用（FIX-1），故不建边。"
             ),
             entity_ids=[paper_entity_id],
-            suggestion=(
-                "确认该条目是否真是本文提出的方法；若是，把它并入 proposed[0]，"
-                "否则在 alias 表里为它指定另一个实体 id。"
-            ),
+            suggestion="对照原文核验贡献措辞，并在核验表中明确指定关系。",
             details={**common, "note": entry.note},
         )
     return _review(
@@ -601,14 +579,19 @@ def build_for_paper(
 ) -> SeedResult:
     """构建一篇的 A 通道产物。
 
-    ``mode`` 三档，缺省 ``auto``：
-
-    - ``auto``：有人工映射表就用（P001），没有就按输入名自建（其余 18 篇）。
+    - ``auto``：优先使用 V2 表，无表时保留原有诊断回退。
+    - ``reviewed``：只接受已核验的 V2 表。
     - ``aligned``：**必须**有人工表，缺表直接抛 ``FileNotFoundError``。回归与
       S16 复验用它——否则「表丢了却静默降级成自建」会把对齐结果的退化掩盖掉。
     - ``self_named``：强制自建、忽略已有表，用于两模式对照或表本身待重建时。
     """
 
+    from src.extraction.alias import ALIAS_DIR
+    if mode == "reviewed" or (mode == "auto" and (ALIAS_DIR / "v2" / f"{paper_id}.json").is_file()):
+        from src.extraction.alias import load_review_table
+        from src.extraction.validators import build_context
+        table = load_review_table(paper_id, extraction_doc["paper"])
+        return build_reviewed_seed(extraction_doc, table, build_context(paper_id, chunks=[]).blocks)
     if mode not in ("auto", "aligned", "self_named"):
         raise ValueError(f"未知 mode：{mode}，应为 auto / aligned / self_named")
 
@@ -630,4 +613,121 @@ def build_for_paper(
         )
     result = build_seed_graph(extraction_doc, table, policy=policy)
     result.mode = table.mode
+    return result
+
+
+def coupled_applied_to(methods, tasks, blocks, window=400):
+    """仅在完整正文句上取两个独立跨度。一个方法和任务组合只返回首个命中。"""
+    from src.extraction.validators import mentioned_independently, mentions
+
+    seen = set()
+    for block in blocks:
+        if block["block_type"] != "paragraph" or block.get("zone") == "references":
+            continue
+        for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z])", block["content"]):
+            sentence = sentence.strip()
+            if re.match(r"(Recent work|Several concurrent studies|Prior work|Unlike prior work)\b", sentence):
+                continue
+            if not sentence.endswith((".", "!", "?")) or len(sentence) > window:
+                continue
+            for task in tasks:
+                if not mentions(sentence, [task["canonical_name"], *task["aliases"]]):
+                    continue
+                for method in methods:
+                    if method.get("method_category") in {"Index_Tool", "Data_Preprocessing", "Loss_Function"}:
+                        continue
+                    pair = method["entity_id"], task["entity_id"]
+                    if pair in seen:
+                        continue
+                    if (mentioned_independently(sentence, method, [task])
+                            and mentioned_independently(sentence, task, [method])):
+                        seen.add(pair)
+                        yield *pair, sentence
+
+
+def build_reviewed_seed(extraction, table, blocks):
+    from collections import Counter
+    from src.config.settings import load_config
+    from src.extraction.alias import check_review_table, normalized_key
+
+    paper = extraction["paper"]
+    pid = paper["paper_id"]
+    check_review_table(table, pid, paper)
+    root = pid + "_PAPER"
+    entities = [_paper_entity(extraction, pid, root)]
+    if not entities[0]:
+        raise ValueError(f"{pid} 缺少标题证据")
+    relations, reviews = [], []
+    counts = Counter()
+    prefixes = {"Author": "A", "Method": "M", "Task": "T", "Dataset": "D", "Metric": "MET"}
+
+    def evidence(quote, source):
+        ev = dict(evidence_text=quote, page=None, source_channel="A", source_location="正文段落")
+        if source != "body":
+            ev["source_field"] = source
+            ev["source_location"] = "抽取产物 " + source
+        return ev
+
+    def add(kind, name, aliases, quote, field, relation, **attrs):
+        counts[kind] += 1
+        eid = f"{pid}_{prefixes[kind]}{counts[kind]:03d}"
+        ev = evidence(quote, field)
+        entity = dict(entity_id=eid, entity_type=kind, canonical_name=name, aliases=aliases, evidence=[ev])
+        if kind in {"Dataset", "Metric", "Method"}:
+            entity["normalized_key"] = normalized_key(name)
+        for key in ("method_category", "metric_category", "origin"):
+            if key in attrs:
+                entity[key] = attrs.pop(key)
+        entities.append(entity)
+        if relation:
+            edge = _relation(pid, len(relations)+1, root, relation, eid, ev.copy())
+            edge.update(attrs)
+            relations.append(edge)
+
+    lines = [b["content"] for b in blocks[:35] if b["block_type"] == "paragraph"]
+    for author in paper["authors"]:
+        name = author["name"]
+        quote = next((item["quote"] for item in paper["authors_evidence"]
+                      if name.casefold() in item["quote"].casefold()
+                      and any(item["quote"] in line for line in lines)), None)
+        field = "paper.authors_evidence" if quote else "body"
+        quote = quote or next((line for line in lines if name.casefold() in line.casefold()), None)
+        if not quote:
+            raise ValueError(f"{pid} 无法定位署名 {name}")
+        add("Author", name, [], quote, field, "AUTHORED_BY")
+
+    for row in table["entries"]:
+        if not row.get("entity_type"):
+            if row["origin"] == "uncertain":
+                reviews.append(_review(pid, len(reviews)+1, issue_type="proposes_or_uses",
+                                       description=row["raw_name"], entity_ids=[],
+                                       suggestion=row["basis"], details={"source_field": row["source_field"]}))
+            continue
+        attrs = {k: row[k] for k in ("origin", "basis", "decided_by", "role", "method_category",
+                                     "metric_category", "confirmed_contribution") if k in row}
+        add(row["entity_type"], row["canonical_name"], row["aliases"], row["quote"],
+            row.get("evidence_source", row["source_field"]), row["relation_type"], **attrs)
+
+    methods = [e for e in entities if e["entity_type"] == "Method"]
+    tasks = [e for e in entities if e["entity_type"] == "Task" and e["origin"] != "surveyed_only"]
+    settings = load_config().extraction.applied_to
+    if settings.policy == "evidence_coupled":
+        linked = set()
+        for mid, tid, quote in coupled_applied_to(methods, tasks, blocks, settings.window_chars):
+            relations.append(_relation(pid, len(relations)+1, mid, "APPLIED_TO", tid, evidence(quote, "body")))
+            linked.add(tid)
+        for task in tasks:
+            if task["entity_id"] not in linked:
+                reviews.append(_review(pid, len(reviews)+1, issue_type="uncertain_relation",
+                                       description="未找到方法与任务独立共现的完整句子",
+                                       entity_ids=[task["entity_id"]], suggestion="请核对任务别名。", details={}))
+    stats = SeedStats(entities=len(entities), proposed_items=len(paper["method"]["proposed"]),
+                      used_items=len(paper["method"]["used_not_proposed"]),
+                      proposes=sum(r["relation_type"] == "PROPOSES" for r in relations),
+                      uses=sum(r["relation_type"] == "USES" for r in relations))
+    doc = dict(schema_version="2.0", paper_id=pid, paper_title=entities[0]["canonical_name"],
+               entities=entities, relations=relations, review_items=reviews,
+               source_file={"markdown": f"{pid}_clean.md", "review_table": f"aliases/v2/{pid}.json"},
+               extraction_summary=_summary(entities, relations, reviews, stats))
+    result = SeedResult(doc=doc, stats=stats, mode="reviewed")
     return result

@@ -32,7 +32,7 @@ ROLE_USED = "used"
 
 #: ``exact`` 同名 / ``alias`` 别名归一 / ``split`` 一词拆多实体 / ``merged`` 多条来源并一实体 /
 #: ``self`` 无参考图谱，按输入名自建实体 / ``unmapped`` 无对应实体，不建边 /
-#: ``role_conflict`` 与 ``proposed[0]`` 同名但本条要产 ``USES``，FIX-1 互斥故不建边。
+#: 同一目标的角色冲突必须留痕。
 RESOLUTIONS = (
     "exact",
     "alias",
@@ -53,7 +53,7 @@ MODE_SELF_NAMED = "self_named"
 REL_PROPOSES = "PROPOSES"
 REL_USES = "USES"
 
-#: 只有这个字段产 ``PROPOSES``，其余（``proposed[1:]`` 与全部 ``used_not_proposed``）产 ``USES``。
+# 人工 P001 表的历史字段名，仅供旧版对照。
 PROPOSES_FIELD = "paper.method.proposed[0]"
 
 PROPOSED_FIELD_PREFIX = "paper.method.proposed["
@@ -70,6 +70,7 @@ class AliasEntry:
     targets: tuple[str, ...]
     resolution: str
     note: str = ""
+    relation_type: str | None = None
 
     @property
     def unmapped(self) -> bool:
@@ -138,9 +139,7 @@ class AliasTable:
         for entry in self.entries:
             if entry.unmapped:
                 continue
-            relation_type = (
-                REL_PROPOSES if entry.source_field == PROPOSES_FIELD else REL_USES
-            )
+            relation_type = entry.relation_type or REL_USES
             for target in entry.targets:
                 key = (relation_type, target)
                 if key not in bucket:
@@ -371,10 +370,12 @@ def _self_canonical(raw_name: str) -> str:
     return canonical or normalize_for_match(raw_name)
 
 
-def _relation_of(role: str, index: int) -> str:
-    """只有 ``proposed[0]`` 产 ``PROPOSES``，其余全部 ``USES``（FIX-1）。"""
-
-    return REL_PROPOSES if (role == ROLE_PROPOSED and index == 0) else REL_USES
+def _relation_of(role: str, item: dict) -> str:
+    """旧版自命名诊断只认可显式贡献措辞，正式 V2 必须查表。"""
+    quote = (item.get("evidence") or {}).get("quote", "")
+    if role == ROLE_PROPOSED and re.search(r"\bwe (propose|introduce|design|present)\b", quote, re.I):
+        return REL_PROPOSES
+    return REL_USES
 
 
 def _self_expected(entries: list[AliasEntry]) -> dict[str, int]:
@@ -385,7 +386,7 @@ def _self_expected(entries: list[AliasEntry]) -> dict[str, int]:
     for entry in entries:
         if entry.unmapped:
             continue
-        bucket = proposes if entry.source_field == PROPOSES_FIELD else uses
+        bucket = proposes if entry.relation_type == REL_PROPOSES else uses
         bucket.update(entry.targets)
     return {
         "proposes": len(proposes),
@@ -446,7 +447,7 @@ def build_self_named_table(
 
     1. **同名复用**：``proposed[3]`` 与 ``used_not_proposed[2]`` 都叫 ``FAISS`` 时只建
        一个 ``_Mnnn`` 实体，不重复建。
-    2. **互斥**：只有 ``proposed[0]`` 产 ``PROPOSES``，其余全部 ``USES``（FIX-1）。
+    2. 自建模式仅按提出措辞识别，正式语料使用核验表。
     3. **角色冲突不建边**：同一名字若要产两种关系，后来的那条记 ``role_conflict``、
        不建边。一个实体不能既被提出又被使用；冲突交人工判，不用合并掩盖。
     """
@@ -469,7 +470,7 @@ def build_self_named_table(
             # 保留原值（不 strip）：``_check_coverage`` 按逐字比对，strip 过就会被判
             # 「表与输入不一致」——空白名恰恰是这条检查唯一会遇到的边界。
             raw_name = str(item.get("name") or "")
-            relation_type = _relation_of(role, index)
+            relation_type = _relation_of(role, item)
             name_key = _self_name_key(raw_name)
 
             if not name_key:
@@ -496,13 +497,13 @@ def build_self_named_table(
                         f"建议人工缩写：{canonical[:60]}…"
                     )
                 entries.append(
-                    AliasEntry(source_field, raw_name, role, (target,), "self")
+                    AliasEntry(source_field, raw_name, role, (target,), "self", relation_type=relation_type)
                 )
                 continue
 
             if role_of[target] == relation_type:
                 entries.append(
-                    AliasEntry(source_field, raw_name, role, (target,), "self")
+                    AliasEntry(source_field, raw_name, role, (target,), "self", relation_type=relation_type)
                 )
                 continue
 
@@ -549,6 +550,10 @@ def load_alias_table(paper_id: str, path: Path | None = None) -> AliasTable:
             targets=tuple(str(t) for t in item.get("targets") or ()),
             resolution=str(item.get("resolution") or "alias"),
             note=str(item.get("note") or ""),
+            # 冻结 P001 人工表的既有目标，不按源数组顺序推断贡献。
+            relation_type=item.get("relation_type") or (
+                REL_PROPOSES if item.get("targets") == ["P001_M001"] and item["role"] == ROLE_PROPOSED else REL_USES
+            ),
         )
         for item in data.get("entries") or []
     ]
@@ -566,3 +571,57 @@ def load_alias_table(paper_id: str, path: Path | None = None) -> AliasTable:
         },
         notes=[str(note) for note in data.get("notes") or []],
     )
+
+
+def normalized_key(name: str) -> str:
+    return re.sub(r"[\W_]+", "", name.casefold())
+
+
+def load_review_table(pid: str, paper: dict) -> dict:
+    table = json.loads((ALIAS_DIR / "v2" / f"{pid}.json").read_text(encoding="utf8"))
+    check_review_table(table, pid, paper)
+    return table
+
+
+def check_review_table(table: dict, pid: str, paper: dict) -> None:
+    from src.extraction.validators import METHOD_CATEGORIES, METRIC_CATEGORIES, USES_ROLES
+
+    if table.get("version") != 2 or table["paper_id"] != pid or paper["paper_id"] != pid:
+        raise ValueError(f"{pid} 核验表编号或版本错误")
+    expected = {}
+    for field in ("method.proposed", "method.used_not_proposed", "datasets", "metrics", "task"):
+        items = paper["method"][field.split(".")[1]] if field.startswith("method") else paper[field]
+        for index, item in enumerate(items):
+            expected[f"paper.{field}[{index}]"] = item.get("name") or item.get("text")
+    seen = set()
+    for e in table["entries"]:
+        field = e["source_field"]
+        if field != "body" and (field not in expected or expected.pop(field) != e["raw_name"]):
+            raise ValueError(f"{pid} 核验表字段重复或已漂移 {field}")
+        if e["decided_by"] != "Agent" or not e["basis"].strip() or not e["quote"].strip():
+            raise ValueError(f"{pid} 缺少裁决或依据 {field}")
+        kind, rel = e.get("entity_type"), e["relation_type"]
+        origin = e["origin"]
+        if not kind and not rel and origin in {"surveyed_only", "excluded", "uncertain"}:
+            continue
+        usage = {"Method": "USES", "Dataset": "USES_DATASET", "Metric": "EVALUATES_WITH", "Task": None}
+        if kind not in usage or origin not in {"used", "proposed_by_this_paper", "surveyed_only"}:
+            raise ValueError(f"{pid} 非法实体或来源 {field}")
+        want = "PROPOSES" if origin == "proposed_by_this_paper" else usage[kind]
+        if rel != want or (origin == "surveyed_only" and rel) or (kind == "Task" and rel):
+            raise ValueError(f"{pid} 关系与来源矛盾 {field}")
+        key = (kind, normalized_key(e["canonical_name"]))
+        if not key[1] or key in seen:
+            raise ValueError(f"{pid} 重复或冲突实体 {key}")
+        seen.add(key)
+        if kind == "Method" and (e["method_category"] not in METHOD_CATEGORIES or
+                                 e["role"] not in (USES_ROLES if rel == "USES" else {"proposed_contribution"})):
+            raise ValueError(f"{pid} 方法分类或角色错误 {field}")
+        if kind == "Metric" and e["metric_category"] not in METRIC_CATEGORIES:
+            raise ValueError(f"{pid} 指标分类错误 {field}")
+    if expected:
+        raise ValueError(f"{pid} 未核验 {list(expected)}")
+    for pos, correction in table["citations"].items():
+        if (not pos.isdecimal() or int(pos) < 1 or correction["decided_by"] != "Agent"
+                or correction["decision"] not in {"CONFIRMED", "REJECTED"}):
+            raise ValueError(f"{pid} 引用裁决错误 {pos}")

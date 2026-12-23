@@ -2,7 +2,7 @@
 
 重点不是"跑通"，而是四条硬规则不被绕开：
 
-1. ``proposed[0]`` → ``PROPOSES``，其余 → ``USES``，且两者互斥
+1. P001 人工对照表明确 DPR 是唯一贡献，保留旧版回归，无位置推断
 2. **不产** ``APPLIED_TO``（笛卡尔风险）
 3. 证据经 ``is_quotable``，被拒的进 ``review_items`` 而不是静默丢
 4. ``page`` 一律 ``None``（输入的期刊页码不是语料页码）
@@ -39,7 +39,8 @@ def _extraction() -> dict:
 def p001():
     if not EXTRACTION.is_file():
         pytest.skip("抽取产物不在本机")
-    return build_for_paper("P001", _extraction())
+    # 固定旧版人工表对照，V2 六类实体在 test_kg_v2 中独立验收。
+    return build_for_paper("P001", _extraction(), mode="aligned")
 
 
 # ---------------------------------------------------------------------------
@@ -135,7 +136,7 @@ def test_evidence_has_source_field_and_location(p001):
 def test_p001_seed_graph_passes_validator():
     """S16 判据：A 通道产物可直接通过 R1–R13（auto 档，error 与 warning 均为 0）。"""
 
-    result = build_for_paper("P001", _extraction())
+    result = build_for_paper("P001", _extraction(), mode="aligned")
     report = validate_doc(
         result.doc, build_context("P001", PROFILE_AUTO), profile=PROFILE_AUTO
     )
@@ -188,7 +189,7 @@ def test_meta_flagged_quote_is_rejected():
 def test_unmapped_entry_builds_no_entity():
     """「内积相似度」无对应实体，既不建实体也不建边，但要留痕。"""
 
-    result = build_for_paper("P001", _extraction())
+    result = build_for_paper("P001", _extraction(), mode="aligned")
     assert result.stats.unmapped == 1
     names = {e["canonical_name"] for e in result.doc["entities"]}
     assert not any("内积" in name for name in names)
@@ -219,7 +220,7 @@ def test_missing_title_produces_problem_and_no_paper_entity():
 def test_build_does_not_mutate_extraction():
     doc = _extraction()
     snapshot = copy.deepcopy(doc)
-    build_for_paper("P001", doc)
+    build_for_paper("P001", doc, mode="aligned")
     assert doc == snapshot
 
 
@@ -254,4 +255,4 @@ def test_build_for_paper_refuses_broken_table():
     doc = _extraction()
     doc["paper"]["method"]["proposed"].append({"name": "新增但未进表的方法"})
     with pytest.raises(ValueError, match="映射表自检未通过"):
-        build_for_paper("P001", doc)
+        build_for_paper("P001", doc, mode="aligned")

@@ -113,8 +113,7 @@ extraction:
     strict_whitelist: false
     min_quote_chars: 8
   proposes:
-    # 只有 proposed[0] 是本文贡献（PROPOSES），其余 proposed 与 used_not_proposed 走 USES。
-    only_first_as_proposes: true
+    policy: reviewed
   applied_to:
     # evidence_coupled：方法名与任务名须同句共现才建 APPLIED_TO；off：完全不产边。
     policy: evidence_coupled

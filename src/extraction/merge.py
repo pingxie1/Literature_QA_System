@@ -31,6 +31,8 @@ def merge_channels(paper_id: str, seed, cites) -> dict:
     """``SeedResult`` + ``CitesResult`` → 图谱 dict（与语料库产物同形）。"""
 
     entities = list(seed.doc["entities"]) + list(cites.entities)
+    if len({e["entity_id"] for e in entities}) != len(entities):
+        raise ValueError(f"{paper_id} 实体编号冲突")
     relations = [
         {**relation, "relation_id": f"{paper_id}_R{seq:03d}"}
         for seq, relation in enumerate(
@@ -51,8 +53,8 @@ def merge_channels(paper_id: str, seed, cites) -> dict:
         "source_file": seed.doc.get("source_file") or {},
         "generation": {
             "channel": ["A", "C"],
-            "seed_channel_version": 1,
-            "cites_channel_version": 1,
+            "seed_channel_version": 2 if seed.mode == "reviewed" else 1,
+            "cites_channel_version": 2 if seed.mode == "reviewed" else 1,
             "alias_mode": seed.mode,
         },
         "entities": entities,

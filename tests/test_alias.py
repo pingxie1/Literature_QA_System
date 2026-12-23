@@ -47,6 +47,8 @@ def _entry(field: str, name: str, role: str, targets: list[str], resolution="ali
         source_field=field,
         raw_name=name,
         role=role,
+        # 测试显式给出关系，数组位置不再决定贡献。
+        relation_type=REL_PROPOSES if role == "proposed" else "USES",
         targets=tuple(targets),
         resolution=resolution,
     )

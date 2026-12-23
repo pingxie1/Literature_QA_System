@@ -19,7 +19,7 @@
 
     R3 ID → R8 端点存在 → R2 类型矩阵 → R11 字段白名单 → R1 证据定位
     → R9 空证据 → R7 CITES 双证据 → R12 证据耦合
-    → R5 枚举 → R10 分类完整性 → R4 PROPOSES 唯一性 → R6 统计一致
+    → R5 枚举 → R10 分类完整性 → R4 贡献依据与互斥 → R6 统计一致
 """
 
 from __future__ import annotations
@@ -59,9 +59,9 @@ ID_REVIEW = re.compile(r"^P\d{3}_REV\d{3}$")
 # R2：端点类型矩阵（FINAL §4.1，不得协商）
 # ---------------------------------------------------------------------------
 
-RELATION_SIGNATURE: dict[str, tuple[str, str]] = {
+RELATION_SIGNATURE: dict[str, tuple[str, str | tuple[str, ...]]] = {
     "AUTHORED_BY": ("Paper", "Author"),
-    "PROPOSES": ("Paper", "Method"),
+    "PROPOSES": ("Paper", ("Method", "Dataset", "Metric")),
     "USES": ("Paper", "Method"),
     "APPLIED_TO": ("Method", "Task"),
     "USES_DATASET": ("Paper", "Dataset"),
@@ -584,7 +584,8 @@ def _r2_signature(
         source = by_id.get(relation.get("source_entity_id")) or {}
         target = by_id.get(relation.get("target_entity_id")) or {}
         actual = (source.get("entity_type"), target.get("entity_type"))
-        if actual == signature:
+        targets = signature[1] if isinstance(signature[1], tuple) else (signature[1],)
+        if actual[0] == signature[0] and actual[1] in targets:
             continue
         _reject(
             report,
@@ -810,6 +811,13 @@ def _r1_evidence(
         stats[location.mode] = stats.get(location.mode, 0) + 1
         _apply_location(ev, location, representation)
 
+    # 页码只由实际覆盖的切块给出，不继承结构化字段中的印刷页。
+    pages = {c.chunk_id: c.metadata.get("pdf_pages", []) for c in ctx.children}
+    for _, _, ev in _iter_evidence(entities, relations):
+        spans = [pages.get(key) for key in ev.get("chunk_ids", [])]
+        if spans and all(spans):
+            ev["pdf_pages"] = sorted({p for span in spans for p in span})
+            ev["page"] = ev["pdf_pages"][0]
     report.stats["evidence"] = stats
 
 
@@ -1129,23 +1137,28 @@ def _r13_duplicate_edges(report: ValidationReport, relations: list[dict]) -> Non
         )
 
 
-def _r4_proposes(report: ValidationReport, relations: list[dict]) -> None:
-    proposes = [r for r in relations if r.get("relation_type") == "PROPOSES"]
-    if len(proposes) <= 1:
-        return
-    report.issues.append(
-        Issue(
-            rule="R4",
-            level=LEVEL_WARNING,
-            code="proposes_not_unique",
-            message=(
-                f"PROPOSES 边 {len(proposes)} 条（应为 1 条主贡献），"
-                "全部保留，逐条进入 proposes_or_uses 审查"
-            ),
-            target_id=None,
-            details={"relation_ids": [r.get("relation_id") for r in proposes]},
-        )
-    )
+def _r4_proposes(report: ValidationReport, relations: list[dict], reviewed=False) -> None:
+    proposed = [r for r in relations if r["relation_type"] == "PROPOSES"]
+    used = {r["target_entity_id"] for r in relations if r["relation_type"] == "USES"}
+    conflicts = used & {r["target_entity_id"] for r in proposed}
+    for edge in list(relations):
+        if edge["relation_type"] in {"USES", "PROPOSES"} and edge["target_entity_id"] in conflicts:
+            _reject(report, relations, edge, dict(rule="R4", code="conflicting_roles",
+                                                 message="同一实体同时提出与使用，阻断冲突关系"))
+            continue
+        if edge["relation_type"] != "PROPOSES":
+            continue
+        quote = " ".join(ev["evidence_text"] for ev in edge["evidence"])
+        borrowed = re.search(r"\b(following|we (adopt|use))\b", quote, re.I)
+        contribution = re.search(r"\b(propos\w+|introduc\w+|design\w*|develop\w*|novel)\b", quote, re.I)
+        if reviewed and borrowed and not contribution and not edge.get("confirmed_contribution"):
+            report.issues.append(Issue("R4", LEVEL_WARNING, "borrowed_only",
+                                       "仅见借用措辞，需显式确认贡献", edge["relation_id"]))
+            _reject(report, relations, edge, dict(rule="R4", code="unconfirmed_contribution",
+                                                  message="未确认的借用证据"))
+        elif (reviewed or len(proposed) > 1) and not (quote.strip() and edge.get("basis")):
+            report.issues.append(Issue("R4", LEVEL_ERROR if reviewed else LEVEL_WARNING,
+                                       "missing_contribution_basis", "缺少贡献依据", edge["relation_id"]))
 
 
 def _r6_summary(
@@ -1296,7 +1309,7 @@ def _children_index() -> dict:
 
 
 def build_context(
-    paper_id: str, profile: str = PROFILE_MANUAL, policy=None
+    paper_id: str, profile: str = PROFILE_MANUAL, policy=None, *, chunks=None
 ) -> ValidationContext:
     """按 ``paper_id`` 装配校验上下文（解析块 + 子块 + 证据策略）。
 
@@ -1315,7 +1328,7 @@ def build_context(
         paper_id=paper_id,
         paper_title=getattr(paper, "title", None) if paper is not None else None,
         blocks=parse_document(paper) if paper is not None else [],
-        children=_children_index().get(paper_id, []),
+        children=_children_index().get(paper_id, []) if chunks is None else chunks,
         policy=policy,
         profile=profile,
     )
@@ -1367,7 +1380,7 @@ def validate_doc(
     _r8_endpoints(report, entities, relations)
     _r13_duplicate_edges(report, relations)
     _r10_categories(report, entities)
-    _r4_proposes(report, relations)
+    _r4_proposes(report, relations, reviewed=work.get("schema_version") == "2.0")
     _append_reviews(report, work)
     _r6_summary(report, work, entities, relations, work.get("review_items") or [])
 

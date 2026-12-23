@@ -312,8 +312,8 @@ def test_r4_single_proposes_passes():
     assert "R4" not in rules(report)
 
 
-def test_r4_multiple_proposes_flagged_but_kept():
-    """反例：>1 条 PROPOSES 不自动取舍，全部保留并逐条审查（FIX-1）。"""
+def test_r4_multiple_proposes_without_basis_are_reviewed_individually():
+    """允许多项贡献，旧格式逐条提示补齐依据。"""
 
     entities = base_entities() + [
         entity("P001_M002", "BM25", "Method", method_category="Retrieval_Algorithm")
@@ -323,7 +323,7 @@ def test_r4_multiple_proposes_flagged_but_kept():
         relation("P001_R002", "P001_PAPER", "P001_M002", "PROPOSES", role="proposed_contribution"),
     ]
     report = validate_doc(make_doc(entities, relations), ctx())
-    assert any(issue.code == "proposes_not_unique" for issue in report.warnings)
+    assert sum(issue.code == "missing_contribution_basis" for issue in report.warnings) == 2
     assert len(report.patched_doc["relations"]) == 2  # 不自动取舍
 
 

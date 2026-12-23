@@ -4,7 +4,7 @@
 自建模式的规则只有三条，但每条被绕开都会静默产错图：
 
 1. 同名复用同一实体（不重复建节点）
-2. 只有 ``proposed[0]`` 产 ``PROPOSES``（FIX-1 互斥）
+2. 旧版诊断依据明确提出句，数组位置无关
 3. 同一名字要产两种关系时不建边、记 ``role_conflict``——不靠合并掩盖冲突
 
 另外三条不能退化的性质：id 按输入顺序、``APPLIED_TO`` 永不出现、``aligned`` 仍严格。
@@ -121,7 +121,8 @@ def test_p001_still_uses_the_hand_written_table():
 
     if not (EXTRACTION_DIR / "P001_DPR.json").is_file():
         pytest.skip("抽取产物不在本机")
-    result = build_for_paper("P001", _load("P001"))
+    # S16 人工表回归需显式指定 aligned，auto 优先 V2 核验表。
+    result = build_for_paper("P001", _load("P001"), mode="aligned")
     assert result.mode == MODE_ALIGNED
     assert len(_method_ids(result)) == 10
 
@@ -177,17 +178,18 @@ def test_same_name_reuses_one_entity_and_one_edge():
     assert uses[0]["target_entity_id"] == "P999_M002"
 
 
-def test_proposes_is_only_the_first_proposed_item():
+def test_explicit_proposal_can_follow_borrowed_method():
+    # 顺序调整后仍应选择有提出证据的 Alpha。
     result = build_for_paper(
         "P999",
         _doc(
-            [("Alpha", "We propose Alpha."), ("Beta", "We use Beta.")],
+            [("Beta", "We use Beta."), ("Alpha", "We propose Alpha.")],
             [("Gamma", "We use Gamma.")],
         ),
     )
     proposes = [r for r in result.doc["relations"] if r["relation_type"] == "PROPOSES"]
     assert len(proposes) == 1
-    assert proposes[0]["target_entity_id"] == "P999_M001"
+    assert proposes[0]["target_entity_id"] == "P999_M002"
     assert proposes[0]["source_entity_id"] == "P999_PAPER"
 
 

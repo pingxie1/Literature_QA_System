@@ -149,9 +149,9 @@ class EvidenceFieldSettings(BaseModel):
 
 
 class ProposesSettings(BaseModel):
-    """FIX-1：只有第一个 proposed 方法是本文贡献，其余走 USES。"""
+    """正式抽取使用逐篇核验表。"""
 
-    only_first_as_proposes: bool = True
+    policy: str = "reviewed"
 
 
 class AppliedToPolicySettings(BaseModel):
@@ -310,6 +310,8 @@ def _validate_ranges(settings: Settings) -> None:
     for name in ("vector_top_k", "bm25_top_k", "graph_top_k"):
         if getattr(settings.retrieval, name) <= 0:
             raise ConfigError(f"{name} 必须大于 0")
+    if settings.extraction.proposes.policy != "reviewed":
+        raise ConfigError("extraction.proposes.policy 仅支持 reviewed")
     if settings.extraction.applied_to.policy not in {"evidence_coupled", "off"}:
         raise ConfigError("extraction.applied_to.policy 只能是 evidence_coupled 或 off")
     if settings.extraction.evidence.min_quote_chars < 1:
