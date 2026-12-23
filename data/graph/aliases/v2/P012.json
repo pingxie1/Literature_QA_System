@@ -1,0 +1,332 @@
+{
+  "paper_id": "P012",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "STARK 基准（三个 SKB + 两套查询）",
+      "quote": "To address the gap, we develop STARK, a large-scale Semi-structure retrieval benchmark on Textual and Relational Knowledge Bases.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "构造半结构化检索基准",
+      "entity_type": "Dataset",
+      "canonical_name": "STARK",
+      "aliases": [],
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "四步合成流水线",
+      "quote": "We design a novel pipeline to synthesize realistic user queries that integrate diverse relational information and complex textual properties, together with their ground-truth answers (items).",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "作者提出联合关系与文本的查询合成方法",
+      "entity_type": "Method",
+      "canonical_name": "STARK Query Synthesis",
+      "aliases": [],
+      "method_category": "Data_Preprocessing",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "双 LLM 合成（减少单模型偏置）",
+      "quote": "We use two LLMs to synthesize queries from textual properties and relational requirements, enhancing diversity and reducing bias arise from relying on a single LLM.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[3]",
+      "raw_name": "多 LLM 交叉校验金标",
+      "quote": "we employ multiple LLMs to verify if the candidates from the first step meet the extracted textual properties",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[4]",
+      "raw_name": "查询质量评估（熵 / TTR / 人工）",
+      "quote": "We measure query diversity using Shannon Entropy for word distribution and Type-Token Ratio (TTR) for unique words.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[5]",
+      "raw_name": "五类检索基线 + 四类指标的统一评测",
+      "quote": "We extensively evaluate five classes of retrieval models described below.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "BM25",
+      "quote": "BM25 [39] is a traditional yet powerful sparse retrieval method based on term frequency-inverse document frequency (TF-IDF).",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "BM25",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Algorithm",
+      "role": "baseline_retrieval"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "DPR / ANCE / QAGNN",
+      "quote": "Small Dense Retrievers: DPR [26], ANCE [52], and QAGNN [56].",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Dense Passage Retrieval",
+      "aliases": [
+        "DPR"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Model",
+      "role": "baseline_retrieval"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "ada-002 / voyage / LLM2Vec / GritLM-7b",
+      "quote": "LLM-based Dense Retrievers: text-embedding-ada-002 (abbrev. ada-002) [36], voyage-large-2-instruct",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "text-embedding-ada-002",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Model",
+      "role": "baseline_retrieval"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "multi-ada-002 / ColBERTv2",
+      "quote": "multi-ada-002 splits each document into overlapping chunks and embeds them using the same encoder as the query",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "multi-ada-002",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Model",
+      "role": "baseline_retrieval"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[4]",
+      "raw_name": "GPT-4 / Claude3 重排器",
+      "quote": "We employ GPT-4-turbo (gpt-4-1106-preview) and Claude3 (claude-3-opus), setting k = 20 for synthesized queries and k = 10 for human-generated queries.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "GPT-4-turbo",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Model",
+      "role": "baseline_retrieval"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[5]",
+      "raw_name": "PrimeKG / obgn-mag / Amazon Reviews",
+      "quote": "We leverage the existing knowledge graph PrimeKG [8]",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "STARK-AMAZON",
+      "quote": "As shown in Figure 2, we construct three large-scale SKBs with the relational and textual information with each entity.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "STARK-Amazon",
+      "aliases": [],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "本文构造的三个基准分库之一，商品领域",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "STARK-MAG",
+      "quote": "As shown in Figure 2, we construct three large-scale SKBs with the relational and textual information with each entity.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "STARK-MAG",
+      "aliases": [],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "本文构造的三个基准分库之一，学术领域",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "STARK-PRIME",
+      "quote": "As shown in Figure 2, we construct three large-scale SKBs with the relational and textual information with each entity.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "STARK-PRIME",
+      "aliases": [],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "本文构造的三个基准分库之一，生物医学领域",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Hit@1",
+      "quote": "Hit@k assesses whether the correct item is among the top-k results from the model. We used k = 1 and k = 5 for evaluation.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Hit@1",
+      "aliases": [
+        "Hit@k"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Retrieval_Quality"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "Hit@5",
+      "quote": "• Hit@k assesses whether the correct item is among the top-k results from the model.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Hit@5",
+      "aliases": [
+        "Hit@k"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Retrieval_Quality",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.metrics[2]",
+      "raw_name": "Recall@20",
+      "quote": "Recall@k measures the proportion of relevant items in the top-k results. For synthesized queries, k = 20 is used",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Recall@20",
+      "aliases": [
+        "Recall@k"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Retrieval_Quality"
+    },
+    {
+      "source_field": "paper.metrics[3]",
+      "raw_name": "MRR",
+      "quote": "Mean Reciprocal Rank (MRR) is a statistic for evaluating the average effectiveness of a predictive model.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Mean Reciprocal Rank",
+      "aliases": [
+        "MRR"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Retrieval_Quality"
+    },
+    {
+      "source_field": "paper.metrics[4]",
+      "raw_name": "检索延迟（秒）",
+      "quote": "we evaluated the latency of various models using a single NVIDIA A100-SXM4-80GB GPU",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Latency",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Efficiency"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "半结构化知识库上的检索问答：给定图 G、文本集合 D 与查询 Q，返回满足关系约束且文档满足文本要求的节点集合 A ⊆ V。",
+      "quote": "the output is a set of nodes $A \\subseteq V$ such that for each node $i \\in A$, it satisfies the relational requirements imposed by the structure of G as specified in Q",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Semi-structured Retrieval",
+      "aliases": [
+        "semi-structure retrieval"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "三个具体应用：商品推荐、学术论文检索、精准医学查询（后者含医疗科学家/医生/患者三种角色）。",
+      "quote": "Our benchmark spans three knowledge bases$^{*}$ for applications including product recommendation, academic paper search, and precision medicine inquiries.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    }
+  ],
+  "citations": {
+    "14": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "basis": "核对题名和第一作者，匹配语料内论文。",
+      "cited_corpus_paper_id": "P006"
+    }
+  },
+  "k1_fixes": [
+    {
+      "k1_id": "P012_REV001",
+      "decided_by": "Agent",
+      "note": "对象=review_item:P012_REV001（paper_id=P012；Zotero PDF《Wu 等 - STARK Benchmarking LLM Retrieval on Textual and Relational Kn … e3 重排器” → “GPT-4 / Claude3 Rerankers” | PDF p.7 §3.1 原文“LLM Rerankers: Claude3 and GPT-4 rerankers [11, 62]. These models improve the precision of top-k ada-002 results by reranking them using large language models. We employ GPT-4-turbo (gpt-4-1106-preview) and Claude3 (claude-3-opus)”，中文“重排器”改为原文英文 Rerankers，保留别名 GPT-4、Claude3。处置=CONFIRMED + FIX：按上述 5 项保留、7 项改名修正 canonical_name，完整覆盖 12 个实体；不拆分工作表记录；M008/M009/M010 多模型合称、M012 数据集性质见备注，供后续结构化应用评估。"
+    },
+    {
+      "k1_id": "P012_REV008",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[0]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P012_REV009",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[1]",
+      "method_category": "Retrieval_Model"
+    },
+    {
+      "k1_id": "P012_REV010",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[2]",
+      "method_category": "Retrieval_Model"
+    },
+    {
+      "k1_id": "P012_REV011",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[3]",
+      "method_category": "Retrieval_Model"
+    },
+    {
+      "k1_id": "P012_REV012",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[4]",
+      "method_category": "Retrieval_Model"
+    }
+  ]
+}

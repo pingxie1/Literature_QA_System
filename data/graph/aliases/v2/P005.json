@@ -1,0 +1,468 @@
+{
+  "paper_id": "P005",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "KG$^{2}$RAG 三阶段框架",
+      "quote": "In this paper, we propose a novel Knowledge Graph-Guided Retrieval Augmented Generation (KG$^{2}$RAG) framework that utilizes knowledge graphs (KGs) to provide fact-level relationships between chunks, improving the diversity and coherence of the retrieved results.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "新提出知识图谱引导的检索增强框架",
+      "entity_type": "Method",
+      "canonical_name": "KG²RAG",
+      "aliases": [
+        "KG$^{2}$RAG"
+      ],
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "Document Offline Processing：chunk–KG 关联（式 1）",
+      "quote": "Note that the chunk-KG association process is query-independent, which implies that it can be performed offline, only needs to be constructed once for all documents, and supports incremental updates for new documents.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "Graph-guided Expansion：种子 chunk 的 m 跳图扩展（式 3–5）",
+      "quote": "where traverse($\\cdot$) can be implemented with the breadth-first search (BFS) algorithm, serving as a function that captures all entities in $G _ {q}^{0}$, corresponding m-hop neighboring entities, and all edges linking these entities to form an expanded subgraph.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[3]",
+      "raw_name": "KG-based Context Organization — Serving as a Filter（式 6–7）",
+      "quote": "Note that multiple edges may connect a pair of nodes due to redundant knowledge, which promotes us to generate the maximum spanning tree (MST) of each connected component.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[4]",
+      "raw_name": "KG-based Context Organization — Serving as an Arranger（式 8）",
+      "quote": "For the text representation, we pick the edge with the highest weight as the root, and concatenate all the chunks linked to the edges using a depth-first search (DFS) algorithm to form a coherent paragraph.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "LLaMA3-8B",
+      "quote": "we use LLaMA3-8B (Dubey et al., 2024) as the LLM for KG construction and response generation",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "LLaMA3-8B",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "mxbaiembed-large",
+      "quote": "mxbaiembed-large (Li and Li, 2024) as the embedding model",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "mxbaiembed-large",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "bge-reranker-large（cross-encoder reranker）",
+      "quote": "bge-reranker-large (Xiao et al., 2023) as the cross-encoder reranker for both Hybrid RAG and KG$^{2}$RAG",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "bge-reranker-large",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "BFS / DFS / 最大生成树等经典图算法",
+      "quote": "where traverse($\\cdot$) can be implemented with the breadth-first search (BFS) algorithm",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Breadth-first Search",
+      "aliases": [
+        "BFS"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Algorithm",
+      "role": "other"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[4]",
+      "raw_name": "Semantic RAG（Jiang et al., 2023）",
+      "quote": "Semantic RAG (Jiang et al., 2023), which employs a semantic-based approach to retrieve relevant chunks.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Semantic RAG",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "System_Architecture",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[5]",
+      "raw_name": "Hybrid RAG（Gao et al., 2021 + BM25）",
+      "quote": "Hybrid RAG (Gao et al., 2021), which combines a semantic-based retrieval method with a keyword-based retrieval method",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Hybrid RAG",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Fusion_Method",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[6]",
+      "raw_name": "GraphRAG（Edge et al., 2024）",
+      "quote": "GraphRAG (Edge et al., 2024), which constructs a graph-based index with an LLM.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "GraphRAG",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "System_Architecture",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[7]",
+      "raw_name": "LightRAG（Guo et al., 2024）",
+      "quote": "LightRAG (Guo et al., 2024), which acts as a lightweight version of GraphRAG.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "LightRAG",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "System_Architecture",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[8]",
+      "raw_name": "LLM-only 基线",
+      "quote": "LLM-only, which directly instructs LLMs to generate responses to user queries without any additional retrieval mechanisms.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "LLM-only",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "System_Architecture",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[9]",
+      "raw_name": "HotpotQA 官方评测脚本",
+      "quote": "we use the evaluation script provided by HotpotQA to measure the F1 score, precision, and recall between the retrieved chunks and referenced facts",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[10]",
+      "raw_name": "按句子/段落结构切 chunk 的既有做法",
+      "quote": "all documents are first split into n chunks based on the structure of sentences and paragraphs given a predefined chunk size",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "HotpotQA (distractor setting, HotpotQA-Dist)",
+      "quote": "In the distractor setting, a total of ten documents are provided as supporting materials, including all useful knowledge as well as some irrelevant content.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "HotpotQA",
+      "aliases": [
+        "distractor setting"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "HotpotQA (fullwiki setting, HotpotQA-Full)",
+      "quote": "In the fullwiki setting, it is required to identify useful knowledge from the entire 66,581 documents extracted from Wikipedia.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "Shuffle-HotpotQA-Dist / Shuffle-HotpotQA-Full",
+      "quote": "Furthermore, to alleviate the dependence on prior knowledge during the generation process (i.e., the training corpus of LLMs may contain Wikipedia content) and to better demonstrate the effects of RAG, we construct variants of HotpotQA.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "Shuffle-HotpotQA",
+      "aliases": [
+        "Shuffle-HotpotQA-Dist"
+      ],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "作者打乱实体构造的基准变体",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[3]",
+      "raw_name": "MuSiQue",
+      "quote": "As shown in Table 7, KG$^{2}$RAG maintains superiority on the widely-used MuSiQue dataset (Trivedi et al., 2022) in response F1 score, response exact match (EM) rate, and retrieval F1 score.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "MuSiQue",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[4]",
+      "raw_name": "TriviaQA",
+      "quote": "Also, we conduct experiments on the typical long-context dataset TriviaQA (Joshi et al., 2017). On average, each document in this dataset contains 2,895 words.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "TriviaQA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Response F1（回答质量）",
+      "quote": "For response quality, we adopt the F1 score, precision, and recall as metrics, comparing the generated responses against ground truth answers.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Response F1",
+      "aliases": [
+        "F1"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "Retrieval F1 / Precision / Recall（检索质量）",
+      "quote": "For retrieval quality, we use the evaluation script provided by HotpotQA to measure the F1 score, precision, and recall between the retrieved chunks and referenced facts.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Retrieval F1",
+      "aliases": [
+        "F1"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Retrieval_Quality"
+    },
+    {
+      "source_field": "paper.metrics[2]",
+      "raw_name": "Response Exact Match (EM)",
+      "quote": "KG$^{2}$RAG maintains superiority on the widely-used MuSiQue dataset (Trivedi et al., 2022) in response F1 score, response exact match (EM) rate, and retrieval F1 score.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Exact Match",
+      "aliases": [
+        "EM"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[3]",
+      "raw_name": "KG 构建成本（#Input tokens / #Output tokens / #LLM calls / 抽取时间，按 chunk 平均）",
+      "quote": "The results, as summarized in Table 9, demonstrate that KG$^{2}$RAG is more efficient in terms of token cost, the number of LLM calls, and time cost.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Token Cost",
+      "aliases": [
+        "input tokens",
+        "token cost"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Efficiency"
+    },
+    {
+      "source_field": "paper.metrics[4]",
+      "raw_name": "平均检索时间 / 生成时间（每 query）",
+      "quote": "We calculate the average retrieval time and generation time of $KG^{2}RAG$ compared to LightRAG and GraphRAG.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Retrieval Time",
+      "aliases": [
+        "retrieval time"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Efficiency",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "知识密集型多跳问答（multi-hop QA）的检索增强生成：给定 query 从文档库检索证据 chunk 并生成回答，在 HotpotQA 的 distractor 与 fullwiki 两种设置下评测 response quality（生成的回答 vs 标准答案）。",
+      "quote": "We conduct experiments on the benchmark dataset HotpotQA (Yang et al., 2018), where each query can be associated with several materials (e.g., relevant content in Wikipedia) to help in response generation.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Multi-hop QA",
+      "aliases": [
+        "multi-hop question answering"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "检索质量评测：衡量召回/组织后的 chunk 与 HotpotQA 参考事实（supporting facts）之间的 F1、precision、recall。",
+      "quote": "For retrieval quality, we use the evaluation script provided by HotpotQA to measure the F1 score, precision, and recall between the retrieved chunks and referenced facts.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Retrieval Evaluation",
+      "aliases": [
+        "retrieval quality"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[2]",
+      "raw_name": "效率分析（附录 A.2）：比较 KG 构建阶段的 token 成本、LLM 调用次数与抽取耗时，以及每 query 的平均检索时间与生成时间。",
+      "quote": "We compare the KG construction cost of KG$^{2}$RAG with two other KG-enhanced RAG approaches: LightRAG (Guo et al., 2024) and GraphRAG (Edge et al., 2024).",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    }
+  ],
+  "citations": {
+    "13": {
+      "k1_id": "P005_R029",
+      "decision": "CONFIRMED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "15": {
+      "k1_id": "P005_R031",
+      "decision": "CONFIRMED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    }
+  },
+  "k1_fixes": [
+    {
+      "k1_id": "P005_REV001",
+      "decided_by": "Agent",
+      "note": "对象=review_item:P005_REV001（paper_id=P005）；告警=self_named_entities：16 个 Method 的 canonical_name 直接取自抽取产物，未与参考图谱对齐，9 个含中文描述 … al., 2024)” → “LightRAG” | PDF p.6 §3.1 Baselines 原文“LightRAG (Guo et al., 2024), which acts as a lightweight version of GraphRAG...”，去除作者年份；P005_M016 | “按句子/段落结构切 chunk 的既有做法” → “Sentence/Paragraph-based Chunking” | PDF p.2 §2.1 原文“all documents are first split into n chunks based on the structure of sentences and paragraphs given a predefined chunk size”，把流程描述改为简洁术语。处置=CONFIRMED + FIX：按上述 5 项保留、11 项改名修正 canonical_name，完整覆盖 16 个实体；不改工作表结构、不拆分记录。"
+    },
+    {
+      "k1_id": "P005_REV005",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[0]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P005_REV006",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[1]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P005_REV007",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[2]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P005_REV010",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[0]",
+      "method_category": "Language_Model"
+    },
+    {
+      "k1_id": "P005_REV011",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[1]",
+      "method_category": "Retrieval_Model"
+    },
+    {
+      "k1_id": "P005_REV012",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[2]",
+      "method_category": "Retrieval_Model"
+    },
+    {
+      "k1_id": "P005_REV014",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[4]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P005_REV015",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[5]",
+      "method_category": "Fusion_Method"
+    },
+    {
+      "k1_id": "P005_REV016",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[6]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P005_REV017",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[7]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P005_REV020",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[10]",
+      "method_category": "Data_Preprocessing"
+    }
+  ]
+}

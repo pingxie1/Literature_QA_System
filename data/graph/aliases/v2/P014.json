@@ -1,0 +1,311 @@
+{
+  "paper_id": "P014",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "Early Fusion 策略",
+      "quote": "We call this approach late fusion, and show that it can be sub-optimal",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "GRAFT-Net（Graphs of Relations Among Facts and Text Networks）",
+      "quote": "To enable early fusion, in this paper we propose a novel graph convolution based neural network, called GRAFT-Net (Graphs of Relations Among Facts and Text Networks), specifically designed to operate over heterogeneous graphs of KB facts and text sentences.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "作者设计用于异构图的早期融合网络",
+      "entity_type": "Method",
+      "canonical_name": "GRAFT-Net",
+      "aliases": [],
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "两路并行的子图检索",
+      "quote": "We retrieve the subgraph $G _ {q}$ using two parallel pipelines",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[3]",
+      "raw_name": "异构更新规则",
+      "quote": "First, we propose heterogeneous update rules that handle KB nodes differently from the text nodes: for instance, LSTM-based updates are used to propagate information into and out of text nodes ($§$ 3.2).",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "作者明确提出异构节点更新机制",
+      "entity_type": "Method",
+      "canonical_name": "Heterogeneous Update Rules",
+      "aliases": [],
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[4]",
+      "raw_name": "有向传播（个性化 PageRank）",
+      "quote": "Second, we introduce a directed propagation method, inspired by personalized Pagerank in IR (Haveliwala, 2002), which constrains the propagation of embeddings in the graph to follow paths starting from seed nodes linked to the question ($§$ 3.3).",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "基于既有算法新设计的有向传播方法",
+      "entity_type": "Method",
+      "canonical_name": "Directed Propagation",
+      "aliases": [],
+      "method_category": "Retrieval_Algorithm",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[5]",
+      "raw_name": "Fact Dropout 正则",
+      "quote": "we randomly drop edges from the graph during training with probability $p _ {0}$. We call this fact-dropout.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "Personalized PageRank",
+      "quote": "we run the Personalized PageRank (PPR) method (Haveliwala, 2002) around these seeds",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Personalized PageRank",
+      "aliases": [
+        "PPR"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Algorithm",
+      "role": "other"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "DrQA 加权词袋",
+      "quote": "we retrieve the top 5 most relevant Wikipedia articles, using the weighted bag-of-words model from DrQA (Chen et al., 2017)",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "DrQA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Algorithm",
+      "role": "other"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "Lucene",
+      "quote": "we populate a Lucene$^{3}$ index with sentences from these articles",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Lucene",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Index_Tool",
+      "role": "indexing_tool"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "LSTM",
+      "quote": "where LSTM refers to a long short-term memory unit",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "LSTM",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "System_Architecture",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[4]",
+      "raw_name": "R-GCN 的关系变换改为关系向量",
+      "quote": "we use relation vectors $x _ {r}$ for $r \\in R _ {q}$ instead of matrices",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[5]",
+      "raw_name": "远程监督",
+      "quote": "Training data for the second step is generated using distant supervision.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Distant Supervision",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Data_Preprocessing",
+      "role": "data_preprocessing"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "WikiMovies-10K",
+      "quote": "WikiMovies-10K consists of 10K randomly sampled training questions from the WikiMovies dataset (Miller et al., 2016), along with the original test and validation sets.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "WikiMovies-10K",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "WebQuestionsSP",
+      "quote": "WebQuestionsSP (Yih et al., 2016) consists of 4737 natural language questions posed over Freebase entities, split up into 3098 training and 1639 test questions.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "WebQuestionsSP",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "KB 下采样变体（10% / 30% / 50%）",
+      "quote": "we construct an additional 3 datasets each from the above two, with the number of KB facts downsampled to 10%, 30% and 50% of the original to simulate settings where the KB is incomplete.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Hits@1",
+      "quote": "Hits@1 / F1 scores compared to SOTA models using only KB or text",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Hits@1",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "F1",
+      "quote": "To compute the F1 score we tune a threshold on the development set to select answers based on binary probabilities for each node in the subgraph.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "F1",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[2]",
+      "raw_name": "答案召回（子图检索阶段）",
+      "quote": "The overall answer recall in our constructed subgraphs is 99.6%.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Answer Recall",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Retrieval_Quality"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "开放域问答：给定自然语言问题，从「KB + 实体链接文本」构成的异构图 G=(K,D,L) 中抽取答案实体。",
+      "quote": "The task is, given a natural language question $q = (w _ {1}, \\ldots, w _ {|q|})$, extract its answers",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Open Domain Question Answering",
+      "aliases": [
+        "open-domain QA",
+        "question answering"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "把 QA 化为问题子图上的节点二分类（是否为答案）。",
+      "quote": "The task of QA then reduces to performing binary classification over the nodes of the graph",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    }
+  ],
+  "citations": {},
+  "k1_fixes": [
+    {
+      "k1_id": "P014_REV001",
+      "decided_by": "Agent",
+      "note": "对象=review_item:P014_REV001（paper_id=P014；Zotero PDF《Sun 等 - 2018 - Open Domain Question Answering Using Early Fusion of  … Convolution Networks (Schlichtkrull et al., 2017) used a linear projection for ψr... Hence in this work we use relation vectors xr for r ∈ Rq instead of matrices”，将中文叙述改为原文英文术语；P014_M012 | “远程监督” → “Distant Supervision” | PDF p.2 原文“Training data for the second step is generated using distant supervision.”，中文描述改为原文英文术语。处置=CONFIRMED + FIX：按上述 3 项保留、9 项改名修正 canonical_name，完整覆盖 12 个实体；不拆分工作表记录；M003 与其子组件 M005/M007/M008/M009 的实体边界问题已在备注说明，供后续结构化应用评估。"
+    },
+    {
+      "k1_id": "P014_REV005",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[0]",
+      "method_category": "Fusion_Method"
+    },
+    {
+      "k1_id": "P014_REV006",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[1]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P014_REV007",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[2]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P014_REV009",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[4]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P014_REV010",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[5]",
+      "method_category": "Training_Strategy"
+    },
+    {
+      "k1_id": "P014_REV012",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[1]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P014_REV013",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[2]",
+      "method_category": "Index_Tool"
+    },
+    {
+      "k1_id": "P014_REV016",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[5]",
+      "method_category": "Data_Preprocessing"
+    }
+  ]
+}

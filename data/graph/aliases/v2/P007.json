@@ -1,0 +1,620 @@
+{
+  "paper_id": "P007",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "SELF-RAG 框架（Self-Reflective Retrieval-Augmented Generation）",
+      "quote": "We introduce a new framework called Self-Reflective Retrieval-Augmented Generation (SELF-RAG) that enhances an LM's quality and factuality through retrieval and self-reflection.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "自反思检索生成框架",
+      "entity_type": "Method",
+      "canonical_name": "Self-RAG",
+      "aliases": [],
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "Reflection tokens（四类反思 token：Retrieve / IsREL / IsSup / IsUse）",
+      "quote": "SELF-RAG trains an LM to learn to retrieve, generate, and critique text passages and its own generation by predicting the next tokens from its original vocabulary as well as newly added special tokens, called reflection tokens.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "新增的生成与自我批评控制机制",
+      "entity_type": "Method",
+      "canonical_name": "Reflection Tokens",
+      "aliases": [],
+      "method_category": "Training_Strategy",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "Reflection tokens 作为 next-token 预测统一进生成过程",
+      "quote": "SELF-RAG trains an arbitrary LM to generate text with reflection tokens by unifying them as the next token prediction from the expanded model vocabulary.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[3]",
+      "raw_name": "Critic 模型 C 的 GPT-4 蒸馏训练",
+      "quote": "we create supervised data by prompting GPT-4 to generate reflection tokens and then distill their knowledge into an in-house C.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[4]",
+      "raw_name": "Generator 的离线数据增强训练",
+      "quote": "During training, we mask out the retrieved text chunks (surrounded by $\\langle p\\rangle$ and $\\langle /p\\rangle$ in Figure 2) for loss calculation and expand the original vocabulary V with a set of reflection tokens",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[5]",
+      "raw_name": "带阈值的自适应检索",
+      "quote": "surpasses a designated threshold, we trigger retrieval",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[6]",
+      "raw_name": "Segment 级 beam search + critique 加权打分",
+      "quote": "We introduce a method to train an arbitrary LM to learn to use retrieval on-demand for diverse instruction-following queries and introduce controlled generation guided by reflections tokens to further improve generation quality and attributions.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "本文引入反思标记引导的可控生成",
+      "entity_type": "Method",
+      "canonical_name": "Reflection-guided Decoding",
+      "aliases": [],
+      "method_category": "Retrieval_Algorithm",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[7]",
+      "raw_name": "训练数据的上/下采样平衡",
+      "quote": "we down-sample and discard 50% of the instances without any retrieval tokens",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[8]",
+      "raw_name": "推理时可定制行为（软权重 / 硬约束）",
+      "quote": "to ensure that result y is mostly supported by evidence, we can set a weight term for the $\\operatorname{IsSUP}$ score higher, while relatively lowering weights for other aspects.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "Llama2（7B / 13B）",
+      "quote": "We use Llama2 7B and 13B (Touvron et al., 2023) as our generator base LM, and we use Llama2 7B as our base critic LM.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Llama 2",
+      "aliases": [
+        "Llama2"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "Contriever-MS MARCO（检索器 R）",
+      "quote": "For the retriever model R, we use off-the-shelf Contriever-MS MARCO (Izacard et al., 2022a) by default and retrieve up to ten documents for each input.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Contriever-MS MARCO",
+      "aliases": [
+        "Contriever"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "GPT-4（OpenAI 2023）",
+      "quote": "To overcome those issues, we create supervised data by prompting GPT-4 to generate reflection tokens and then distill their knowledge into an in-house C.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "GPT-4",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "vLLM",
+      "quote": "We speed up inference using vllm (Kwon et al., 2023).",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "vLLM",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Index_Tool",
+      "role": "indexing_tool"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[4]",
+      "raw_name": "DeepSpeed Stage 3",
+      "quote": "We use DeepSpeed stage 3 (Rajbhandari et al., 2020) to conduct multi-GPU distributed training",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "DeepSpeed Stage 3",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Training_Strategy",
+      "role": "other"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[5]",
+      "raw_name": "A100 80GB 与 Quadro RTX 6000（硬件）",
+      "quote": "We use 4 Nvidia A100 with 80GB memory to train our models.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[6]",
+      "raw_name": "spaCy",
+      "quote": "We then split output sentences using Spacy.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "spaCy",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Data_Preprocessing",
+      "role": "data_preprocessing"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[7]",
+      "raw_name": "Google Programmable Search",
+      "quote": "For bio generation and open-domain QA tasks, we additionally retrieve five documents using Google Programmable Search",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Google Programmable Search",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Index_Tool",
+      "role": "indexing_tool"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[8]",
+      "raw_name": "FactScore / MAUVE / citation precision-recall（评测工具）",
+      "quote": "We use FactScore (Min et al., 2023) to evaluate biographies, and we use official metrics of correctness (str-em), fluency based on MAUVE (Pillutla et al., 2021), and citation precision and recall (Gao et al., 2023) for ASQA.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[9]",
+      "raw_name": "2018 English Wikipedia 官方向量",
+      "quote": "By default, we use Contriever-MS MARCO to retrieve the top five documents from Wikipedia, and use official Wikipedia embeddings based on 2018 English Wikipedia.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[10]",
+      "raw_name": "标准 next-token 语言建模目标",
+      "quote": "We train the generator model M by training on the curated corpus augmented with reflection tokens $D _ {gen}$ using the standard next token objective:",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[11]",
+      "raw_name": "GTR-XXL 提供的 ASQA top-5 文档",
+      "quote": "for ASQA, we use the author-provided top 5 documents by GTR-XXL (Ni et al., 2022) across all baselines for a fair comparison",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "GTR-XXL",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "PopQA（long-tail 子集）",
+      "quote": "For PopQA, we use the long-tail subset, consisting of 1,399 rare entity queries whose monthly Wikipedia page views are less than 100.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "PopQA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "TriviaQA-unfiltered",
+      "quote": "As the TriviaQA-unfiltered (open) test set is not publicly available, we follow prior work's validation and test split (Min et al., 2019; Guu et al., 2020), using 11,313 test queries for evaluation.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "TriviaQA-unfiltered",
+      "aliases": [
+        "TriviaQA"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "PubHealth",
+      "quote": "Closed-set tasks include two datasets, i.e., a fact verification dataset about public health (PubHealth; Zhang et al. 2023) and a multiple-choice reasoning dataset created from scientific exams (ARC-Challenge; Clark et al. 2018).",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "PubHealth",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[3]",
+      "raw_name": "ARC-Challenge",
+      "quote": "Closed-set tasks include two datasets, i.e., a fact verification dataset about public health (PubHealth; Zhang et al. 2023) and a multiple-choice reasoning dataset created from scientific exams (ARC-Challenge; Clark et al. 2018).",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "ARC-Challenge",
+      "aliases": [
+        "ARC"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[4]",
+      "raw_name": "Biography generation（传记生成，Min et al. 2023）",
+      "quote": "Our SELF-RAG (bottom two rows) demonstrates a substantial performance advantage over supervised fine-tuned LLMs in all tasks and even outperforms ChatGPT in PubHealth, PopQA, biography generations, and ASQA (Rouge and MAUVE).",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "Biography Generation",
+      "aliases": [
+        "Bio generation",
+        "biography generations"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[5]",
+      "raw_name": "ALCE-ASQA",
+      "quote": "On ASQA, we evaluate models on sampled 150 instances and exclude ablations involving adaptive or no retrieval processes.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "ASQA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[6]",
+      "raw_name": "训练语料（Open-Instruct + KILT + ASQA + ARC-Easy / OpenBookQA）",
+      "quote": "In particular, we sample instances from Open-Instruct processed data (Wang et al., 2023) and knowledge-intensive datasets (Petroni et al., 2021; Stelmakh et al., 2022; Mihaylov et al., 2018).",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "Open-Instruct",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[7]",
+      "raw_name": "English Wikipedia（检索语料）",
+      "quote": "we found that the 2018 Wikipedia sometimes lacks articles about some entities that have been more recently added to Wikipedia.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "English Wikipedia",
+      "aliases": [
+        "Wikipedia"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Accuracy（closed-set acc）",
+      "quote": "Specifically, SELF-RAG outperforms ChatGPT and retrieval-augmented Llama2-chat on Open-domain QA, reasoning and fact verification tasks, and it shows significant gains in improving factuality and citation accuracy for long-form generations relative to these models.$^{1}$",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Closed-set Accuracy",
+      "aliases": [
+        "accuracy"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "Accuracy（answer inclusion，PopQA / TriviaQA）",
+      "quote": "We evaluate performance based on whether gold answers are included in the model generations instead of strictly requiring exact matching, following Mallen et al. (2023); Schick et al. (2023).",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Answer Inclusion",
+      "aliases": [
+        "gold answers"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[2]",
+      "raw_name": "FactScore（FS）",
+      "quote": "We use FactScore (Min et al., 2023) to evaluate biographies, and we use official metrics of correctness (str-em), fluency based on MAUVE (Pillutla et al., 2021), and citation precision and recall (Gao et al., 2023) for ASQA.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "FactScore",
+      "aliases": [
+        "FS"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[3]",
+      "raw_name": "str-em（ASQA 正确性）",
+      "quote": "we use official metrics of correctness (str-em), fluency based on MAUVE (Pillutla et al., 2021), and citation precision and recall (Gao et al., 2023) for ASQA",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "str-em",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[4]",
+      "raw_name": "MAUVE",
+      "quote": "On the contrary, a larger weight results in lower MAUVE scores: when generation gets longer and more fluent, there are often more claims that are not fully supported by citations",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "MAUVE",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[5]",
+      "raw_name": "Citation precision / recall",
+      "quote": "Our SELF-RAG bridges this performance gap, even outperforming ChatGPT in citation precision, which measures whether the model-generated claim is fully supported by cited evidence.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Citation Precision",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[6]",
+      "raw_name": "Retrieval frequency（检索频率）",
+      "quote": "In particular, our inference-time algorithm enables us to (1) flexibly adjust retrieval frequency for different downstream applications and (2) customize models' behaviors to user preferences by leveraging reflection tokens through segment-level beam search using the weighted linear sum of the reflection token probabilities as segment score.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Retrieval Frequency",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Efficiency",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.metrics[7]",
+      "raw_name": "S&P（Supported and Plausible，人工评测）",
+      "quote": "Human annotators find SELF-RAG answers are often plausible and supported by relevant passages with higher S&P scores on short-form PopQA",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Supported and Plausible",
+      "aliases": [
+        "S&P"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "短答案开放域问答（short-form generation）：PopQA 与 TriviaQA-unfiltered，需回答关于事实知识的任意问题。",
+      "quote": "Short-form generations tasks include two open-domain question answering (QA) datasets, PopQA (Mallen et al., 2023) and TriviaQA-unfiltered (Joshi et al., 2017), where systems need to answer arbitrary questions about factual knowledge.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Open-Domain QA",
+      "aliases": [
+        "short-form generation"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "闭集任务：公共卫生事实验证（PubHealth）与科学考试多选题推理（ARC-Challenge），以 accuracy 评测。",
+      "quote": "Closed-set tasks include two datasets, i.e., a fact verification dataset about public health (PubHealth; Zhang et al. 2023) and a multiple-choice reasoning dataset created from scientific exams (ARC-Challenge; Clark et al. 2018).",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Closed-set Tasks",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[2]",
+      "raw_name": "长文本生成：传记生成与带引用的长文本问答（ALCE-ASQA），考察事实性与引用准确率。",
+      "quote": "Long-form generation tasks include a biography generation task (Min et al., 2023) and a long-form QA task ALCE-ASQA Gao et al. (2023); Stelmakh et al. (2022).",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Long-form Generation",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[3]",
+      "raw_name": "零样本评测设置：只给任务指令、不给 few-shot 示例。",
+      "quote": "Throughout these experiments, we conduct zero-shot evaluations, where we provide instructions describing tasks without few-shot demonstrations",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    }
+  ],
+  "citations": {
+    "2": {
+      "k1_id": "P007_R023",
+      "decision": "CONFIRMED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "12": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "basis": "核对题名和第一作者，匹配语料内论文。",
+      "cited_corpus_paper_id": "P006"
+    },
+    "19": {
+      "k1_id": "P007_R039",
+      "decision": "CONFIRMED",
+      "resolved_target": "Natural questions: A benchmark for question answering research",
+      "decided_by": "Agent"
+    }
+  },
+  "k1_fixes": [
+    {
+      "k1_id": "P007_REV001",
+      "decided_by": "Agent",
+      "note": "对象=review_item:P007_REV001（paper_id=P007；Zotero PDF《Asai 等 - 2024 - SELF-RAG LEARNING TO RETRIEVE, GENERATE, AND CRITIQU … ”，p.4“train the final generator model (M) using the conventional LM objective”，改为英文术语式名称；P007_M021 | “GTR-XXL 提供的 ASQA top-5 文档” → “ASQA Top-5 Documents from GTR-XXL” | PDF p.7 §4.3 原文“for ASQA, we use the author-provided top 5 documents by GTR-XXL (Ni et al., 2022) across all baselines for a fair comparison.”，改为英文术语式名称。处置=CONFIRMED + FIX：按上述 5 项保留、16 项改名修正 canonical_name，完整覆盖 21 个实体；不拆分工作表记录；M018 多指标合并命名、M019/M021 数据资源类实体的跨对象限制已在备注说明，供后续结构化应用评估。"
+    },
+    {
+      "k1_id": "P007_REV016",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[0]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P007_REV018",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[2]",
+      "method_category": "Training_Strategy"
+    },
+    {
+      "k1_id": "P007_REV019",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[3]",
+      "method_category": "Training_Strategy"
+    },
+    {
+      "k1_id": "P007_REV020",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[4]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P007_REV021",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[5]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P007_REV023",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[7]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P007_REV025",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[0]",
+      "method_category": "Language_Model"
+    },
+    {
+      "k1_id": "P007_REV026",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[1]",
+      "method_category": "Retrieval_Model"
+    },
+    {
+      "k1_id": "P007_REV027",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[2]",
+      "method_category": "Language_Model"
+    },
+    {
+      "k1_id": "P007_REV029",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[4]",
+      "method_category": "Training_Strategy"
+    },
+    {
+      "k1_id": "P007_REV035",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[10]",
+      "method_category": "Loss_Function"
+    }
+  ]
+}

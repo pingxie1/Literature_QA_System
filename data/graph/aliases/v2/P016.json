@@ -1,0 +1,310 @@
+{
+  "paper_id": "P016",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "把 KGA 定义为两阶段问题",
+      "quote": "KGA is the process of converting structural KGs into sequential texts while maximizing model performance. We subdivide it into the graph transformation phase and the linearization phase.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "81 个图特征的三层刻画",
+      "quote": "we selected 25 node features, 8 edge features, and 48 graph features to study",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "13 种格式 / 13 种顺序 / 14 种模板的系统对照",
+      "quote": "we investigate the performance of 13 formats, 13 orders, and 14 templates across 15 models, 3 datasets, and 2 enhancement tricks",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[3]",
+      "raw_name": "用中心性提升子图（加虚拟全局节点 / 加反向边）",
+      "quote": "Based on that, we design two methods to improve the centrality of a sub-KG: adding a virtual global node and adding reverse edges.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "作者设计两种图变换之一，新增全局节点",
+      "entity_type": "Method",
+      "canonical_name": "Virtual Global Node Augmentation",
+      "aliases": [],
+      "method_category": "Retrieval_Algorithm",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[4]",
+      "raw_name": "机制可解释性分析（Information Flow Routes + t-SNE）",
+      "quote": "We conduct case studies of interpretability analysis using Information Flow Routes (Ferrando and Voita 2024)",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[5]",
+      "raw_name": "因子的可组合性（usability）",
+      "quote": "We find the factors in the linearization phase are combinable, which means using two optimal methods simultaneously usually remains optimal",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "NetworkX",
+      "quote": "we use the Python library NetworkX (Hagberg, Schult, and Swart 2008) to compute the graph features",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "NetworkX",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Index_Tool",
+      "role": "indexing_tool"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "MVP",
+      "quote": "KG-to-Text is a unique format that designs and trains models to convert KGs to natural language sentences, where we use MVP (Tang et al. 2023)",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "MVP",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "DOT / GML",
+      "quote": "we test the two most commonly used GDLs: DOT (Gansner, Koutsofios, and North 2006), and GML (Brandes et al. 2013)",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "BGE-M3 / all-mpnet-base-v2",
+      "quote": "we try two sentence embedding models (all-mpnet-base-v2$^{1}$ and BGE-M3 (Chen et al. 2024))",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "BGE-M3",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[4]",
+      "raw_name": "vLLM",
+      "quote": "we use vLLM (Kwon et al. 2023) with a temperature of 0 and a top-p of 0.25 for inference, a greedy decoding strategy, and a zero-shot prompt",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "vLLM",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Index_Tool",
+      "role": "indexing_tool"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[5]",
+      "raw_name": "LoRA",
+      "quote": "We test the performance of different factors under few-shot (Brown et al. 2020) and fine-tuning by LoRa (Hu et al. 2022)",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "LoRA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Training_Strategy",
+      "role": "other"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "GraphextQA",
+      "quote": "GraphextQA (Shen et al. 2023)",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "GraphextQA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "ComplexWebQuestions (CWQ)",
+      "quote": "ComplexWebQuestions(CWQ) (Talmor and Berant 2018)",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "ComplexWebQuestions",
+      "aliases": [
+        "CWQ"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "WebQuestionsSP (WQSP)",
+      "quote": "WebQuestionsSP(WQSP) (Yih et al. 2016)",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "WebQuestionsSP",
+      "aliases": [
+        "WQSP"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Hits@1",
+      "quote": "We follow previous work (Jiang et al. 2023b) to use Hits@1 to evaluate the correctness of the prediction",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Hits@1",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "Rank-biased Overlap (RBO)",
+      "quote": "Rank-biased Overlap (RBO) (Webber, Moffat, and Zobel 2010) measures the similarity between incomplete rankings and weight high ranks more heavily than low ranks.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Rank-biased Overlap",
+      "aliases": [
+        "RBO"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Retrieval_Quality"
+    },
+    {
+      "source_field": "paper.metrics[2]",
+      "raw_name": "Z-score 化 Hits@1",
+      "quote": "Z-score is standardized Hits@1.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Standardized Hits@1",
+      "aliases": [
+        "Z-score"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "KGQA：给定问题与检索到的子图，让 LLM 直接输出答案实体，考察 KGA 各因子对正确率的影响。",
+      "quote": "We use three commonly used KGQA datasets",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Knowledge Graph Question Answering",
+      "aliases": [
+        "KGQA"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "把 KG+RAG 中的「KG 如何输入 LLM」单独抽出来作为一个可系统研究的问题。",
+      "quote": "KG Alignment with LLMs (KGA), i.e., how to input KGs into LLM.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Knowledge Graph Alignment",
+      "aliases": [
+        "KGA"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "body",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Reverse Edge Augmentation",
+      "aliases": [],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "作者设计两种图变换之一，加入反向边",
+      "method_category": "Retrieval_Algorithm",
+      "role": "proposed_contribution",
+      "quote": "Based on that, we design two methods to improve the centrality of a sub-KG: adding a virtual global node and adding reverse edges.",
+      "evidence_source": "body"
+    }
+  ],
+  "citations": {
+    "9": {
+      "k1_id": "P016_R021",
+      "decision": "CONFIRMED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "17": {
+      "k1_id": "P016_R027",
+      "decision": "CONFIRMED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "22": {
+      "k1_id": "P016_R032",
+      "decision": "CONFIRMED",
+      "resolved_target": "Mistral 7B",
+      "decided_by": "Agent"
+    },
+    "36": {
+      "k1_id": "P016_R045",
+      "decision": "CONFIRMED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    }
+  },
+  "k1_fixes": [
+    {
+      "k1_id": "P016_REV016",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[1]",
+      "method_category": "Language_Model"
+    },
+    {
+      "k1_id": "P016_REV020",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[5]",
+      "method_category": "Training_Strategy"
+    }
+  ]
+}

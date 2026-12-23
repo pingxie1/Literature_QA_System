@@ -1,0 +1,562 @@
+{
+  "paper_id": "P017",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "以图数据管理为切入的四部分拆解",
+      "quote": "we approach this survey explicitly from the perspective of graph data management",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "数据库层二分：已有知识图 vs 文本生成图",
+      "quote": "The discussion will be organized into two categories: existing knowledge graphs and the graph from the texts.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "检索层二分：非参数化 vs 学习式",
+      "quote": "For graph retrieval, we will categorize existing graph techniques into non-parameterized methods and learning-based methods",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.method.proposed[3]",
+      "raw_name": "提示层二分：拓扑感知提示 vs 文本提示",
+      "quote": "For Graph Prompting, we will explore two distinct classes: Graph-Structure Prompting and Text Prompting",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.method.proposed[4]",
+      "raw_name": "流水线拓扑三型：顺序 / 循环 / 树",
+      "quote": "we categorize the pipelines in RAG into three distinct types: Sequential Pipeline, Loop Pipeline, and Tree Pipeline",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.method.proposed[5]",
+      "raw_name": "控制器四族：RL / System-2 / Verifier / 预算感知",
+      "quote": "we present four widely adopted controller families in RAG systems",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.method.proposed[6]",
+      "raw_name": "任务三族与评测归纳",
+      "quote": "we systematically categorize the applications of RAG into three key tasks",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "HippoRAG（Personalized PageRank 扩散检索）",
+      "quote": "HippoRAG $[71]$ illustrates diffusion-driven retrieval, where detected query entities are aligned to knowledge graph nodes and used as seeds for Personalized PageRank",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "G-Retriever（Prize-Collecting Steiner Tree 子图检索）",
+      "quote": "A key innovation of this benchmark is formulating the retrieval of subgraph as a Prize-Collecting Steiner Tree optimization $[18]$ problem",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "GraphRAG（社区检测 + 社区摘要）",
+      "quote": "It builds an LLM-derived knowledge graph that uses community detection algorithms, such as Leiden, to group related entities and relationships into modular communities.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "Self-RAG（反思 token 驱动的取-生-评）",
+      "quote": "Self-RAG $[6]$ trains a model to retrieve, generate, and critique using reflection tokens.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[4]",
+      "raw_name": "CRAG（轻量检索评估器 + 纠错动作）",
+      "quote": "CRAG $[212]$ adds a lightweight retrieval evaluator that estimates the quality of retrieved documents and triggers corrective actions",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[5]",
+      "raw_name": "Adaptive-RAG（按查询复杂度选流水线）",
+      "quote": "Adaptive-RAG $[89]$ predicts query complexity and selects among no-retrieval, single-step retrieval, or iterative retrieval strategies",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[6]",
+      "raw_name": "QA-GNN（working graph 联合推理）",
+      "quote": "QA-GNN $[220]$ integrates LMs and KGs for question answering with a sequential pipeline.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "WebQSP",
+      "quote": "WebQ $[15]$ and WebQSP $[222]$ focus on entity linking and compositional queries over knowledge graphs",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "GrailQA",
+      "quote": "GraILQA $[66]$ targets schema generalization across unseen relations",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "RelBench",
+      "quote": "RelBench $[163]$ provides standardized node, edge, and graph prediction suites.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.datasets[3]",
+      "raw_name": "MedQA / PubMedQA",
+      "quote": "MedQA $[100]$ and PubMedQA $[101]$ address clinically grounded QA with domain terminology and long-context evidence",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.datasets[4]",
+      "raw_name": "AlphaFin",
+      "quote": "AlphaFin $[115]$ represents financial analysis and forecasting under realistic market dynamics",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Exact Match / F1 / Accuracy",
+      "quote": "Exact Match (EM), token-level F1 score, and Accuracy are standard",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "ROUGE / BLEU / METEOR",
+      "quote": "Recall-Oriented Understudy for Gisting Evaluation (ROUGE), Bilingual Evaluation Understudy (BLEU), and Metric for Evaluation of Translation with Explicit ORdering (METEOR) applied when systems produce long-form justifications",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.metrics[2]",
+      "raw_name": "MRR / NDCG / Hits@k",
+      "quote": "For ranking and retrieval in graph reasoning, Mean Reciprocal Rank (MRR), Normalized Discounted Cumulative Gain (NDCG), and Hits@k are additionally reported.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.metrics[3]",
+      "raw_name": "TTFT（Time to First Token）",
+      "quote": "Efficiency and stability are often captured with latency measures such as Time to First Token (TTFT) and robustness measures such as Self-Consistency Rate (SCR).",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.metrics[4]",
+      "raw_name": "RMSD",
+      "quote": "biology-oriented structure comparison relies on Root Mean Square Deviation (RMSD)",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.metrics[5]",
+      "raw_name": "Cumulative Return / Sharpe Ratio / Maximum Drawdown",
+      "quote": "finance-oriented studies commonly track Cumulative Return, Sharpe Ratio, Maximum Drawdown and so on",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "知识图问答（KGQA）：用 KG 中的结构化信息回答自然语言问题，强调多跳与约束。",
+      "quote": "Knowledge Graph Question Answering (KGQA) targets answering natural language queries by leveraging the structured information encoded in KGs.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Knowledge Graph Question Answering",
+      "aliases": [],
+      "origin": "surveyed_only",
+      "relation_type": null,
+      "basis": "综述讨论的任务，仅保留实体。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "图中心任务：节点分类、链接预测、图分类，借检索到的子图强化中心节点表示。",
+      "quote": "By incorporating LLMs into graph task execution, the retrieval of relevant subgraphs or neighboring nodes can improve the accuracy of tasks like node classification, link prediction, and graph classification.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Node Classification",
+      "aliases": [],
+      "origin": "surveyed_only",
+      "relation_type": null,
+      "basis": "综述讨论的任务，仅保留实体。"
+    },
+    {
+      "source_field": "paper.task[2]",
+      "raw_name": "领域任务：学术、电商、科学文献、医疗、立法等领域，用图整合领域知识以提升检索精度。",
+      "quote": "GraphRAG can be effectively employed in diverse domains such as academia, e-commerce, scientific literature, healthcare, and legislation",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Domain Tasks",
+      "aliases": [],
+      "origin": "surveyed_only",
+      "relation_type": null,
+      "basis": "综述讨论的任务，仅保留实体。"
+    }
+  ],
+  "citations": {
+    "15": {
+      "k1_id": "P017_R026",
+      "decision": "REJECTED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "21": {
+      "k1_id": "P017_R030",
+      "decision": "CONFIRMED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "22": {
+      "k1_id": "P017_R031",
+      "decision": "CONFIRMED",
+      "resolved_target": "Language models are few-shot learners",
+      "decided_by": "Agent"
+    },
+    "26": {
+      "k1_id": "P017_R034",
+      "decision": "REJECTED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "35": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "Go for a walk and arrive at the answer: Reasoning over paths in knowledge bases using reinforcement learning",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "37": {
+      "k1_id": "P017_R042",
+      "decision": "CONFIRMED",
+      "resolved_target": "EWEK-QA: Enhanced web and efficient knowledge graph retrieval for citation-based question answering systems",
+      "decided_by": "Agent"
+    },
+    "48": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "From local to global: A graph rag approach to query-focused summarization",
+      "basis": "按原书目作者与出版信息之间的题名校正。",
+      "cited_corpus_paper_id": "P003"
+    },
+    "64": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "Beyond I.I.D.: three levels of generalization for question answering on knowledge bases",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "69": {
+      "k1_id": "P017_R073",
+      "decision": "CONFIRMED",
+      "resolved_target": "Hipporag: Neurobiologically inspired long-term memory for large language models",
+      "decided_by": "Agent"
+    },
+    "70": {
+      "k1_id": "P017_R074",
+      "decision": "CONFIRMED",
+      "resolved_target": "A survey on large language models: Applications, challenges, limitations, and practical usage",
+      "decided_by": "Agent"
+    },
+    "75": {
+      "k1_id": "P017_R079",
+      "decision": "CONFIRMED",
+      "resolved_target": "G-retriever: Retrieval-augmented generation for textual graph understanding and question answering",
+      "decided_by": "Agent"
+    },
+    "76": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "Robust disambiguation of named entities in text",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "88": {
+      "k1_id": "P017_R090",
+      "decision": "CONFIRMED",
+      "resolved_target": "Kg-agent: An efficient autonomous agent framework for complex reasoning over knowledge graph",
+      "decided_by": "Agent"
+    },
+    "89": {
+      "k1_id": "P017_R091",
+      "decision": "CONFIRMED",
+      "resolved_target": "Unikgqa: Unified retrieval and reasoning for solving multi-hop question answering over knowledge graph",
+      "decided_by": "Agent"
+    },
+    "94": {
+      "k1_id": "P017_R095",
+      "decision": "CONFIRMED",
+      "resolved_target": "Active retrieval augmented generation",
+      "decided_by": "Agent"
+    },
+    "96": {
+      "k1_id": "P017_R097",
+      "decision": "CONFIRMED",
+      "resolved_target": "Graph chain-of-thought: Augmenting large language models by reasoning on graphs",
+      "decided_by": "Agent"
+    },
+    "100": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "Triviaqa: A large scale distantly supervised challenge dataset for reading comprehension",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "102": {
+      "k1_id": "P017_R102",
+      "decision": "CONFIRMED",
+      "resolved_target": "KG-GPT: A general framework for reasoning on knowledge graphs using large language models",
+      "decided_by": "Agent"
+    },
+    "103": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "Factkg: Fact verification via reasoning on knowledge graphs",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "105": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "Natural questions: a benchmark for question answering research",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "106": {
+      "k1_id": "P017_R104",
+      "decision": "CONFIRMED",
+      "resolved_target": "Query graph generation for answering multi-hop complex questions from knowledge bases",
+      "decided_by": "Agent"
+    },
+    "110": {
+      "k1_id": "P017_R108",
+      "decision": "CONFIRMED",
+      "resolved_target": "Dalk: Dynamic co-augmentation of llms and kg to answer alzheimer's disease questions with scientific literature",
+      "decided_by": "Agent"
+    },
+    "118": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "Riddlesense: Reasoning about riddle questions featuring linguistic creativity and commonsense knowledge",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "120": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "Knowledge graph-enhanced large language models via path selection",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "127": {
+      "k1_id": "P017_R120",
+      "decision": "CONFIRMED",
+      "resolved_target": "Improving complex knowledge base question answering with relation-aware subgraph retrieval and reasoning network",
+      "decided_by": "Agent"
+    },
+    "142": {
+      "k1_id": "P017_R131",
+      "decision": "CONFIRMED",
+      "resolved_target": "Foundation and large language models: fundamentals, challenges, opportunities, and social impacts",
+      "decided_by": "Agent"
+    },
+    "143": {
+      "k1_id": "P017_R132",
+      "decision": "CONFIRMED",
+      "resolved_target": "A comprehensive overview of large language models",
+      "decided_by": "Agent"
+    },
+    "147": {
+      "k1_id": "P017_R135",
+      "decision": "CONFIRMED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "150": {
+      "k1_id": "P017_R138",
+      "decision": "CONFIRMED",
+      "resolved_target": "Large language models and knowledge graphs: Opportunities and challenges",
+      "decided_by": "Agent"
+    },
+    "155": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "KILT: a benchmark for knowledge intensive language tasks",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "159": {
+      "k1_id": "P017_R143",
+      "decision": "CONFIRMED",
+      "resolved_target": "FABULA: intelligence report generation using retrieval-augmented narrative construction",
+      "decided_by": "Agent"
+    },
+    "161": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "Relbench: A benchmark for deep learning on relational databases",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "162": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "ATOMIC: an atlas of machine commonsense for if-then reasoning",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "167": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "Mintaka: A complex, natural, and multilingual dataset for end-to-end question answering",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "175": {
+      "k1_id": "P017_R155",
+      "decision": "CONFIRMED",
+      "resolved_target": "History semantic graph enhanced conversational KBQA with temporal information modeling",
+      "decided_by": "Agent"
+    },
+    "185": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "Grapeqa: Graph augmentation and pruning to enhance question-answering",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "189": {
+      "k1_id": "P017_R165",
+      "decision": "CONFIRMED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "205": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "Stark: Benchmarking llm retrieval on textual and relational knowledge bases",
+      "basis": "按原书目作者与出版信息之间的题名校正。",
+      "cited_corpus_paper_id": "P012"
+    },
+    "209": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "A comprehensive study on text-attributed graphs: Benchmarking and rethinking",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "212": {
+      "k1_id": "P017_R185",
+      "decision": "CONFIRMED",
+      "resolved_target": "Kg-rank: Enhancing large language models for medical qa with knowledge graphs and ranking techniques",
+      "decided_by": "Agent"
+    },
+    "215": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "Crag – comprehensive rag benchmark",
+      "basis": "按原书目作者与出版信息之间的题名校正。",
+      "cited_corpus_paper_id": "P018"
+    },
+    "222": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "Decaf: Joint decoding of answers and logical forms for question answering over knowledge bases",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "228": {
+      "k1_id": "P017_R199",
+      "decision": "CONFIRMED",
+      "resolved_target": "Graphtranslator: Aligning graph model to large language model for open-ended tasks",
+      "decided_by": "Agent"
+    },
+    "236": {
+      "k1_id": "P017_R207",
+      "decision": "CONFIRMED",
+      "resolved_target": "A survey of large language models",
+      "decided_by": "Agent"
+    }
+  },
+  "k1_fixes": [
+    {
+      "k1_id": "P017_REV054",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[0]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P017_REV055",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[1]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P017_REV056",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[2]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P017_REV060",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[6]",
+      "method_category": "System_Architecture"
+    }
+  ]
+}

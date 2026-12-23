@@ -1,0 +1,286 @@
+{
+  "paper_id": "P009",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "Fusion-in-Decoder (FiD)",
+      "quote": "The model thus performs evidence fusion in the decoder only, and we refer to it as Fusion-in-Decoder.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "作者命名的解码器证据融合模型",
+      "entity_type": "Method",
+      "canonical_name": "Fusion-in-Decoder",
+      "aliases": [
+        "FiD"
+      ],
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "段落独立编码 / 联合解码",
+      "quote": "By processing passages independently in the encoder, but jointly in the decoder, this method differs from",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "特殊标记 question:/title:/context:",
+      "quote": "We add special tokens question:, title: and context: before the question, title and text of each passage.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[3]",
+      "raw_name": "少量段落训练 + 100 段落微调",
+      "quote": "Further, we propose to finetune the previous models using 100 passages for 1000 steps.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "T5",
+      "quote": "We initialize our models with the pretrained T5 models (Raffel et al., 2020)",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "T5",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "DPR",
+      "quote": "In DPR, passages and questions are represented as dense vector representations, computed using two BERT networks.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Dense Passage Retrieval",
+      "aliases": [
+        "DPR"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "BM25 / Apache Lucene",
+      "quote": "For the retrieval of support passages, we consider two methods: BM25 (Robertson et al., 1995) and DPR (Karpukhin et al., 2020).",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "BM25",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Algorithm",
+      "role": "baseline_retrieval"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "FAISS",
+      "quote": "Retrieval is performed using approximate nearest neighbors with the FAISS library.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "FAISS",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Index_Tool",
+      "role": "indexing_tool"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[4]",
+      "raw_name": "Adam",
+      "quote": "using Adam (Kingma and Ba, 2014) with a constant learning rate of",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Adam",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Training_Strategy",
+      "role": "other"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[5]",
+      "raw_name": "HuggingFace Transformers",
+      "quote": "available in the HuggingFace Transformers library.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Hugging Face Transformers",
+      "aliases": [
+        "HuggingFace"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Index_Tool",
+      "role": "indexing_tool"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "NaturalQuestions",
+      "quote": "NaturalQuestions (Kwiatkowski et al., 2019) contains questions corresponding to Google search queries.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "Natural Questions",
+      "aliases": [
+        "NaturalQuestions"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "TriviaQA",
+      "quote": "TriviaQA (Joshi et al., 2017) contains questions gathered from trivia and quiz-league",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "TriviaQA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "SQuAD v1.1",
+      "quote": "SQuAD v1.1 (Rajpurkar et al., 2016) is a reading comprehension dataset.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "SQuAD v1.1",
+      "aliases": [
+        "SQuAD"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Exact Match (EM)",
+      "quote": "Predicted answers are evaluated with the standard exact match metric (EM), as introduced by Rajpurkar et al. (2016).",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Exact Match",
+      "aliases": [
+        "EM"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "F1",
+      "quote": "<td>EM</td><td>F1</td>",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "F1",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "开放域问答（open domain QA）：不给定证据，系统自行检索并生成答案。",
+      "quote": "Open domain question answering is the task of answering general domain questions, in which the evidence is not given as input to the system.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Open Domain Question Answering",
+      "aliases": [
+        "open-domain QA"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "答案以自然语言生成（而非抽取片段），因此需要 seq2seq 模型。",
+      "quote": "Then, a sequence-to-sequence model generates the answer, taking as input the retrieved passages in addition to the question.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    }
+  ],
+  "citations": {},
+  "k1_fixes": [
+    {
+      "k1_id": "P009_REV001",
+      "decided_by": "Agent",
+      "note": "对象=review_item:P009_REV001（paper_id=P009；Zotero PDF《Izacard和Grave - 2021 - Leveraging Passage Retrieval with Generative  … ng” | PDF p.5（印刷页 878）§4 原文“To reduce the training computational budget, a simple solution consists in training the model with fewer passages. … Further, we propose to finetune the previous models using 100 passages for 1000 steps.”及 Table 2 标题“Performance depending on the number of passages used during training.”，中文描述改写为对应英文术语。处置=CONFIRMED + FIX：按上述 6 项保留、4 项改名修正 canonical_name，完整覆盖 10 个实体；不拆分工作表记录；M007 混合算法/实现库、M002 与 M001 同机制已在备注说明，供后续结构化应用评估。"
+    },
+    {
+      "k1_id": "P009_REV005",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[0]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P009_REV006",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[1]",
+      "method_category": "Fusion_Method"
+    },
+    {
+      "k1_id": "P009_REV007",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[2]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P009_REV008",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[3]",
+      "method_category": "Training_Strategy"
+    },
+    {
+      "k1_id": "P009_REV009",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[0]",
+      "method_category": "Language_Model"
+    },
+    {
+      "k1_id": "P009_REV010",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[1]",
+      "method_category": "Retrieval_Model"
+    },
+    {
+      "k1_id": "P009_REV012",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[3]",
+      "method_category": "Index_Tool"
+    },
+    {
+      "k1_id": "P009_REV013",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[4]",
+      "method_category": "Training_Strategy"
+    }
+  ]
+}

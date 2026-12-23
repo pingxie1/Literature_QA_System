@@ -1,0 +1,355 @@
+{
+  "paper_id": "P001",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "DPR（Dense Passage Retriever）双编码器",
+      "quote": "Given a collection of M text passages, the goal of our dense passage retriever (DPR) is to index all the passages in a low-dimensional and continuous space, such that it can retrieve efficiently the top k passages relevant to the input question for the reader at run-time.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "作者将 DPR 明确称为本文检索器并给出其设计目标",
+      "entity_type": "Method",
+      "canonical_name": "Dense Passage Retrieval",
+      "aliases": [
+        "DPR",
+        "Dense Passage Retriever"
+      ],
+      "method_category": "Retrieval_Model",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "内积相似度 sim(q,p) = E_Q(q)^T E_P(p)",
+      "quote": "we thus choose the simpler inner product function and improve the dense passage retriever by learning better encoders.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "in-batch negatives + 1 个 BM25 硬负例的训练目标",
+      "quote": "Our best model uses gold passages from the same mini-batch and one BM25 negative passage.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[3]",
+      "raw_name": "FAISS 离线索引 + 在线 top-k 检索流程",
+      "quote": "During inference time, we apply the passage encoder $E _ {P}$ to all the passages and index them using FAISS (Johnson et al., 2017) offline.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[4]",
+      "raw_name": "端到端 QA 系统（DPR + BERT reader）",
+      "quote": "The passage selection model serves as a reranker through cross-attention between the question and the passage.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "BM25 / Lucene",
+      "quote": "$^{9}$Lucene implementation.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "BM25",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Algorithm",
+      "role": "baseline_retrieval",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "BERT-base uncased",
+      "quote": "two independent BERT (Devlin et al., 2019) networks (base, uncased)",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "BERT-base-uncased",
+      "aliases": [
+        "BERT"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "FAISS（HNSW 索引）",
+      "quote": "FAISS configuration: we used HNSW index type on CPU, neighbors to store per node = 512, construction time search depth = 200, search depth = 128.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "FAISS",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Index_Tool",
+      "role": "indexing_tool"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "in-batch negatives 技巧",
+      "quote": "Our best model uses gold passages from the same mini-batch and one BM25 negative passage.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "In-batch Negatives",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Training_Strategy",
+      "role": "negative_sampling",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[4]",
+      "raw_name": "triplet loss（消融对照）",
+      "quote": "The margin value of the triplet loss is set to 1.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Triplet Loss",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Loss_Function",
+      "role": "ablation_component"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[5]",
+      "raw_name": "DrQA 预处理与 100 词定长段落切分",
+      "quote": "We first apply the pre-processing code released in DrQA (Chen et al., 2017) to extract the clean, text-portion of articles from the Wikipedia dump.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "DrQA Preprocessing",
+      "aliases": [
+        "DrQA"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Data_Preprocessing",
+      "role": "data_preprocessing"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[6]",
+      "raw_name": "BM25+DPR 线性融合",
+      "quote": "We used $\\lambda = 1.1$ based on the retrieval accuracy in the development set.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "BM25+DPR Linear Fusion",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Fusion_Method",
+      "role": "fusion_component"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[7]",
+      "raw_name": "联合训练检索器与 reader（Appendix D）",
+      "quote": "We fix the passage encoder in our joint-training scheme while allowing only the question encoder to receive backpropagation signal from the combined (retriever + reader) loss function.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "English Wikipedia dump (2018-12-20)",
+      "quote": "Following (Lee et al., 2019), we use the English Wikipedia dump from Dec. 20, 2018 as the source documents for answering questions.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "English Wikipedia Dump (2018-12-20)",
+      "aliases": [
+        "Wikipedia"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "Natural Questions (NQ)",
+      "quote": "It not only outperforms BM25 by a large margin (65.2% vs. 42.9% in Top-5 accuracy), but also results in a substantial improvement on the end-to-end QA accuracy compared to ORQA (41.5% vs. 33.3%) in the open Natural Questions setting (Lee et al., 2019; Kwiatkowski et al., 2019).",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "Natural Questions",
+      "aliases": [
+        "NQ"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "TriviaQA",
+      "quote": "Selection of positive passages Because only pairs of questions and answers are provided in TREC, WebQuestions and TriviaQA$^{6}$, we use the highest-ranked passage from BM25 that contains the answer as the positive passage.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "TriviaQA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[3]",
+      "raw_name": "WebQuestions (WQ)",
+      "quote": "Selection of positive passages Because only pairs of questions and answers are provided in TREC, WebQuestions and TriviaQA$^{6}$, we use the highest-ranked passage from BM25 that contains the answer as the positive passage.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "WebQuestions",
+      "aliases": [
+        "WQ"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[4]",
+      "raw_name": "CuratedTREC (TREC)",
+      "quote": "Selection of positive passages Because only pairs of questions and answers are provided in TREC, WebQuestions and TriviaQA$^{6}$, we use the highest-ranked passage from BM25 that contains the answer as the positive passage.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "CuratedTREC",
+      "aliases": [
+        "TREC"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[5]",
+      "raw_name": "SQuAD v1.1",
+      "quote": "SQuAD v1.1 (Rajpurkar et al., 2016) is a popular benchmark dataset for reading comprehension.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "SQuAD v1.1",
+      "aliases": [
+        "SQuAD"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Top-k retrieval accuracy",
+      "quote": "a retriever can be evaluated in isolation on top-k retrieval accuracy",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Top-k Retrieval Accuracy",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Retrieval_Quality"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "Exact Match (EM)",
+      "quote": "measured by exact match with the reference answer after minor normalization as in (Chen et al., 2017; Lee et al., 2019).",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Exact Match",
+      "aliases": [
+        "EM"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[2]",
+      "raw_name": "运行效率（吞吐 QPS / 建索引耗时）",
+      "quote": "DPR can be made incredibly efficient, processing 995.0 questions per second, returning top 100 passages per question.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Questions per Second (QPS)",
+      "aliases": [
+        "questions per second"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Efficiency"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "开放域段落检索（open-domain passage retrieval）：为给定问题从大规模语料中返回 top-k 相关段落，是本文的核心评测任务。",
+      "quote": "We focus our research in this work on improving the retrieval component in open-domain QA.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Passage Retrieval",
+      "aliases": [
+        "retrieval accuracy",
+        "retrieval performance",
+        "retrieval results",
+        "retrieve efficiently the top k passages"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "端到端开放域抽取式问答（extractive QA）：答案限定为语料段落中的一个 span。",
+      "quote": "the extractive QA setting, in which the answer is restricted to a span appearing in one or more passages in the corpus.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Open-Domain Extractive Question Answering",
+      "aliases": [
+        "open-domain QA",
+        "open-domain question answering",
+        "end-to-end QA",
+        "extractive QA",
+        "final QA results"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "body",
+      "quote": "However, building the FAISS index on 21-million vectors on a single server takes 8.5 hours.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Index Build Time",
+      "aliases": [
+        "building the FAISS index"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "效率实验报告单机建索引的实际用时，和问答吞吐量分开计量。",
+      "metric_category": "Efficiency"
+    }
+  ],
+  "citations": {},
+  "k1_fixes": []
+}

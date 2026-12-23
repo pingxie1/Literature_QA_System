@@ -1,0 +1,391 @@
+{
+  "paper_id": "P008",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "Holistic GraphRAG Framework",
+      "quote": "We propose a holistic framework of GraphRAG consisting of five key components: query processor, retriever, organizer, generator, and graph data source. Within each component, we review representative GraphRAG techniques.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "Domain-specialized Taxonomy",
+      "quote": "We categorize GraphRAG designs into 10 distinct domains based on their specific applications, including knowledge graph ☐, document graph ☐, scientific graph ☐, social graph ☐, planning & reasoning graph",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "Tri-level Review Scheme",
+      "quote": "we uncover the fundamental task applications (when to retrieve), graph construction methods and relational rationales (what to retrieve), and GraphRAG techniques (how to retrieve) for each domain",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "Graph Neural Networks (GNNs)",
+      "quote": "leveraging graph-based machine learning (e.g., Graph Neural Networks (GNNs)) and graph/network analysis techniques (e.g., Graph Traversal Search and Community Detection",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "Graph Traversal Search",
+      "quote": "graph search algorithms (e.g., Breadth-First Search, Depth-First Search, Monte Carlo Tree Search, and A* search)",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "BM25 / embedding-based retrieval",
+      "quote": "blindly executing the existing BM25 or embedding-based search that relies solely on semantic/lexical similarity ignores relational knowledge encoded in graph structure",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "Graph-based Generator",
+      "quote": "encoding the graph with graph encoders such as GNNs before integrating it into generation can help preserve structural nuances",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "Freebase",
+      "quote": "is an encyclopedic KG that contains a large variety of general and basic facts",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "ConceptNet",
+      "quote": "is a semantic graph, where the links in the graph are used to describe the meaning of different words or ideas",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "WikiData",
+      "quote": "is a crowdsourced knowledge base that functions as a structured analog to the Wikipedia encyclopedia",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.datasets[3]",
+      "raw_name": "STARK-Amazon",
+      "quote": "STARK-Amazon is a large-scale, semi-structured retrieval benchmark dataset for product search on the Amazon platform, integrating textual and relational knowledge bases",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.datasets[4]",
+      "raw_name": "Amazon-Review",
+      "quote": "The Amazon-Review dataset includes reviews with ratings, text, and helpfulness votes, along with product metadata such as descriptions, categories, price, brand, and image features",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.datasets[5]",
+      "raw_name": "MovieLens",
+      "quote": "The MovieLens datasets describe people’s expressed preferences for movies",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.datasets[6]",
+      "raw_name": "Netflix",
+      "quote": "The movie rating files contain over 100 million ratings from 480 thousand randomly chosen, anonymous Netflix customers over 17 thousand movie titles",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.datasets[7]",
+      "raw_name": "PubChem",
+      "quote": "PubChem encompasses a wide range of chemical data, including 2D and 3D structures, chemical and physical properties, bioactivity, pharmacology, toxicology",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.datasets[8]",
+      "raw_name": "ZINC",
+      "quote": "The ZINC dataset is a curated collection of commercially available chemical compounds designed specifically for virtual screening purposes",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.datasets[9]",
+      "raw_name": "RestBench",
+      "quote": "A dataset consisting of multiple APIs to address complex real-world user instructions in two scenarios: TMDB movie database and Spotify music player",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.datasets[10]",
+      "raw_name": "RelBench",
+      "quote": "is a collection of realistic, large-scale, and diverse benchmark datasets for machine learning on relational databases",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Component-level evaluation",
+      "quote": "performance directly influences the GraphRAG system as a whole. Evaluating each component, such as Graph Construction, Retriever, Organizer, and Generator, requires specific designs suited to their unique roles",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "End-to-end benchmark",
+      "quote": "To assess the system’s overall effectiveness, comprehensive end-to-end benchmarks are essential",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.metrics[2]",
+      "raw_name": "Task / domain-specific evaluation",
+      "quote": "Different tasks and domains may impose unique requirements on the GraphRAG system, necessitating specialized designs for each component",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.metrics[3]",
+      "raw_name": "Trustworthiness benchmark",
+      "quote": "A trustworthiness benchmark should evaluate aspects such as robustness against adversarial inputs, data privacy protection, and transparency in how answers are derived, ensuring that outputs are explainable and reliable",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.metrics[4]",
+      "raw_name": "Question-answering accuracy",
+      "quote": "achieving high question-answering accuracy",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "surveyed_only",
+      "basis": "综述分类或介绍对象，无本文实验使用证据。"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "知识图问答（QA），可面向单一领域或跨全局知识。",
+      "quote": "Question-answering (QA) can focus on a single domain or span across global knowledge",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Question Answering",
+      "aliases": [],
+      "origin": "surveyed_only",
+      "relation_type": null,
+      "basis": "综述讨论的任务，仅保留实体。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "事实核查：把陈述映射到知识图上，检索支持或反驳该陈述的事实与关系结构。",
+      "quote": "Fact-checking is to verify the truthfulness of statements by cross-referencing them with reliable sources of information",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Fact Checking",
+      "aliases": [],
+      "origin": "surveyed_only",
+      "relation_type": null,
+      "basis": "综述讨论的任务，仅保留实体。"
+    },
+    {
+      "source_field": "paper.task[2]",
+      "raw_name": "知识图补全：预测新事实、推断缺失事实。",
+      "quote": "Knowledge graph completion is the task of predicting new facts to enhance the comprehensiveness of the graph and infer missing facts",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Knowledge Graph Completion",
+      "aliases": [],
+      "origin": "surveyed_only",
+      "relation_type": null,
+      "basis": "综述讨论的任务，仅保留实体。"
+    },
+    {
+      "source_field": "paper.task[3]",
+      "raw_name": "网络安全分析与防御：分析漏洞、弱点、攻击模式与威胁战术。",
+      "quote": "Cybersecurity Analysis and Defense aims to analyze and respond to vulnerabilities, weaknesses, attack patterns, and threat tactics",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Cybersecurity",
+      "aliases": [],
+      "origin": "surveyed_only",
+      "relation_type": null,
+      "basis": "综述讨论的任务，仅保留实体。"
+    },
+    {
+      "source_field": "paper.task[4]",
+      "raw_name": "多文档摘要（MDS）：用文档图压缩语料、按层次聚类提供不同粒度的摘要。",
+      "quote": "Multi-document summarization aims to condense the contents of multiple documents into a cohesive summary",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Multi-document Summarization",
+      "aliases": [],
+      "origin": "surveyed_only",
+      "relation_type": null,
+      "basis": "综述讨论的任务，仅保留实体。"
+    },
+    {
+      "source_field": "paper.task[5]",
+      "raw_name": "分子性质预测：以查询分子检索相似分子作为示例来提升预测。",
+      "quote": "Molecule property prediction refers to the use of computational methods to estimate the physical, chemical, or biological properties of molecules based on their structure",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Molecular Property Prediction",
+      "aliases": [],
+      "origin": "surveyed_only",
+      "relation_type": null,
+      "basis": "综述讨论的任务，仅保留实体。"
+    },
+    {
+      "source_field": "paper.task[6]",
+      "raw_name": "分子生成：以分子查询检索最相关的分子结构来引导生成。",
+      "quote": "Molecule generation refers to the process of creating or designing new molecular structures, often using generative models",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Molecule Generation",
+      "aliases": [],
+      "origin": "surveyed_only",
+      "relation_type": null,
+      "basis": "综述讨论的任务，仅保留实体。"
+    }
+  ],
+  "citations": {
+    "11": {
+      "k1_id": "P008_R018",
+      "decision": "CONFIRMED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "16": {
+      "k1_id": "P008_R023",
+      "decision": "CONFIRMED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "33": {
+      "k1_id": "P008_R040",
+      "decision": "CONFIRMED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "49": {
+      "k1_id": "P008_R055",
+      "decision": "CONFIRMED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "137": {
+      "k1_id": "P008_R138",
+      "decision": "CONFIRMED",
+      "resolved_target": "Lightrag: Simple and fast retrieval-augmented generation",
+      "decided_by": "Agent"
+    },
+    "180": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "Mistral 7b",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "253": {
+      "k1_id": "P008_R250",
+      "decision": "CONFIRMED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "269": {
+      "k1_id": "P008_R266",
+      "decision": "CONFIRMED",
+      "resolved_target": "Pubmed and beyond: a survey of web tools for searching biomedical literature",
+      "decided_by": "Agent"
+    },
+    "303": {
+      "k1_id": "P008_R299",
+      "decision": "CONFIRMED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "304": {
+      "k1_id": "P008_R300",
+      "decision": "CONFIRMED",
+      "resolved_target": "Networks",
+      "decided_by": "Agent"
+    },
+    "328": {
+      "k1_id": "P008_R323",
+      "decision": "CONFIRMED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "440": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "Bichannel masked graph autoencoders for spatially resolved single-cell transcriptomics data imputation",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "495": {
+      "k1_id": "P008_R483",
+      "decision": "CONFIRMED",
+      "resolved_target": "Benchmarking llms via uncertainty quantification",
+      "decided_by": "Agent"
+    },
+    "519": {
+      "k1_id": "P008_R505",
+      "decision": "CONFIRMED",
+      "resolved_target": "Contrastive hierarchical discourse graph for scientific document summarization",
+      "decided_by": "Agent"
+    }
+  },
+  "k1_fixes": [
+    {
+      "k1_id": "P008_REV029",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[0]",
+      "method_category": "System_Architecture"
+    }
+  ]
+}

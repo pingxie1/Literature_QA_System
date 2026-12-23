@@ -1,0 +1,322 @@
+{
+  "paper_id": "P015",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "迭代式子图构造（iterative subgraph construction）",
+      "quote": "PullNet uses an iterative process to construct a question-specific subgraph that contains information relevant to the question.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "可学习的 pull 分类器",
+      "quote": "PullNet learns when and where to apply these",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "四类 Pull 操作",
+      "quote": "Pull operations either retrieve information from a knowledge source, or extract entities from a fact or document.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[3]",
+      "raw_name": "Update 操作",
+      "quote": "The update operation takes the question subgraph $G _ {q}^{t-1}$ from the previous iteration and updates it by adding the newly retrieved entity nodes",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[4]",
+      "raw_name": "基于最短路径的弱监督",
+      "quote": "we form an approximation of the ideal question subgraph for question q as follows",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[5]",
+      "raw_name": "Teacher forcing 变体",
+      "quote": "In training we use a variant of teacher forcing.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "GRAFT-Net 的图 CNN",
+      "quote": "We use the same CNN architecture used by GRAFT-Net (Sun et al., 2018) for classification.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "GRAFT-Net",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "System_Architecture",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "Lucene + IDF",
+      "quote": "We use an IDF-based retrieval system, Lucene (McCandless et al., 2010) and assume that all sentences have been entity-linked prior to being indexed.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Lucene",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Index_Tool",
+      "role": "indexing_tool"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "关系—问题相似度 S(r,q)",
+      "quote": "Similarity is defined as the dot-product of the last-state LSTM representation for q with the embedding for r.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "实体链接器（Ji 等 2014）",
+      "quote": "to which an entity linker (Ji et al., 2014) has been applied to detect and ground entity mentions",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Entity Linking",
+      "aliases": [
+        "entity linker"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Algorithm",
+      "role": "data_preprocessing"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[4]",
+      "raw_name": "PageRank-Nibble",
+      "quote": "we used the PageRank-Nibble algorithm (Andersen et al., 2006b)",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "PageRank-Nibble",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Algorithm",
+      "role": "other"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[5]",
+      "raw_name": "PyTorch + Adam",
+      "quote": "The learned parts of the model are implemented in PyTorch, using an ADAM optimizer (Kingma and Ba, 2014)",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Adam",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Training_Strategy",
+      "role": "other"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "MetaQA",
+      "quote": "MetaQA (Zhang et al., 2018) contains more than 400k single and multi-hop (up to 3-hop) questions in the domain of movies.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "MetaQA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "WebQuestionsSP",
+      "quote": "WebQuestionsSP (Yih et al., 2015) contains 4737 natural language questions that are answerable using Freebase.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "WebQuestionsSP",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "Complex WebQuestions 1.1",
+      "quote": "Complex WebQuestions 1.1 (Complex WebQ) (Talmor and Berant, 2018) is generated from WebQuestionsSP by extending the question entities or adding constraints to answers, in order to construct multi-hop questions.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "Complex WebQuestions 1.1",
+      "aliases": [
+        "Complex WebQ"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Hits@1",
+      "quote": "Hits@1 on MetaQA compared to baseline models.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Hits@1",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "子图检索召回",
+      "quote": "Retrieval results (recall / # entities in graph) on MetaQA",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Retrieval Recall",
+      "aliases": [
+        "recall"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Retrieval_Quality"
+    },
+    {
+      "source_field": "paper.metrics[2]",
+      "raw_name": "每轮训练耗时",
+      "quote": "GRAFT-Net takes an average of 31.9 minutes per epoch, while PullNet takes an average of 114 minutes per epoch, about 3.5 times slower.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Training Time per Epoch",
+      "aliases": [
+        "minutes per epoch"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Efficiency"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "答案限定为 KB 实体：不抽文本 span，只在实体节点上做选择。",
+      "quote": "We also restrict ourselves in this paper to answers which correspond to KB entities.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Open Domain Question Answering",
+      "aliases": [
+        "open-domain QA",
+        "question answering"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "四种实验设定：完整 KB、纯语料、不完整 KB、不完整 KB + 语料（后者为主设定）。",
+      "quote": "We explored several different QA settings: complete KB only, corpus only, incomplete KB only, and incomplete KB paired with the corpus.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    },
+    {
+      "source_field": "body",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "PullNet",
+      "aliases": [],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "作者命名检索与推理一体的系统",
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "quote": "We describe PullNet, an integrated framework for (1) learning what to retrieve and (2) reasoning with this heterogeneous information to find the best answer.",
+      "evidence_source": "body"
+    }
+  ],
+  "citations": {},
+  "k1_fixes": [
+    {
+      "k1_id": "P015_REV001",
+      "decided_by": "Agent",
+      "note": "对象=review_item:P015_REV001（paper_id=P015；Zotero PDF《Sun 等 - 2019 - PullNet Open Domain Question Answering with Iterative … ation r and the question q… we learn S(r, q)… S(r, q) = sigmoid(h_r^T h_q)”，中文描述改为英文术语；P015_M010 | “实体链接器(Ji 等 2014)” → “Entity Linker (Ji et al., 2014)” | PDF p.3 §3.1 原文“an entity linker (Ji et al., 2014) has been applied to detect and ground entity mentions”及 p.4 §3.2.2“calls an entity linker”，中文改为原文术语，括注“Ji 等”改为原文引用格式（备注：别名表当前仅含“Ji”，后续可补全）。处置=CONFIRMED + FIX：按上述 3 项保留、9 项改名修正 canonical_name，完整覆盖 12 个实体；不拆分工作表记录；M008 混合检索系统与 IDF 排序见备注，供后续评估拆分。"
+    },
+    {
+      "k1_id": "P015_REV003",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[0]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P015_REV004",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[1]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P015_REV005",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[2]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P015_REV006",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[3]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P015_REV007",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[4]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P015_REV008",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[5]",
+      "method_category": "Training_Strategy"
+    },
+    {
+      "k1_id": "P015_REV011",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[2]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P015_REV012",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[3]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P015_REV014",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[5]",
+      "method_category": "Training_Strategy"
+    }
+  ]
+}

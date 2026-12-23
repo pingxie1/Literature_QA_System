@@ -1,0 +1,703 @@
+{
+  "paper_id": "P004",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "HippoRAG 总体框架（离线索引 + 在线检索）",
+      "quote": "In this work, we introduce HippoRAG, a novel retrieval framework inspired by the hippocampal indexing theory of human long-term memory to enable deeper and more efficient knowledge integration over new experiences.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "受海马体启发的新检索框架",
+      "entity_type": "Method",
+      "canonical_name": "HippoRAG",
+      "aliases": [],
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "基于 OpenIE 的无 schema KG 构建（phrase nodes + relation edges）",
+      "quote": "we first use L to extract a set of noun phrase nodes N and relation edges E from each passage in P via OpenIE",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "两步提示的抽取流程（先段落 NER，再带实体列表做 OpenIE）",
+      "quote": "Specifically, we first extract a set of named entities from each passage. We then add the named entities to the OpenIE prompt to extract the final triples, which also contain concepts (noun phrases) beyond named entities.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[3]",
+      "raw_name": "同义短语边（synonymy edges E'）",
+      "quote": "we use M to add the extra set of synonymy relations $E'$ discussed above when the cosine similarity between two entity representations in N is above a threshold $\\tau$",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[4]",
+      "raw_name": "查询 NER 与 query nodes 链接（R_q）",
+      "quote": "query nodes are chosen as the set of nodes in N with the highest cosine similarity to the query named entities $C _ {q}$",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[5]",
+      "raw_name": "在 KG 上运行个性化 PageRank（PPR）做单步图搜索",
+      "quote": "we run the PPR algorithm over the hippocampal index, i.e., a KG with $|N|$ nodes and $|E| + |E'|$ edges",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[6]",
+      "raw_name": "节点概率经矩阵 P 聚合为段落得分",
+      "quote": "we multiply $\\vec{n'}$ with the previously defined P matrix to obtain $\\vec{p}$, a ranking score for each passage, which we use for retrieval",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[7]",
+      "raw_name": "Node specificity（节点特异性，局部化的 IDF 替代信号）",
+      "quote": "We define the node specificity of node i as $s _ {i} = |P _ {i}|^{-1}$",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[8]",
+      "raw_name": "Uncertainty Ensemble（不确定性集成，附录 F.2）",
+      "quote": "To get a better trade-off between concepts and context, we introduce an ensembling setting where HippoRAG scores are ensembled with dense retrievers when our parahippocampal region shows uncertainty regarding the link between query and KG entities.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "作者引入不确定性集成方案",
+      "entity_type": "Method",
+      "canonical_name": "Uncertainty Ensemble",
+      "aliases": [],
+      "method_category": "Fusion_Method",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "Hippocampal memory indexing theory（Teyler & Discenna, 1986）",
+      "quote": "The hippocampal memory indexing theory $[75]$, a well-established theory of human long-term memory, offers one plausible explanation for this remarkable ability.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "GPT-3.5-turbo-1106",
+      "quote": "By default, we use GPT-3.5-turbo-1106 [55] with temperature of 0 as our LLM L",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "GPT-3.5-turbo-1106",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "Contriever",
+      "quote": "Contriever [35] or ColBERTv2 [70] as our retriever M",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Contriever",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "ColBERTv2",
+      "quote": "We compare against several strong and widely used retrieval methods: BM25 [69], Contriever [35], GTR [53] and ColBERTv2 [70].",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "ColBERTv2",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[4]",
+      "raw_name": "BM25 / GTR 基线",
+      "quote": "BM25 [69], Contriever [35], GTR [53] and ColBERTv2 [70]",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "BM25",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Algorithm",
+      "role": "baseline_retrieval"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[5]",
+      "raw_name": "Propositionizer（Dense X Retrieval）",
+      "quote": "Propositionizer [10], which rewrites passages into propositions, and RAPTOR [71], which constructs summary nodes to ease retrieval from long documents",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Propositionizer",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Data_Preprocessing",
+      "role": "data_preprocessing"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[6]",
+      "raw_name": "RAPTOR",
+      "quote": "RAPTOR [71], which constructs summary nodes to ease retrieval from long documents",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "RAPTOR",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "System_Architecture",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[7]",
+      "raw_name": "IRCoT",
+      "quote": "we also include the multi-step retrieval method IRCoT [78] as a baseline",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "IRCoT",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Algorithm",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[8]",
+      "raw_name": "REBEL / Llama-3.1-Instruct（OpenIE 对照）",
+      "quote": "we replace it with an end-to-end OpenIE model REBEL $[34]$ as well as the 8B and 70B instruction-tuned versions of Llama-3.1",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "REBEL",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Data_Preprocessing",
+      "role": "data_preprocessing"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[9]",
+      "raw_name": "Personalized PageRank 算法（Haveliwala, 2002）",
+      "quote": "we leverage the Personalized PageRank (PPR) algorithm $[30]$, a version of PageRank that distributes probability across a graph only through a set of user-defined source nodes",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Personalized PageRank",
+      "aliases": [
+        "PPR"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Algorithm",
+      "role": "other"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[10]",
+      "raw_name": "python-igraph（PPR 实现）",
+      "quote": "We use the python-igraph [13] implementation of the PPR algorithm.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "python-igraph",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Index_Tool",
+      "role": "indexing_tool"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[11]",
+      "raw_name": "Elasticsearch（BM25 实现）",
+      "quote": "For BM25, we employ Elastic Search [24].",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Elasticsearch",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Index_Tool",
+      "role": "indexing_tool"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[12]",
+      "raw_name": "OpenIE 范式与 1-shot 提示",
+      "quote": "The KG is schemaless and this process is known as open information extraction (OpenIE) [3, 5, 60, 98].",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "OpenIE",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Data_Preprocessing",
+      "role": "data_preprocessing"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[13]",
+      "raw_name": "CaRB 评测框架",
+      "quote": "We then perform a small-scale intrinsic evaluation using the CaRB [6] framework for OpenIE.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "CaRB",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "System_Architecture",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[14]",
+      "raw_name": "IRCoT 的多步检索实现与 QA reader 提示",
+      "quote": "For multi-step retrieval, we use the same prompt implementation as IRCoT [78] and retrieve the top-10 passages at each step.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "MuSiQue (answerable)",
+      "quote": "This capacity for single-step multi-hop retrieval yields strong performance improvements of around 3 and 20 points over current RAG methods $[10, 35, 53, 70, 71]$ on two popular multi-hop QA benchmarks, MuSiQue $[77]$ and 2WikiMultiHopQA $[33]$.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "MuSiQue",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "2WikiMultiHopQA",
+      "quote": "We evaluate our method's retrieval capabilities primarily on two challenging multi-hop QA benchmarks, MuSiQue (answerable) $[77]$ and 2WikiMultiHopQA $[33]$.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "2WikiMultiHopQA",
+      "aliases": [
+        "2Wiki"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "HotpotQA",
+      "quote": "For completeness, we also include the HotpotQA $[89]$ dataset even though it has been found to be a much weaker test for multi-hop reasoning due to many spurious signals $[77]$",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "HotpotQA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[3]",
+      "raw_name": "MuSiQue training set（调参与内在评测子集）",
+      "quote": "We use 100 examples from MuSiQue's training data to tune HippoRAG's two hyperparameters",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    },
+    {
+      "source_field": "paper.datasets[4]",
+      "raw_name": "Path-finding multi-hop QA 案例集（作者自建）",
+      "quote": "We show example results for different approaches on path-finding vs. path-following multi-hop questions.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "Path-finding Questions",
+      "aliases": [
+        "path-finding"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Recall@k (R@2, R@5)",
+      "quote": "We report retrieval and QA performance on the datasets above using recall@2 and recall@5 (R@2 and R@5 below) for retrieval and exact match (EM) and F1 scores for QA performance.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Recall@k",
+      "aliases": [
+        "R@2",
+        "Recall"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Retrieval_Quality"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "All-Recall@k (AR@2, AR@5)",
+      "quote": "We measure the percentage of queries for which all supporting passages are successfully retrieved (all-recall, denoted as AR@2 or AR@5)",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "All-Recall@k",
+      "aliases": [
+        "AR@2",
+        "all-recall"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Retrieval_Quality"
+    },
+    {
+      "source_field": "paper.metrics[2]",
+      "raw_name": "Exact Match (EM)",
+      "quote": "exact match (EM) and F1 scores for QA performance",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Exact Match",
+      "aliases": [
+        "EM"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[3]",
+      "raw_name": "F1",
+      "quote": "As expected, improved retrieval performance in both single and multi-step settings leads to strong overall improvements of up to 3%, 17% and 1% F1 scores on MuSiQue, 2WikiMultiHopQA and HotpotQA respectively using the same QA reader.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "F1",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[4]",
+      "raw_name": "在线检索成本与延迟（API cost / time）",
+      "quote": "retrieval costs for IRCoT are 10 to 30 times higher than HippoRAG since it only requires extracting relevant named entities from the query instead of processing all of the retrieved documents",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Retrieval Cost",
+      "aliases": [
+        "retrieval costs"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Efficiency"
+    },
+    {
+      "source_field": "paper.metrics[5]",
+      "raw_name": "离线索引成本（API cost / time）",
+      "quote": "Although offline indexing time and costs are higher for HippoRAG than IRCoT—around 10 times slower and $15 more expensive for every 10,000 passages",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Offline Indexing Time",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Efficiency"
+    },
+    {
+      "source_field": "paper.metrics[6]",
+      "raw_name": "OpenIE 内在评测（CaRB：AUC / Precision / Recall / F1）",
+      "quote": "<td>AUC</td><td>Precision</td>",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "AUC",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Other",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "多跳问答的段落检索（单步检索）：在 MuSiQue / 2WikiMultiHopQA / HotpotQA 的检索语料上返回 top-k 支撑段落，是本文的核心评测任务。",
+      "quote": "We evaluate our method's retrieval capabilities primarily on two challenging multi-hop QA benchmarks",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Multi-hop Retrieval",
+      "aliases": [
+        "multi-hop question answering"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "端到端多跳问答（QA）：用同一 reader 在检索到的 top-5 段落上作答，报告 EM 与 F1。",
+      "quote": "We report QA results for HippoRAG, the strongest retrieval baselines, ColBERTv2 and IRCoT, as well as IRCoT using HippoRAG as a retriever in Table 4.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Multi-hop QA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[2]",
+      "raw_name": "多步/迭代检索：把 HippoRAG 作为 IRCoT 的基础检索器，检验单步图检索与迭代检索是否互补。",
+      "quote": "For multi-step or iterative retrieval, our experiments in Table 3 demonstrate that IRCoT [78] and HippoRAG are complementary.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Multi-step Retrieval",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[3]",
+      "raw_name": "单步多跳检索能力分析：用 all-recall（AR@2/AR@5，要求全部支撑段落都被召回）量化“一次检索完成多跳”的能力。",
+      "quote": "We demonstrate this by measuring the percentage of queries where all the supporting passages are retrieved successfully, a feat that can only be accomplished through successful multi-hop reasoning.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    },
+    {
+      "source_field": "paper.task[4]",
+      "raw_name": "路径发现型（path-finding）多跳检索的案例研究：在没有显式路径可循、候选实体众多的情况下找到唯一相关实体。",
+      "quote": "shows a type of questions that is trivial for informed humans but out of reach for current retrievers without further training",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Path-finding",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    }
+  ],
+  "citations": {
+    "12": {
+      "k1_id": "P004_R036",
+      "decision": "CONFIRMED",
+      "resolved_target": "Journey to the center of the knowledge neurons: Discoveries of language-independent knowledge neurons and degenerate knowledge neurons",
+      "decided_by": "Agent"
+    },
+    "25": {
+      "k1_id": "P004_R049",
+      "decision": "CONFIRMED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "42": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "Retrieval-augmented generation for knowledge-intensive NLP tasks",
+      "basis": "按原书目作者与出版信息之间的题名校正。",
+      "cited_corpus_paper_id": "P002"
+    },
+    "44": {
+      "k1_id": "P004_R068",
+      "decision": "CONFIRMED",
+      "resolved_target": "Hopretriever: Retrieve hops over wikipedia to answer complex questions",
+      "decided_by": "Agent"
+    },
+    "55": {
+      "k1_id": "P004_R079",
+      "decision": "CONFIRMED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "56": {
+      "k1_id": "P004_R080",
+      "decision": "CONFIRMED",
+      "resolved_target": "Unifying large language models and knowledge graphs: A roadmap",
+      "decided_by": "Agent"
+    },
+    "66": {
+      "k1_id": "P004_R090",
+      "decision": "CONFIRMED",
+      "resolved_target": "In-context retrieval-augmented language models",
+      "decided_by": "Agent"
+    },
+    "68": {
+      "k1_id": "P004_R092",
+      "decision": "CONFIRMED",
+      "resolved_target": "Gemini 1.5: Unlocking multimodal understanding across millions of tokens of context",
+      "decided_by": "Agent"
+    },
+    "77": {
+      "k1_id": "P004_R101",
+      "decision": "CONFIRMED",
+      "resolved_target": "MuSiQue: Multihop questions via single-hop question composition",
+      "decided_by": "Agent"
+    },
+    "98": {
+      "k1_id": "P004_R122",
+      "decision": "CONFIRMED",
+      "resolved_target": "A survey on neural open information extraction: Current status and future directions",
+      "decided_by": "Agent"
+    }
+  },
+  "k1_fixes": [
+    {
+      "k1_id": "P004_REV001",
+      "decided_by": "Agent",
+      "note": "对象=review_item:P004_REV001（paper_id=P004；Zotero PDF《Gutiérrez 等 - 2025 - HippoRAG Neurobiologically Inspired Long-Term M … RCoT Multi-Step Retrieval and QA Reader Prompting” | PDF p.29 Appendix H“For multi-step retrieval, we use the same prompt implementation as IRCoT [78] and retrieve the top-10 passages at each step... For the QA reader, we use top-5 retrieved passages as the context and 1-shot QA demonstration with CoT prompting strategy [78]”，去除中文过程性描述。处置=CONFIRMED + FIX：按上述 5 项保留、19 项改名修正 canonical_name，完整覆盖 24 个实体；不拆分工作表记录；BM25/GTR、REBEL/Llama 等跨对象合并命名限制已在备注说明。"
+    },
+    {
+      "k1_id": "P004_REV003",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[0]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P004_REV004",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[1]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P004_REV005",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[2]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P004_REV006",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[3]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P004_REV007",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[4]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P004_REV008",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[5]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P004_REV009",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[6]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P004_REV010",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[7]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P004_REV011",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[8]",
+      "method_category": "Fusion_Method"
+    },
+    {
+      "k1_id": "P004_REV013",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[1]",
+      "method_category": "Language_Model"
+    },
+    {
+      "k1_id": "P004_REV014",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[2]",
+      "method_category": "Retrieval_Model"
+    },
+    {
+      "k1_id": "P004_REV015",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[3]",
+      "method_category": "Retrieval_Model"
+    },
+    {
+      "k1_id": "P004_REV017",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[5]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P004_REV018",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[6]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P004_REV019",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[7]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P004_REV020",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[8]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P004_REV023",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[11]",
+      "method_category": "Index_Tool"
+    },
+    {
+      "k1_id": "P004_REV024",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[12]",
+      "method_category": "Data_Preprocessing"
+    }
+  ]
+}

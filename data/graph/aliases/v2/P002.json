@@ -1,0 +1,642 @@
+{
+  "paper_id": "P002",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "RAG：检索增强生成的通用微调范式",
+      "quote": "We introduce RAG models where the parametric memory is a pre-trained seq2seq model and the non-parametric memory is a dense vector index of Wikipedia, accessed with a pre-trained neural retriever.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "参数记忆与外部索引组合成新模型",
+      "entity_type": "Method",
+      "canonical_name": "Retrieval-Augmented Generation",
+      "aliases": [
+        "RAG"
+      ],
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "RAG-Sequence",
+      "quote": "We propose two models that marginalize over the latent documents in different ways to produce a distribution over generated text. In one approach, RAG-Sequence, the model uses the same document to predict each target token. The second approach, RAG-Token, can predict each target token based on a different document.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "两种边缘化模型之一，整段共享文档",
+      "entity_type": "Method",
+      "canonical_name": "RAG-Sequence",
+      "aliases": [],
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "RAG-Token",
+      "quote": "We propose two models that marginalize over the latent documents in different ways to produce a distribution over generated text. In one approach, RAG-Sequence, the model uses the same document to predict each target token. The second approach, RAG-Token, can predict each target token based on a different document.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "两种边缘化模型之一，按词选择文档",
+      "entity_type": "Method",
+      "canonical_name": "RAG-Token",
+      "aliases": [],
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[3]",
+      "raw_name": "隐变量文档 + 负边缘对数似然训练目标",
+      "quote": "To train the retriever and generator end-to-end, we treat the retrieved document as a latent variable.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[4]",
+      "raw_name": "固定文档编码器与索引的联合训练（只训查询编码器 + 生成器）",
+      "quote": "We do not find this step necessary for strong performance, and keep the document encoder (and index) fixed, only fine-tuning the query encoder",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[5]",
+      "raw_name": "RAG-Sequence 的 Thorough Decoding / Fast Decoding",
+      "quote": "we run beam search for each document z, scoring each hypothesis using",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[6]",
+      "raw_name": "把分类任务改写为长度 1 的目标序列",
+      "quote": "RAG can be used for sequence classification tasks by considering the target class as a target sequence of length one",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "DPR 双编码器检索器",
+      "quote": "We use a pre-trained bi-encoder from DPR to initialize our retriever and to build the document index.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Dense Passage Retrieval",
+      "aliases": [
+        "DPR"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "BART-large 生成器",
+      "quote": "We use BART-large [32], a pre-trained seq2seq transformer [58] with 400M parameters.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "BART-large",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "FAISS + HNSW 近似最近邻索引",
+      "quote": "We use the document encoder to compute an embedding for each document, and build a single MIPS index using FAISS",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "FAISS",
+      "aliases": [
+        "HNSW"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Index_Tool",
+      "role": "indexing_tool"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "BM25 检索基线",
+      "quote": "For FEVER, BM25 performs best, perhaps since FEVER claims are heavily entity-centric and thus well-suited for word overlap-based retrieval.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "BM25",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Algorithm",
+      "role": "baseline_retrieval"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[4]",
+      "raw_name": "Fairseq 训练框架与混合精度训练",
+      "quote": "We train all RAG models and BART baselines using Fairseq",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Fairseq",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Training_Strategy",
+      "role": "other"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[5]",
+      "raw_name": "既有数据集划分与评测惯例",
+      "quote": "We use the same train/dev/test splits as prior work $[31, 26]$ and report Exact Match (EM) scores.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[6]",
+      "raw_name": "SQuAD-tuned Q-BLEU-1 指标",
+      "quote": "Following $[67]$, we evaluate using the SQuAD-tuned Q-BLEU-1 metric $[42]$.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[7]",
+      "raw_name": "CuratedTrec 正则答案的预处理流程",
+      "quote": "To overcome this, we use a pre-processing step where we first retrieve the top 1000 documents for each query, and use the answer that most frequently matches the regex pattern as the supervision target.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "CuratedTrec Preprocessing",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Data_Preprocessing",
+      "role": "data_preprocessing"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[8]",
+      "raw_name": "HuggingFace Transformers 代码移植",
+      "quote": "After submission, we have ported our code to HuggingFace Transformers",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Hugging Face Transformers",
+      "aliases": [
+        "HuggingFace"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Index_Tool",
+      "role": "indexing_tool"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "English Wikipedia dump (2018-12)",
+      "quote": "Each Wikipedia article is split into disjoint 100-word chunks, to make a total of 21M documents.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "English Wikipedia",
+      "aliases": [
+        "Wikipedia"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "Natural Questions (NQ)",
+      "quote": "Our RAG models achieve state-of-the-art results on open Natural Questions $[29]$, WebQuestions $[3]$ and CuratedTrec $[2]$ and strongly outperform recent approaches that use specialised pre-training objectives on TriviaQA $[24]$.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "Natural Questions",
+      "aliases": [
+        "NQ"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "TriviaQA (TQA)",
+      "quote": "Our RAG models achieve state-of-the-art results on open Natural Questions $[29]$, WebQuestions $[3]$ and CuratedTrec $[2]$ and strongly outperform recent approaches that use specialised pre-training objectives on TriviaQA $[24]$.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "TriviaQA",
+      "aliases": [
+        "TQA"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[3]",
+      "raw_name": "WebQuestions (WQ)",
+      "quote": "Our RAG models achieve state-of-the-art results on open Natural Questions $[29]$, WebQuestions $[3]$ and CuratedTrec $[2]$ and strongly outperform recent approaches that use specialised pre-training objectives on TriviaQA $[24]$.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "WebQuestions",
+      "aliases": [
+        "WQ"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[4]",
+      "raw_name": "CuratedTrec (CT)",
+      "quote": "Our RAG models achieve state-of-the-art results on open Natural Questions $[29]$, WebQuestions $[3]$ and CuratedTrec $[2]$ and strongly outperform recent approaches that use specialised pre-training objectives on TriviaQA $[24]$.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "CuratedTREC",
+      "aliases": [
+        "CT"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[5]",
+      "raw_name": "Jeopardy Question Generation",
+      "quote": "For knowledge-intensive generation, we experiment with MS-MARCO $[1]$ and Jeopardy question generation, and we find that our models generate responses that are more factual, specific, and diverse than a BART baseline.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "Jeopardy Question Generation",
+      "aliases": [
+        "Jeopardy"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[6]",
+      "raw_name": "MS-MARCO NLG v2.1",
+      "quote": "For knowledge-intensive generation, we experiment with MS-MARCO $[1]$ and Jeopardy question generation, and we find that our models generate responses that are more factual, specific, and diverse than a BART baseline.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "MS-MARCO",
+      "aliases": [
+        "MS MARCO"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[7]",
+      "raw_name": "FEVER-3-way",
+      "quote": "FEVER-3-way</td><td>145450</td><td>10000</td><td>10000</td>",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "FEVER-3-way",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[8]",
+      "raw_name": "FEVER-2-way",
+      "quote": "FEVER-2-way</td><td>96966</td><td>6666</td><td>6666</td>",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "FEVER-2-way",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Exact Match (EM)",
+      "quote": "We use the same train/dev/test splits as prior work $[31, 26]$ and report Exact Match (EM) scores.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Exact Match",
+      "aliases": [
+        "EM"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "BLEU-1 (B-1)",
+      "quote": "<td>B-1</td><td>QB-1</td>",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "BLEU-1",
+      "aliases": [
+        "B-1"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.metrics[2]",
+      "raw_name": "Rouge-L (R-L)",
+      "quote": "RAG-Sequence outperforms BART on Open MS-MARCO NLG by 2.6 Bleu points and 2.6 Rouge-L points.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "ROUGE-L",
+      "aliases": [
+        "R-L"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[3]",
+      "raw_name": "Q-BLEU-1 (QB-1)",
+      "quote": "Q-BLEU is a variant of BLEU with a higher weight for matching entities and has higher correlation with human judgment for question generation than standard metrics.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Q-BLEU-1",
+      "aliases": [
+        "Q-BLEU"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[4]",
+      "raw_name": "Label accuracy（FEVER）",
+      "quote": "In both cases we report label accuracy.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Label Accuracy",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[5]",
+      "raw_name": "人评：factuality / specificity（pairwise）",
+      "quote": "We also perform two human evaluations, one to assess generation factuality, and one for specificity.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Factuality",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.metrics[6]",
+      "raw_name": "检索-金标证据重合率（article title overlap）",
+      "quote": "We find that the top retrieved document is from a gold article in 71% of cases, and a gold article is present in the top 10 retrieved articles in 90% of cases.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Article Title Overlap",
+      "aliases": [
+        "top retrieved document"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Retrieval_Quality"
+    },
+    {
+      "source_field": "paper.metrics[7]",
+      "raw_name": "Distinct n-gram ratio（生成多样性）",
+      "quote": "we also investigate generation diversity by calculating the ratio of distinct ngrams to total ngrams generated by different models",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Distinct N-gram Ratio",
+      "aliases": [
+        "distinct n-grams",
+        "distinct ngrams"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[8]",
+      "raw_name": "资源开销（CPU 内存 / 训练硬件）",
+      "quote": "requiring $\\sim100$ GB of CPU memory for all of Wikipedia",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "CPU Memory",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Efficiency"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "开放域问答（open-domain QA）：把问题与答案当作输入-输出文本对，直接最小化答案的负对数似然来训练；与抽取式 QA 和 closed-book QA 对比。",
+      "quote": "Open-domain question answering (QA) is an important real-world application and common testbed for knowledge-intensive tasks",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Open-Domain Question Answering",
+      "aliases": [
+        "open-domain QA"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "抽象式问答 / 知识密集型自然语言生成：用自由形式的完整句子作答（MS-MARCO NLG v2.1）。",
+      "quote": "RAG models can go beyond simple extractive QA and answer questions with free-form, abstractive text generation.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Abstractive Question Answering",
+      "aliases": [
+        "abstractive QA"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[2]",
+      "raw_name": "Jeopardy 问题生成（open-domain question generation）：给定答案实体生成一条精确的事实性问句，用于检验非 QA 场景下的生成能力。",
+      "quote": "we propose the more demanding task of generating Jeopardy questions",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Question Generation",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[3]",
+      "raw_name": "事实核查（FEVER）：判断一条自然语言声明是被 Wikipedia 支持、反驳还是信息不足；本文做 3-way 与 2-way 两种分类，不使用检索证据监督。",
+      "quote": "FEVER [56] requires classifying whether a natural language claim is supported or refuted by Wikipedia",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Fact Verification",
+      "aliases": [
+        "fact checking"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    }
+  ],
+  "citations": {
+    "10": {
+      "k1_id": "P002_R025",
+      "decision": "CONFIRMED",
+      "resolved_target": "SearchQA: A New Q&A Dataset Augmented with Context from a Search Engine",
+      "decided_by": "Agent"
+    },
+    "19": {
+      "k1_id": "P002_R034",
+      "decision": "CONFIRMED",
+      "resolved_target": "Generating sentences by editing prototypes",
+      "decided_by": "Agent"
+    },
+    "28": {
+      "k1_id": "P002_R042",
+      "decision": "CONFIRMED",
+      "resolved_target": "Adam: A method for stochastic optimization",
+      "decided_by": "Agent"
+    },
+    "29": {
+      "k1_id": "P002_R043",
+      "decision": "CONFIRMED",
+      "resolved_target": "Natural Questions: a Benchmark for Question Answering Research",
+      "decided_by": "Agent"
+    },
+    "36": {
+      "k1_id": "P002_R050",
+      "decision": "CONFIRMED",
+      "resolved_target": "Generating wikipedia by summarizing long sequences",
+      "decided_by": "Agent"
+    },
+    "37": {
+      "k1_id": "P002_R051",
+      "decision": "CONFIRMED",
+      "resolved_target": "Efficient and robust approximate nearest neighbor search using hierarchical navigable small world graphs",
+      "decided_by": "Agent"
+    },
+    "57": {
+      "k1_id": "P002_R071",
+      "decision": "CONFIRMED",
+      "resolved_target": "Avoiding catastrophic forgetting in mitigating model biases in sentence-pair classification with elastic weight consolidation",
+      "decided_by": "Agent"
+    }
+  },
+  "k1_fixes": [
+    {
+      "k1_id": "P002_REV001",
+      "decided_by": "Agent",
+      "note": "对象=review_item:P002_REV001（paper_id=P002）；告警=self_named_entities：16 个 Method 的 canonical_name 直接取自抽取产物 name，未与参考图谱对齐，14  …  | PDF p.4 §3.1 原文“We use the same train/dev/test splits as prior work [31, 26] and report Exact Match (EM) scores.”，把笼统“惯例”写明为既有划分与 EM 评测协议；P002_M015 | “CuratedTrec 正则答案的预处理流程” → “CuratedTrec Preprocessing” | PDF p.18 Appendix D 小节标题“CuratedTrec preprocessing”，原文说明检索 top 1000 文档并以最常匹配正则的答案作监督目标，去除“正则答案的...流程”过程性赘述。处置=CONFIRMED + FIX：整体按上述 10 项保留、6 项改名修正 canonical_name；本条目为多实体汇总，不拆分工作表记录；M006 仍聚合两种解码过程、M012 保留 Fairseq 别名的跨对象表达限制已在备注说明，供后续结构化应用评估。"
+    },
+    {
+      "k1_id": "P002_REV005",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[0]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P002_REV006",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[1]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P002_REV007",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[2]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P002_REV008",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[3]",
+      "method_category": "Loss_Function"
+    },
+    {
+      "k1_id": "P002_REV009",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[4]",
+      "method_category": "Training_Strategy"
+    },
+    {
+      "k1_id": "P002_REV012",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[0]",
+      "method_category": "Retrieval_Model"
+    },
+    {
+      "k1_id": "P002_REV013",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[1]",
+      "method_category": "Language_Model"
+    },
+    {
+      "k1_id": "P002_REV014",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[2]",
+      "method_category": "Index_Tool"
+    },
+    {
+      "k1_id": "P002_REV015",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[3]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P002_REV016",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[4]",
+      "method_category": "Training_Strategy"
+    },
+    {
+      "k1_id": "P002_REV019",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[7]",
+      "method_category": "Data_Preprocessing"
+    }
+  ]
+}

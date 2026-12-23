@@ -1,0 +1,548 @@
+{
+  "paper_id": "P020",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "OPENSCHOLAR",
+      "quote": "We introduce OPENSCHOLAR, a specialized retrieval-augmented LM that answers scientific queries by identifying relevant passages from 45 million open-access papers and synthesizing citation-backed responses.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "新建面向科研查询的检索增强模型",
+      "entity_type": "Method",
+      "canonical_name": "OpenScholar",
+      "aliases": [],
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "OPENSCHOLAR-DATASTORE (OSDS)",
+      "quote": "We built our datastore using peS2o v3,$^{1}$ which includes 45 million papers up until October 2024.$^{2}$",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "作者以已有论文语料构建的检索库",
+      "entity_type": "Dataset",
+      "canonical_name": "OpenScholar-Datastore",
+      "aliases": [
+        "OSDS"
+      ],
+      "evidence_source": "body",
+      "confirmed_contribution": true
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "OPENSCHOLAR-RETRIEVER / OPENSCHOLAR-RERANKER",
+      "quote": "We train OPENSCHOLAR-RETRIEVER and OPENSCHOLAR-RERANKER on scientific data, which passes the top N passages to the generator G (Section 2.1).",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "作者训练的领域检索器",
+      "entity_type": "Method",
+      "canonical_name": "OpenScholar-Retriever",
+      "aliases": [],
+      "method_category": "Retrieval_Model",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[3]",
+      "raw_name": "Self-feedback iterative inference",
+      "quote": "We develop self-feedback retrieval-augmented inference to improve reliability and citation accuracy.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "提出迭代自反馈推理方法",
+      "entity_type": "Method",
+      "canonical_name": "Self-feedback Retrieval-Augmented Inference",
+      "aliases": [],
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[4]",
+      "raw_name": "Citation verification",
+      "quote": "Citation verification. Finally, we instruct the generator LM to verify the citations in $y _ {t}$. Specifically, the generator ensures that all citation-worthy statements—scientific claims requiring justification—are adequately supported by references from the retrieved passages. If any claims lack proper citations, the LM performs a post hoc insertion to ensure that citation-worthy statements are supported by passages. In our pipeline, we do not remove sentences that lack citation-worthy statements.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[5]",
+      "raw_name": "Synthetic training data generation",
+      "quote": "We leverage our inference-time pipeline to synthetically generate high-quality training data through self-feedback, so that the resulting model can get better at generating higher-quality output without going through the self-feedback process (Figure 2 bottom).",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "基于自反馈推理方案构造训练数据的新策略",
+      "entity_type": "Method",
+      "canonical_name": "Self-feedback Data Synthesis",
+      "aliases": [],
+      "method_category": "Training_Strategy",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[6]",
+      "raw_name": "Two-step data filtering (pairwise + rubric)",
+      "quote": "same LM used for data generation. In pair-wise filtering, we compare the quality of model outputs $y _ {T}$ (output at the final step) and $y _ {0}$ (initial output), and retain the output that is judged to be higher quality. We find that $y _ {0}$ is preferred over $y _ {T}$ around 20% of the time, due to over-editing or increased redundancy after multiple iteration steps. We then evaluate the quality of the chosen response on a five-point scale across two aspects: organization and factual precision and citation accuracy. A valid model output must achieve a score of 4.5 or higher in both categories, and we discard instances whose outputs do not meet this requirement. More details are provided in the Appendix.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[7]",
+      "raw_name": "OpenScholar-8B",
+      "quote": "We train Llama 3.1 8B Instruct on the generated training data.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "作者使用合成数据训练的专用模型，区别于已有底座",
+      "entity_type": "Method",
+      "canonical_name": "OpenScholar-8B",
+      "aliases": [],
+      "method_category": "Language_Model",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "Llama 3.1 (8B, 70B)",
+      "quote": "First, we evaluate both open-weight and proprietary LMs, including Llama 3.1 (8B, 70B) and GPT-4o (gpt-4o-2024-05-13).",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Llama 3.1",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "GPT-4o (gpt-4o-2024-05-13)",
+      "quote": "Lastly, we evaluate our proposed OPENSCHOLAR, leveraging our custom inference-time pipeline using trained 8B model models (OS-8B), as well as Llama 3.1 70B and GPT4o (OS-70B, OS-GPT4o).",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "GPT-4o",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "Contriever",
+      "quote": "we develop $\\theta _ {bi}$ by continually pre-training Contriever (Izacard et al., 2022) on the peS2o datastore in an unsupervised fashion to improve domain-specific retrieval performance",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Contriever",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "BGE-reranker",
+      "quote": "we fine-tune a BGE-reranker (Xiao et al., 2023) using synthetic data generated by Llama 3 70B Instruct.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "BGE-reranker",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[4]",
+      "raw_name": "peS2o / S2ORC",
+      "quote": "we use peS2o (Soldaini et al., 2024) as our retrieval source, which consists of open-access academic papers from S2ORC (Lo et al., 2020).",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[5]",
+      "raw_name": "Semantic Scholar API",
+      "quote": "publicly available abstract from papers returned via the Semantic Scholar API (Kinney et al., 2023) based on search keywords",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Semantic Scholar API",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Index_Tool",
+      "role": "indexing_tool"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[6]",
+      "raw_name": "You.com retrieval API",
+      "quote": "we obtain the top 10 search results using the You.com retrieval API,$^{3}$ restricting the search to academic platforms such as ArXiv and PubMed.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "You.com",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Index_Tool",
+      "role": "indexing_tool"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[7]",
+      "raw_name": "Prometheus v2 / Prometheus BGB",
+      "quote": "we use Prometheus v2 (Kim et al., 2024a) to assign five-scale scores based on defined rubrics and use the same schema for human evaluations.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Prometheus v2",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[8]",
+      "raw_name": "attrscore-flan-t5-xl",
+      "quote": "To evaluate citation accuracy, we use osunlp/attrscore-flan-t5-xl (Yue et al., 2023), which is FLAN-T5-XL trained on a mixture of attribution tasks.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "attrscore-flan-t5-xl",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[9]",
+      "raw_name": "PaperQA2 / Perplexity Pro",
+      "quote": "For multi-paper tasks, we further evaluate other proprietary systems: Perplexity Pro,$^{5}$ and PaperQA2 (Skarlinski et al., 2024), a concurrent literature review agent system that uses GPT4o for reranking, summarization, and answer generation.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "PaperQA2",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "System_Architecture",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "SCHOLARQABENCH",
+      "quote": "To evaluate OPENSCHOLAR, we develop SCHOLARQABENCH, the first large-scale multi-domain benchmark for literature search, comprising 2,967 expert-written queries and 208 long-form answers across computer science, physics, neuroscience, and biomedicine.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "ScholarQABench",
+      "aliases": [],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "本文新建跨学科评测基准",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "SciFact（改编，单论文任务）",
+      "quote": "SciFact (Wadden et al., 2020) is a dataset of 1.4K expert-written scientific claims in the biomedical domain, paired with gold evidence from existing PubMed paper abstracts annotated with labels and rationales.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "SciFact",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "PubMedQA（改编，单论文任务）",
+      "quote": "PubMedQA (Jin et al., 2019) has expert-annotated (yes/no/maybe) QA data on PubMed paper abstracts.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "PubMedQA",
+      "aliases": [
+        "PubMed QA"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[3]",
+      "raw_name": "QASA（改编，单论文任务）",
+      "quote": "QASA (Lee et al., 2023) is a single paper QA dataset that consists of question answering pairs, requiring reasoning over scientific articles in AI and ML.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "QASA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[4]",
+      "raw_name": "SCHOLARQA-CS",
+      "quote": "The bottom four rows are new datasets, which we constructed by recruiting Ph.D.-level experts.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "ScholarQA-CS",
+      "aliases": [],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "表 1 下四行是作者组织领域专家新建的数据集，对应 ScholarQA-CS",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[5]",
+      "raw_name": "SCHOLARQA-BIO",
+      "quote": "The bottom four rows are new datasets, which we constructed by recruiting Ph.D.-level experts.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "ScholarQA-Bio",
+      "aliases": [],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "表 1 下四行是作者组织领域专家新建的数据集，对应 ScholarQA-Bio",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[6]",
+      "raw_name": "SCHOLARQA-NEURO",
+      "quote": "The bottom four rows are new datasets, which we constructed by recruiting Ph.D.-level experts.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "ScholarQA-Neuro",
+      "aliases": [],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "表 1 下四行是作者组织领域专家新建的数据集，对应 ScholarQA-Neuro",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[7]",
+      "raw_name": "SCHOLARQA-MULTI",
+      "quote": "The bottom four rows are new datasets, which we constructed by recruiting Ph.D.-level experts.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "ScholarQA-Multi",
+      "aliases": [],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "表 1 下四行是作者组织领域专家新建的数据集，对应 ScholarQA-Multi",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[8]",
+      "raw_name": "peS2o v3（OSDS 语料来源）",
+      "quote": "We built our datastore using peS2o v3,$^{1}$ which includes 45 million papers up until October 2024.$^{2}$ Following prior work (Shao et al., 2024), we split the main text of each paper into discrete, 250-word text blocks (as determined by white space) and concatenate the paper title to each block to formulate passages in D. Our datastore consists of 234 million passages.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "peS2o v3",
+      "aliases": [
+        "peS2o"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[9]",
+      "raw_name": "OpenScholar 训练数据",
+      "quote": "We leverage our inference-time pipeline to synthetically generate high-quality training data through self-feedback, so that the resulting model can get better at generating higher-quality output without going through the self-feedback process (Figure 2 bottom).",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "OpenScholar Training Data",
+      "aliases": [
+        "training instances"
+      ],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "作者生成的自反馈训练集",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Correctness (Corr)",
+      "quote": "Correctness (Corr). Correctness evaluates the degree of overlap or matching of a model-generated answer and human-annotated reference. This metric is only applied to tasks with human-annotated reference answers. For short-form generation tasks given a fixed set of answer classes, namely SciFact and PubMedQA, we use accuracy as the correctness metric. For QASA, we use ROUGE-L as an evaluation metric, following Lee et al. (2023). For SCHOLARQA-CS, we develop a new long-form evaluation pipeline, which employs expert-annotated rubrics. Each rubric has two criteria: general (accounting for 40% of the score) and annotation-driven (60%). General criteria cover the evaluation of length, expertise, citations, and excerpts, while annotation-driven criteria involve assessing the presence of specific key ingredients identified by annotators. GPT4o-turbo assigns scores for each criterion, and a weighted sum is computed to obtain a final score. More details are in appendix B.3.1.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Correctness",
+      "aliases": [
+        "Corr"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "Citation accuracy (Cite-p / Cite-r / Cite-F1)",
+      "quote": "Following prior work (Gao et al., 2023; Liu et al., 2023), we measure citation precision and recall. Specifically, we check if each citation-worthy statement has appropriate citations and if the citations support the statement (Citation Recall, Cite-r). For each citation, we then verify its relevance and necessity—the specificity, whether the citation supports the statement and if its removal impacts the integrity of remaining citations (Citation Precision, Cite-p). Finally, we compute Citation F1 (Cite-F1) as well, and use it as a primarily metric for citation accuracy.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Citation Accuracy",
+      "aliases": [
+        "Cite-p"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[2]",
+      "raw_name": "ROUGE-L (QASA)",
+      "quote": "For QASA, we use ROUGE-L as an evaluation metric, following Lee et al. (2023).",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "ROUGE-L",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[3]",
+      "raw_name": "Content quality (Org / Rel / Cov, LLM)",
+      "quote": "LLM indicates the average score of Org (organization), Ref (relevance), Cov (coverage) as predicted by Prometheus (Kim et al., 2024a).",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Content Quality",
+      "aliases": [
+        "organization"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.metrics[4]",
+      "raw_name": "Human Overall Usefulness & pairwise win rate",
+      "quote": "For usefulness ($[Use]$), annotators assign scores on a scale from 1-5, which we convert into three classes: Not Useful (1-2), Neutral (3), and Useful (4-5). We then calculate the percentage of answers that fall into the Useful category.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Overall Usefulness",
+      "aliases": [
+        "usefulness"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[5]",
+      "raw_name": "Cost (USD/query)",
+      "quote": "For the 8B and 70B model costs, while evaluations were conducted on our local machines, we estimated costs based on Together.ai pricing.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Cost per Query",
+      "aliases": [
+        "costs"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Efficiency"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "科学文献综合问答：给定科学查询，识别相关论文、综合其发现并生成带引文的回答。",
+      "quote": "Given a scientific query x, the task is to identify relevant papers, synthesize their findings, and generate a response y that effectively addresses the query.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Scientific Literature Synthesis",
+      "aliases": [
+        "scientific queries",
+        "literature review"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "SCHOLARQABENCH 支持闭式分类、多项选择与长文本生成等多种科学文献综合任务。",
+      "quote": "SCHOLARQABENCH, a benchmark that supports diverse formats of scientific literature synthesis tasks, including closed-form classification, multiple-choice, and long-form generation,",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Long-form Question Answering",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "body",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "OpenScholar-Reranker",
+      "aliases": [],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "作者训练的独立重排器",
+      "method_category": "Retrieval_Model",
+      "role": "proposed_contribution",
+      "quote": "We train OPENSCHOLAR-RETRIEVER and OPENSCHOLAR-RERANKER on scientific data, which passes the top N passages to the generator G (Section 2.1).",
+      "evidence_source": "body"
+    }
+  ],
+  "citations": {
+    "6": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "Llemma: An open language model for mathematics",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "8": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "Perspective: Large Language Models in Applied Mechanics",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "18": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "basis": "核对题名和第一作者，匹配语料内论文。",
+      "cited_corpus_paper_id": "P006"
+    },
+    "28": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "The semantic scholar open data platform",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "45": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "AstroLLaMA: Towards specialized foundation models in astronomy",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    }
+  },
+  "k1_fixes": []
+}

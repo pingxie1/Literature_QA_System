@@ -1,0 +1,406 @@
+{
+  "paper_id": "P010",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "ATLAS：检索器与语言模型联合预训练",
+      "quote": "In this work we present ATLAS, a carefully designed and pre-trained retrieval-augmented language model able to learn knowledge intensive tasks with very few training examples.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "新提出少样本检索增强语言模型",
+      "entity_type": "Method",
+      "canonical_name": "Atlas",
+      "aliases": [],
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "四种检索器训练目标（ADist / EMDR$^2$ / LDist / LOOL）",
+      "quote": "Finally, we propose an objective based on how much worse the prediction of the language model gets when removing one of the top-k retrieved documents.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "四种目标中明确提出移去单篇文档的蒸馏目标",
+      "entity_type": "Method",
+      "canonical_name": "Leave-One-Out Likelihood Distillation",
+      "aliases": [
+        "LOOL"
+      ],
+      "method_category": "Loss_Function",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "三种预训练 pretext 任务（Prefix LM / MLM / Title-to-section）",
+      "quote": "In this section, we describe pretext tasks that can be used to jointly pre-train the retriever and the language model using only unsupervised data.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[3]",
+      "raw_name": "高效的检索器微调（Top-100 重排 / 仅查询侧微调）",
+      "quote": "In this section, we analyse strategies that might make this process more efficient, alleviating the need to re-compute the embeddings of all the documents too often.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[4]",
+      "raw_name": "用乘积量化压缩索引",
+      "quote": "we explore the effect of Product Quantization (PQ, Jegou et al., 2010)",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "Contriever",
+      "quote": "Our retriever module is based on the Contriever (Izacard et al., 2022)",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Contriever",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "T5 / Fusion-in-Decoder",
+      "quote": "For the language model, we rely on the T5 sequence-to-sequence architecture",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "T5",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "EMDR$^2$",
+      "quote": "Next, we consider the method introduced by Sachan et al. (2021)",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "EMDR²",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Loss_Function",
+      "role": "other"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "MoCo 对比损失",
+      "quote": "The Contriever model is pre-trained using the MoCo contrastive loss",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "MoCo Contrastive Loss",
+      "aliases": [
+        "MoCo"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Loss_Function",
+      "role": "ablation_component"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[4]",
+      "raw_name": "CCNet 预处理管线",
+      "quote": "preprocessed with the CCNet pipeline (Wenzek et al., 2020)",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "CCNet",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Data_Preprocessing",
+      "role": "data_preprocessing"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[5]",
+      "raw_name": "AdamW",
+      "quote": "We pre-train all our models for 10,000 iterations, using AdamW with a batch size of 64",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "AdamW",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Training_Strategy",
+      "role": "other"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "KILT",
+      "quote": "The KILT versions of these data sets differ from their original versions",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "KILT",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "MMLU",
+      "quote": "We perform evaluations on a wide range of tasks, including MMLU, KILT and Natural Questions, and study the impact of the content of the document index, showing that it can easily be updated.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "MMLU",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "NaturalQuestions（开放域）",
+      "quote": "We perform evaluations on a wide range of tasks, including MMLU, KILT and Natural Questions, and study the impact of the content of the document index, showing that it can easily be updated.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "Natural Questions",
+      "aliases": [
+        "NQ"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[3]",
+      "raw_name": "TriviaQA（filtered / unfiltered）",
+      "quote": "We report results on Natural Questions, and on TriviaQA for both the filtered set",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "TriviaQA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[4]",
+      "raw_name": "FEVER",
+      "quote": "- Thorough downstream experiments in few-shot settings, demonstrating state-of-the-art results on few-shot Natural Questions (+2.8%), TriviaQA (+3.3%), FEVER (+5.1%), and results on par with models with $15\\times$ more parameters on MMLU.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "FEVER",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[5]",
+      "raw_name": "TempLAMA 派生集",
+      "quote": "Here, we construct a data set from TempLAMA (Dhingra et al., 2022), consisting of a set of time-sensitive cloze questions on a range of topics, where the answer changes from 2017 to 2020.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "TempLAMA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Exact Match (EM)",
+      "quote": "Generated answers are evaluated with the standard exact match metric (EM), as used by Rajpurkar et al. (2016).",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Exact Match",
+      "aliases": [
+        "EM"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "Accuracy",
+      "quote": "Notably, ATLAS reaches over 42% accuracy on Natural Questions using only 64 examples, outperforming a 540B parameter model by 3% despite having 50x fewer parameters.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Accuracy",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.metrics[2]",
+      "raw_name": "F1",
+      "quote": "Downstream metrics are accuracy (AIDA CoNLL-YAGO, FEVER, T-REx, zero-shot RE), exact match (Natural Questions, HotpotQA, TriviaQA), or F1 (Wizard of Wikipedia).",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "F1",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[3]",
+      "raw_name": "Recall@50",
+      "quote": "Figure 4: Index Compression: ATLAS-3B 64-shot NQ performance (left column: Retrieval Recall@50, right column: QA Exact Match score), as a function of index size, for different levels of quantisation.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Recall@50",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Retrieval_Quality",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "知识密集型任务：开放域问答、事实核查、实体链接、槽位填充、对话生成。",
+      "quote": "First, we use the KILT evaluation suite (Petroni et al., 2020), containing 11 data sets corresponding to 5 tasks: fact checking, question answering, dialog generation, entity linking and slot-filling.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Knowledge Intensive Tasks",
+      "aliases": [
+        "knowledge-intensive tasks"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "大规模多任务语言理解（MMLU，57 个学科的四选一题目）。",
+      "quote": "Our second main evaluation benchmark is MMLU (Hendrycks et al., 2021), which contains 57 multi-choice question answering data sets",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Multi-task Language Understanding",
+      "aliases": [
+        "MMLU"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    }
+  ],
+  "citations": {
+    "53": {
+      "k1_id": "P010_R048",
+      "decision": "CONFIRMED",
+      "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "70": {
+      "k1_id": "P010_R060",
+      "decision": "CONFIRMED",
+      "resolved_target": "Okapi at TREC-3",
+      "decided_by": "Agent"
+    },
+    "84": {
+      "k1_id": "P010_R070",
+      "decision": "CONFIRMED",
+      "resolved_target": "Matching networks for one shot learning",
+      "decided_by": "Agent"
+    }
+  },
+  "k1_fixes": [
+    {
+      "k1_id": "P010_REV001",
+      "decided_by": "Agent",
+      "note": "对象=review_item:P010_REV001（paper_id=P010；Zotero PDF《Izacard 等 - Atlas Few-shot Learning with Retrieval Augmented Languag …  Loss” | PDF p.4 §2.1.1 原文“The Contriever model is pre-trained using the MoCo contrastive loss (He et al., 2020)”，中文“对比损失”改用原文英文术语；P010_M010 | “CCNet 预处理管线” → “CCNet Pipeline” | PDF p.14 §4.2.3 原文“documents from the 2020-10 common crawl dump, preprocessed with the CCNet pipeline (Wenzek et al., 2020)”，改用原文术语。处置=CONFIRMED + FIX：按上述 3 项保留、8 项改名修正 canonical_name，完整覆盖 11 个实体；不拆分工作表记录；M007 混合 T5 与 FiD 两名称、M004 兼容 Table 3 的 Top-100 表述已在备注说明，供后续结构化应用评估。"
+    },
+    {
+      "k1_id": "P010_REV043",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[0]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P010_REV044",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[1]",
+      "method_category": "Loss_Function"
+    },
+    {
+      "k1_id": "P010_REV045",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[2]",
+      "method_category": "Training_Strategy"
+    },
+    {
+      "k1_id": "P010_REV046",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[3]",
+      "method_category": "Training_Strategy"
+    },
+    {
+      "k1_id": "P010_REV047",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[4]",
+      "method_category": "Index_Tool"
+    },
+    {
+      "k1_id": "P010_REV048",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[0]",
+      "method_category": "Retrieval_Model"
+    },
+    {
+      "k1_id": "P010_REV049",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[1]",
+      "method_category": "Language_Model"
+    },
+    {
+      "k1_id": "P010_REV050",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[2]",
+      "method_category": "Loss_Function"
+    },
+    {
+      "k1_id": "P010_REV051",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[3]",
+      "method_category": "Loss_Function"
+    },
+    {
+      "k1_id": "P010_REV052",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[4]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P010_REV053",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[5]",
+      "method_category": "Training_Strategy"
+    }
+  ]
+}

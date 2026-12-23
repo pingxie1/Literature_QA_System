@@ -1,0 +1,510 @@
+{
+  "paper_id": "P003",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "阶段 1：源文档 → 文本块（600-token chunk，100-token 重叠）",
+      "quote": "To start, the documents in the corpus are split into text chunks. The LLM extracts information from each chunk for downstream processing.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "阶段 2：文本块 → 实体与关系（LLM 抽取，多段式提示）",
+      "quote": "In this step, the LLM is prompted to extract instances of important entities and the relationships between the entities from a given chunk.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "阶段 2b：claim（事实性陈述）抽取",
+      "quote": "The LLM can also be prompted to extract claims about detected entities. Claims are important factual statements about entities, such as dates, events, and interactions with other entities.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[3]",
+      "raw_name": "阶段 3：实体与关系 → 知识图谱（实例聚合 + 边权）",
+      "quote": "Entity descriptions are aggregated and summarized for each node and edge. Relationships are aggregated into graph edges, where the number of duplicates for a given relationship becomes edge weights.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[4]",
+      "raw_name": "阶段 4：知识图谱 → 层次社区（Leiden 递归划分）",
+      "quote": "In our pipeline, we use Leiden community detection (Traag et al., 2019) in a hierarchical manner, recursively detecting sub-communities within each detected community until reaching leaf communities that can no longer be partitioned.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[5]",
+      "raw_name": "阶段 5：社区 → 社区摘要（按重要性填充 + 自底向上替换）",
+      "quote": "rank sub-communities in decreasing order of element summary tokens and iteratively substitute sub-community summaries (shorter) for their associated element summaries (longer) until they fit within the context window",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[6]",
+      "raw_name": "阶段 6：社区摘要 → 社区答案 → 全局答案（带 helpfulness 过滤与排序的 map-reduce）",
+      "quote": "The LLM is also asked to generate a score between 0-100 indicating how helpful the generated answer is in answering the target question. Answers with score 0 are filtered out.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[7]",
+      "raw_name": "全局 sensemaking 问题生成（persona → task → question，K=N=M=5）",
+      "quote": "In this work, we propose an adaptive benchmarking approach to generating global sensemaking queries for the LLM.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "提出自适应的全局问题生成方案",
+      "entity_type": "Method",
+      "canonical_name": "Adaptive Benchmarking",
+      "aliases": [],
+      "method_category": "Data_Preprocessing",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[8]",
+      "raw_name": "全局 sensemaking 评测准则（3 个目标准则 + directness 控制准则）",
+      "quote": "We designed three target criteria capturing qualities that are desirable for global sensemaking activities.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[9]",
+      "raw_name": "self-reflection 实体补抽（Gleaning）",
+      "quote": "After entities are extracted from a chunk, we provide the extracted entities back to the LLM, prompting it to \"glean\" any entities that it may have missed.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "GPT-4 / gpt-4-turbo（OpenAI）",
+      "quote": "using a public OpenAI endpoint for gpt-4-turbo (2M TPM, 10k RPM)",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "GPT-4 Turbo",
+      "aliases": [
+        "gpt-4-turbo"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "Leiden 社区检测算法（Traag et al., 2019）",
+      "quote": "In our pipeline, we use Leiden community detection (Traag et al., 2019) in a hierarchical manner, recursively detecting sub-communities within each detected community until reaching leaf communities that can no longer be partitioned.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Leiden",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Algorithm",
+      "role": "other",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "graspologic 库（Chung et al., 2019）",
+      "quote": "We implemented Leiden community detection using the graspologic library (Chung et al., 2019).",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Graspologic",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Index_Tool",
+      "role": "indexing_tool"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "向量 RAG / semantic search 基线（SS）",
+      "quote": "An implementation of vector RAG in which text chunks are retrieved and added to the available context window until the specified token limit is reached.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Vector RAG",
+      "aliases": [
+        "semantic search"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "System_Architecture",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[4]",
+      "raw_name": "LLM-as-a-judge（Zheng et al., 2024）",
+      "quote": "one can quantify relative performance for a given criterion by prompting the LLM to compare generations from two different competing models (LLM-as-a-judge, (Zheng et al., 2024))",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "LLM-as-a-Judge",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "System_Architecture",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[5]",
+      "raw_name": "Claimify（Metropolitansky and Larson, 2025）",
+      "quote": "we used Claimify (Metropolitansky and Larson, 2025), an LLM-based method that identifies sentences in an answer containing at least one factual claim, then decomposes these sentences into simple, self-contained factual claims",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Claimify",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Data_Preprocessing",
+      "role": "data_preprocessing"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[6]",
+      "raw_name": "Scikit-learn 层次聚类（complete linkage，1 − ROUGE-L 距离）",
+      "quote": "which involved using Scikit-learn's implementation of agglomerative clustering (Pedregosa et al., 2011)",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Agglomerative Clustering",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Data_Preprocessing",
+      "role": "data_preprocessing"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[7]",
+      "raw_name": "LLM persona 生成（Kosinski, 2024; Salminen et al., 2024; Shin et al., 2024）",
+      "quote": "Our approach builds on prior work in LLM-based persona generation, where the LLM is used to generate diverse and authentic sets of personas (Kosinski, 2024; Salminen et al., 2024; Shin et al., 2024).",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Persona Generation",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Data_Preprocessing",
+      "role": "data_preprocessing"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[8]",
+      "raw_name": "HotPotQA（Yang et al., 2018）",
+      "quote": "in a sample dataset (HotPotQA, Yang et al., 2018), GPT-4 extracted almost twice as many entity references when the chunk size was 600 tokens than when it was 2400",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[9]",
+      "raw_name": "in-context learning few-shot 示例（Brown et al., 2020）",
+      "quote": "These prompts can be tailored to the domain of the document corpus by choosing domain appropriate few-shot exemplars for in-context learning (Brown et al., 2020).",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[10]",
+      "raw_name": "层次化摘要索引（Kim et al., 2023; Sarthi et al., 2024 等）",
+      "quote": "GraphRAG is similar to other approaches that use hierarchical indexing to create summaries (similar to Kim et al. 2023; Sarthi et al. 2024).",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "Podcast transcripts（Behind the Tech with Kevin Scott）",
+      "quote": "Public transcripts of Behind the Tech with Kevin Scott, a podcast featuring conversations between Microsoft CTO Kevin Scott and various thought leaders in science and technology (Scott, 2024). This corpus was divided into 1669 × 600-token text chunks, with 100-token overlaps between chunks",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "Behind the Tech",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "News articles（MultiHop-RAG, Tang and Yang, 2024）",
+      "quote": "A benchmark dataset comprised of news articles published from September 2013 to December 2023 in a range of categories, including entertainment, business, sports, technology, health, and science (Tang and Yang, 2024). The corpus is divided into $3197 \\times  600$-token text chunks, with 100-token overlaps between chunks",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "MultiHop-RAG",
+      "aliases": [
+        "News articles"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "HotPotQA（样本，Yang et al., 2018）",
+      "quote": "in a sample dataset (HotPotQA, Yang et al., 2018), GPT-4 extracted almost twice as many entity references when the chunk size was 600 tokens than when it was 2400",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "HotpotQA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Comprehensiveness（LLM 判定胜率）",
+      "quote": "We designed three target criteria capturing qualities that are desirable for global sensemaking activities.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Comprehensiveness",
+      "aliases": [],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "作者设计的全局意义理解评价标准之一，衡量覆盖度",
+      "metric_category": "Answer_Quality",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "Diversity（LLM 判定胜率）",
+      "quote": "We designed three target criteria capturing qualities that are desirable for global sensemaking activities.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Diversity",
+      "aliases": [],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "作者设计的全局意义理解评价标准之一，衡量多样性",
+      "metric_category": "Answer_Quality",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.metrics[2]",
+      "raw_name": "Empowerment（LLM 判定胜率）",
+      "quote": "We designed three target criteria capturing qualities that are desirable for global sensemaking activities.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Empowerment",
+      "aliases": [],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "作者设计的全局意义理解评价标准之一，衡量决策支持",
+      "metric_category": "Answer_Quality",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.metrics[3]",
+      "raw_name": "Directness（对照准则的 LLM 判定胜率）",
+      "quote": "Furthermore, we use a “control criterion” called Directness that answers “How specifically and clearly does the answer address the question?”.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Directness",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.metrics[4]",
+      "raw_name": "Claim-based Comprehensiveness（答案 claim 平均数）",
+      "quote": "Comprehensiveness: Measured as the average number of claims extracted from the answers generated under each condition.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Claim-based Comprehensiveness",
+      "aliases": [
+        "Comprehensiveness"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[5]",
+      "raw_name": "Claim-based Diversity（答案 claim 聚类数）",
+      "quote": "Diversity: Measured by clustering the claims for each answer and calculating the average number of clusters.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Claim-based Diversity",
+      "aliases": [
+        "Diversity"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[6]",
+      "raw_name": "查询期上下文 token 成本（% of max token count）",
+      "quote": "Root-level community summaries (C0) require dramatically fewer tokens per query (9x-43x).",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Context Tokens",
+      "aliases": [
+        "tokens"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Efficiency"
+    },
+    {
+      "source_field": "paper.metrics[7]",
+      "raw_name": "LLM 判定与 claim 指标标签一致率",
+      "quote": "In these cases, the aggregated LLM label matched the claim-based label in 78% of pairwise comparisons for comprehensiveness and 69-70% for diversity (across all distance thresholds), indicating moderately strong alignment.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Label Agreement",
+      "aliases": [
+        "aggregated LLM label"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Other"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "面向整个语料的全局 sensemaking 问答，本质是 query-focused summarization（QFS）：问题要求对全语料的全局理解（如“数据集的主要主题是什么”），输出是对语料/社区摘要的摘要式回答，而不是检索某个具体事实。",
+      "quote": "this is inherently a query-focused summarization (QFS) task, rather than an explicit retrieval task",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Global Sensemaking",
+      "aliases": [
+        "global questions",
+        "sensemaking"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "实验 1 是“六条件两两对比”的评测设置：GraphRAG 的四个社区层级（C0–C3）、直接对源文本做 map-reduce 摘要的 TS、向量 RAG（SS），在 125 个生成的全局问题上按 4 个准则判定胜者，每对比较重复 5 次取平均。",
+      "quote": "We compared six conditions including GraphRAG at four different graph community levels (C0, C1, C2, C3), a text summarization method that applies our map-reduce approach directly to source texts (TS), and a vector RAG “semantic search” approach (SS)",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    },
+    {
+      "source_field": "paper.task[2]",
+      "raw_name": "实验 2 是验证性评测设置：用 claim 级指标（claim 数量、claim 聚类数）复核实验 1 的 comprehensiveness/diversity，并与 LLM 判定标签做一致性对照，不引入新任务。",
+      "quote": "To validate the comprehensiveness and diversity results from Experiment 1, we implemented claim-based measures of these qualities.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    },
+    {
+      "source_field": "body",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "GraphRAG",
+      "aliases": [],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "原列表只有步骤，正文明确提出图式问答框架",
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "quote": "To combine the strengths of these contrasting methods, we propose GraphRAG, a graph-based approach to question answering over private text corpora that scales with both the generality of user questions and the quantity of source text.",
+      "evidence_source": "body"
+    }
+  ],
+  "citations": {
+    "29": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "resolved_target": "In search of needles in a 11m haystack: Recurrent memory finds what llms miss",
+      "basis": "按原书目作者与出版信息之间的题名校正。"
+    }
+  },
+  "k1_fixes": [
+    {
+      "k1_id": "P003_REV001",
+      "decided_by": "Agent",
+      "note": "对象=review_item:P003_REV001（paper_id=P003；Zotero PDF《Edge 等 - 2025 - From Local to Global A Graph RAG Approach to Query-F … In-Context Learning Few-Shot Examples” | PDF p.5 §3.1.2“few-shot exemplars for in-context learning (Brown et al., 2020)”，去除作者年份；P003_M021 | “层次化摘要索引(Kim et al., 2023; Sarthi et al., 2024 等)” → “Hierarchical Summarization Indexing” | PDF p.3 §2.1“other approaches that use hierarchical indexing to create summaries (similar to Kim et al. 2023; Sarthi et al. 2024)”，去除多作者年份与“等”。处置=CONFIRMED + FIX：按上述 2 项保留、19 项改名修正 canonical_name，完整覆盖 21 个实体；不拆分工作表记录。"
+    },
+    {
+      "k1_id": "P003_REV020",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[0]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P003_REV021",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[1]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P003_REV022",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[2]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P003_REV023",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[3]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P003_REV026",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[6]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P003_REV029",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[9]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P003_REV030",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[0]",
+      "method_category": "Language_Model"
+    },
+    {
+      "k1_id": "P003_REV033",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[3]",
+      "method_category": "System_Architecture"
+    }
+  ]
+}

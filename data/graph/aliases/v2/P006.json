@@ -1,0 +1,520 @@
+{
+  "paper_id": "P006",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "REALM（Retrieval-Augmented Language Model pre-training）",
+      "quote": "To capture knowledge in a more interpretable and modular way, we propose a novel framework, Retrieval-Augmented Language Model (REALM) pre-training, which augments language model pre-training algorithms with a learned textual knowledge retriever.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "联合预训练检索增强语言模型",
+      "entity_type": "Method",
+      "canonical_name": "REALM",
+      "aliases": [],
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "神经知识检索器（neural knowledge retriever）",
+      "quote": "The retriever is defined using a dense inner product model",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "知识增强编码器（knowledge-augmented encoder）",
+      "quote": "We now describe the two key components: the neural knowledge retriever, which models $p(z \\mid x)$, and the knowledge-augmented encoder, which models $p(y \\mid z, x)$.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[3]",
+      "raw_name": "异步 MIPS 索引刷新（asynchronous MIPS refreshes）",
+      "quote": "Our solution is to “refresh” the index by asynchronously re-embedding and re-indexing all documents every several hundred training steps.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "作者提出异步重建索引方案",
+      "entity_type": "Method",
+      "canonical_name": "Asynchronous MIPS Refresh",
+      "aliases": [],
+      "method_category": "Training_Strategy",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[4]",
+      "raw_name": "Salient span masking（显著片段掩码）",
+      "quote": "To focus on problems that require world knowledge, we mask salient spans such as “United Kingdom” or “July 1969”.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[5]",
+      "raw_name": "Null document（空文档）",
+      "quote": "We model this by adding an empty null document $\\varnothing$ to the top k retrieved documents, allowing appropriate credit to be assigned to a consistent sink when no retrieval is necessary.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[6]",
+      "raw_name": "禁止平凡检索（prohibiting trivial retrievals）",
+      "quote": "For this reason, we exclude this trivial candidate during pre-training.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "BERT",
+      "quote": "We implement the embedding functions using BERT-style Transformers (Devlin et al., 2018).",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "BERT",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "Maximum Inner Product Search (MIPS)",
+      "quote": "we can employ Maximum Inner Product Search (MIPS) algorithms to find the approximate top k documents, using running time and storage space that scale sub-linearly with the number of documents (Ram & Gray, 2012; Shrivastava & Li, 2014; Shen et al., 2015).",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Maximum Inner Product Search",
+      "aliases": [
+        "MIPS"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Algorithm",
+      "role": "other"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "Inverse Cloze Task (ICT)",
+      "quote": "we warm-start $\\text{Embed} _ {\\text{input}}$ and $\\text{Embed} _ {\\text{doc}}$ using a simple training objective known as the Inverse Cloze Task (ICT) where, given a sentence, the model is trained to retrieve the document where that sentence came from.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Inverse Cloze Task",
+      "aliases": [
+        "ICT"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Loss_Function",
+      "role": "other"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "BERT-base uncased 预训练权重",
+      "quote": "For the knowledge-augmented encoder, we warm-start it with BERT pre-training—specifically, the uncased BERT-base model (12 layers, 768 hidden units, 12 attention heads).",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "BERT-base uncased",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[4]",
+      "raw_name": "CoNLL-2003 NER 标注器",
+      "quote": "We use a BERT-based tagger trained on CoNLL-2003 data (Sang & De Meulder, 2003) to identify named entities, and a regular expression to identify dates.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "BERT NER",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Data_Preprocessing",
+      "role": "data_preprocessing"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[5]",
+      "raw_name": "Masked language modeling (MLM) 损失",
+      "quote": "we use the same maskedlanguage modeling (MLM) loss as in Devlin et al. (2018)",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Masked Language Modeling Loss",
+      "aliases": [
+        "MLM loss"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Loss_Function",
+      "role": "ablation_component"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[6]",
+      "raw_name": "Span 抽取式答案模型（沿阅读理解工作）",
+      "quote": "Following previous reading comprehension work (Rajpurkar et al., 2016; Seo et al., 2016; Lee et al., 2016; Clark & Gardner, 2017), we will assume that the answer y can be found as a contiguous sequence of tokens in some document z.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[7]",
+      "raw_name": "ORQA（Lee et al., 2019）",
+      "quote": "We reuse all hyperparameters from Lee et al. (2019), to enable direct comparison.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "ORQA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "System_Architecture",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[8]",
+      "raw_name": "T5（Roberts et al., 2020，同期工作）",
+      "quote": "For the most competitive and comparable generation-based baseline, we compare to concurrent work which fine-tunes T5 for Open-QA (Roberts et al., 2020).",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "T5",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[9]",
+      "raw_name": "稀疏检索基线系统（DrQA / HardEM / GraphRetriever / PathRetriever）",
+      "quote": "Approaches such as DrQA (Chen et al., 2017), HardEM (Min et al., 2019a), GraphRetriever (Min et al., 2019b), and PathRetriever (Asai et al., 2019) in Table 1 are in this category.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "DrQA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "System_Architecture",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[10]",
+      "raw_name": "CC-News 语料",
+      "quote": "(2) CC-News, our reproduction of the corpus of English news proposed by Liu et al. (2019).",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "NaturalQuestions-Open (NQ)",
+      "quote": "The NaturalQuestions dataset (Kwiatkowski et al., 2019) consists of naturally occurring Google queries and their answers.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "Natural Questions Open",
+      "aliases": [
+        "NaturalQuestions",
+        "NQ"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "WebQuestions (WQ)",
+      "quote": "The WebQuestions dataset (Berant et al., 2013) was collected from the Google Suggest API, using one seed question and expanding the set to related questions.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "WebQuestions",
+      "aliases": [
+        "WQ"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "CuratedTrec (CT)",
+      "quote": "The CuratedTrec dataset is a collection of question-answer pairs drawn from real user queries issued on sites such as MSNSearch and AskJeeves.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "CuratedTREC",
+      "aliases": [
+        "CT"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[3]",
+      "raw_name": "English Wikipedia（知识语料 Z，2018-12-20 快照）",
+      "quote": "Our knowledge corpus is derived from the December 20, 2018 snapshot of English Wikipedia.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "English Wikipedia",
+      "aliases": [
+        "Wikipedia"
+      ],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[4]",
+      "raw_name": "Wikipedia / CC-News（预训练语料 X 两种设置）",
+      "quote": "We experiment with two choices of the pre-training corpus $\\mathcal{X}$: (1) Wikipedia, which is identical to the knowledge corpus Z, and (2) CC-News, our reproduction of the corpus of English news proposed by Liu et al. (2019).",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "CC-News",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[5]",
+      "raw_name": "SQuAD",
+      "quote": "It is also important to note that T5 accesses additional reading comprehension data from SQuAD during its pre-training (100,000+ examples).",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Exact Match (EM)",
+      "quote": "In all cases, the predicted answer is evaluated via exact match with any reference answer, following previous Open-QA work (Chen et al., 2017).",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Exact Match",
+      "aliases": [
+        "EM"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "Zero-shot Retrieval Recall@5",
+      "quote": "In addition to the end-to-end results, we also report how often the gold answer appears in the top-5 retrievals before applying any fine-tuning.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Recall@5",
+      "aliases": [
+        "retrieval recall",
+        "top-5"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Retrieval_Quality"
+    },
+    {
+      "source_field": "paper.metrics[2]",
+      "raw_name": "Retrieval Utility (RU)",
+      "quote": "The null document $\\varnothing$ described in Section 3.4 provides a way to measure the importance of a retrieved document z: we define the retrieval utility (RU) of z for the masked input x as the difference between the log-likelihood of the knowledge-augmented encoder when conditioning on z versus on $\\varnothing$:",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Retrieval Utility",
+      "aliases": [
+        "RU"
+      ],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "作者定义文档对预测的对数似然增益",
+      "metric_category": "Retrieval_Quality",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.metrics[3]",
+      "raw_name": "Perplexity（困惑度，训练信号）",
+      "quote": "a retrieval that improves the language model's perplexity is helpful and should be rewarded, while an uninformative retrieval should be penalized.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Perplexity",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Other"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "Open-domain Question Answering（Open-QA，开放域问答）——主要下游评测任务",
+      "quote": "We demonstrate the effectiveness of Retrieval-Augmented Language Model pre-training (REALM) by fine-tuning on the challenging task of Open-domain Question Answering (Open-QA).",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Open-Domain Question Answering",
+      "aliases": [
+        "open-QA"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "Masked language modeling（掩码语言建模）——预训练任务形式",
+      "quote": "For pre-training, the task is masked language modeling: x is a sentence from a pre-training corpus X with some tokens masked out, and the model must predict the value of those missing tokens, y.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Masked Language Modeling",
+      "aliases": [
+        "MLM"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[2]",
+      "raw_name": "零样本检索评估（fine-tuning 前的 top-5 命中率，用于隔离检索器改进的贡献）",
+      "quote": "In addition to the end-to-end results, we also report how often the gold answer appears in the top-5 retrievals before applying any fine-tuning.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Zero-shot Retrieval",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    }
+  ],
+  "citations": {
+    "14": {
+      "k1_id": "P006_R029",
+      "decision": "CONFIRMED",
+      "resolved_target": "Skip-thought vectors",
+      "decided_by": "Agent"
+    },
+    "26": {
+      "k1_id": "P006_R036",
+      "decision": "CONFIRMED",
+      "resolved_target": "Deep contextualized word representations",
+      "decided_by": "Agent"
+    },
+    "27": {
+      "k1_id": "P006_R037",
+      "decision": "CONFIRMED",
+      "resolved_target": "Knowledge enhanced contextual word representations",
+      "decided_by": "Agent"
+    }
+  },
+  "k1_fixes": [
+    {
+      "k1_id": "P006_REV001",
+      "decided_by": "Agent",
+      "note": "对象=review_item:P006_REV001（paper_id=P006；Zotero PDF《Guu 等 - 2020 - REALM Retrieval-Augmented Language Model Pre-Training … Min et al., 2019a), GraphRetriever (Min et al., 2019b), and PathRetriever (Asai et al., 2019) in Table 1 are in this category.”，中文“稀疏检索基线系统”译写为英文并保留四系统括注；P006_M018 | “CC-News 语料” → “CC-News Corpus” | PDF p.7 §4.3 原文“(2) CC-News, our reproduction of the corpus of English news proposed by Liu et al. (2019).”，中文“语料”改为 Corpus。处置=CONFIRMED + FIX：按上述 3 项保留、15 项改名修正 canonical_name，完整覆盖 18 个实体；不拆分工作表记录；M017 多系统合并命名、M018 为语料/数据集类实体的跨对象限制已在备注说明，供后续结构化应用评估。"
+    },
+    {
+      "k1_id": "P006_REV022",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[0]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P006_REV023",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[1]",
+      "method_category": "Retrieval_Model"
+    },
+    {
+      "k1_id": "P006_REV024",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[2]",
+      "method_category": "Language_Model"
+    },
+    {
+      "k1_id": "P006_REV025",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[3]",
+      "method_category": "Training_Strategy"
+    },
+    {
+      "k1_id": "P006_REV026",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[4]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P006_REV028",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[6]",
+      "method_category": "Training_Strategy"
+    },
+    {
+      "k1_id": "P006_REV029",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[0]",
+      "method_category": "Language_Model"
+    },
+    {
+      "k1_id": "P006_REV030",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[1]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P006_REV031",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[2]",
+      "method_category": "Loss_Function"
+    },
+    {
+      "k1_id": "P006_REV032",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[3]",
+      "method_category": "Language_Model"
+    },
+    {
+      "k1_id": "P006_REV033",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[4]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P006_REV034",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[5]",
+      "method_category": "Loss_Function"
+    },
+    {
+      "k1_id": "P006_REV036",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[7]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P006_REV037",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[8]",
+      "method_category": "Language_Model"
+    }
+  ]
+}

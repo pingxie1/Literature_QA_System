@@ -1,0 +1,309 @@
+{
+  "paper_id": "P011",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "G-Retriever 四步流程",
+      "quote": "Then, we propose our G-Retriever method, introducing the first retrieval-augmented generation (RAG) approach for general textual graphs, which can be fine-tuned to enhance graph understanding via soft prompting.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "提出面向文本图的检索生成方法",
+      "entity_type": "Method",
+      "canonical_name": "G-Retriever",
+      "aliases": [],
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "把子图检索表述为 PCST（带边奖赏的改造）",
+      "quote": "The Prize-Collecting Steiner Tree algorithm $[2]$ serves as our primary method for identifying such optimally sized and relevant subgraphs.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "图提示微调（graph prompt tuning）",
+      "quote": "we freeze the LLM and use a soft prompting approach on the output of the GNN.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[3]",
+      "raw_name": "GraphQA 基准",
+      "quote": "In this work, we introduce a new GraphQA benchmark for real-world graph question answering and present G-Retriever, an architecture adept at complex and creative queries.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "新建图问答基准",
+      "entity_type": "Dataset",
+      "canonical_name": "GraphQA",
+      "aliases": [],
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "SentenceBert",
+      "quote": "we use SentenceBert [34] as the LM to encode all node and edge attributes.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Sentence-BERT",
+      "aliases": [
+        "SentenceBert"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "Llama2-7b",
+      "quote": "we use the open-source Llama2-7b [42] as the LLM",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Llama2-7b",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "Graph Transformer / GAT",
+      "quote": "we use the open-source Llama2-7b [42] as the LLM and Graph Transformer [37] as the graph encoder.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Graph Transformer",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "System_Architecture",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "LoRA",
+      "quote": "Tuned LLM: Fine-tuning the LLM with LoRA [10].",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "LoRA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Training_Strategy",
+      "role": "other"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[4]",
+      "raw_name": "PCST 近似线性求解器",
+      "quote": "Finally, we optimize the PCST problem using a near-linear time approach [9].",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "PCST Solver",
+      "aliases": [
+        "PCST"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Algorithm",
+      "role": "other"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[5]",
+      "raw_name": "MiniGPT-4 式基线",
+      "quote": "we employ a baseline method that adapts MiniGPT-4 $[57]$ to graphs",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "MiniGPT-4",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "System_Architecture",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "ExplaGraphs",
+      "quote": "ExplaGraphs is a dataset for generative commonsense reasoning, focusing on creating explanation graphs for stance prediction in debates.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "ExplaGraphs",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "SceneGraphs",
+      "quote": "SceneGraphs, a visual question answering dataset, includes 100,000 scene graphs.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "SceneGraphs",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "WebQSP",
+      "quote": "WebQSP is a large-scale multi-hop knowledge graph QA dataset consisting of 4,737 questions.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "WebQSP",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Accuracy",
+      "quote": "The primary task is to assess whether arguments are supportive or contradictory, using accuracy as the metric.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Accuracy",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "Hit@1",
+      "quote": "Given the possibility of multiple answers for the same question, the hit@1 metric is used to assess the precision of the top returned answer.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Hit@1",
+      "aliases": [
+        "Hits@1"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Retrieval_Quality"
+    },
+    {
+      "source_field": "paper.metrics[2]",
+      "raw_name": "Valid Nodes / Valid Edges / Fully Valid Graphs",
+      "quote": "We assessed the model's faithfulness using three metrics: the fraction of valid nodes",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Valid Nodes",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Other"
+    },
+    {
+      "source_field": "paper.metrics[3]",
+      "raw_name": "Tokens / Nodes / Min per Epoch",
+      "quote": "On the contrary, it can substantially reduce the size of the graph (e.g., eliminating 99% of nodes in the WebQSP dataset), which in turn speeds up the overall running time (e.g., reducing it from 18.7 min/epoch to 6.2 min/epoch on the WebQSP dataset).",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Minutes per Epoch",
+      "aliases": [
+        "min per epoch",
+        "time per epoch",
+        "min/epoch"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Efficiency",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "文本图问答（GraphQA）：常识推理、场景图理解、知识图谱多跳推理。",
+      "quote": "our benchmark addresses complex and real-world graph applications including common sense reasoning, scene understanding, and knowledge graph reasoning",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Graph Question Answering",
+      "aliases": [
+        "Graph QA",
+        "GraphQA"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "答案需给出支撑的节点/边，因此同时考察可解释性与幻觉。",
+      "quote": "we instructed the models to answer graph-related questions, specifically by identifying supporting nodes or edges from the graph.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    }
+  ],
+  "citations": {},
+  "k1_fixes": [
+    {
+      "k1_id": "P011_REV001",
+      "decided_by": "Agent",
+      "note": "对象=review_item:P011_REV001（paper_id=P011；Zotero PDF《He 等 - G-Retriever Retrieval-Augmented Generation for Textual Graph  … 011_M010 | “MiniGPT-4 式基线” → “MiniGPT-4 Baseline” | PDF p.2 §1 原文“we employ a baseline method that adapts MiniGPT-4 [57] to graphs, where a frozen LLM interacts with a trainable GNN that encodes graph data as a soft prompt”及 p.21 Appendix“For our baseline, we adapted MiniGPT-4 [57] to graph contexts.”，去除“式”并改为 Baseline，保留别名 MiniGPT-4。处置=CONFIRMED + FIX：按上述 5 项保留、5 项改名修正 canonical_name，完整覆盖 10 个实体；不拆分工作表记录；M007 双 GNN 命名与 M004 基准名已在备注说明，供后续结构化应用评估。"
+    },
+    {
+      "k1_id": "P011_REV002",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[0]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P011_REV003",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[1]",
+      "method_category": "Retrieval_Algorithm"
+    },
+    {
+      "k1_id": "P011_REV004",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[2]",
+      "method_category": "Training_Strategy"
+    },
+    {
+      "k1_id": "P011_REV006",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[0]",
+      "method_category": "Retrieval_Model"
+    },
+    {
+      "k1_id": "P011_REV007",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[1]",
+      "method_category": "Language_Model"
+    },
+    {
+      "k1_id": "P011_REV009",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[3]",
+      "method_category": "Training_Strategy"
+    },
+    {
+      "k1_id": "P011_REV011",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[5]",
+      "method_category": "System_Architecture"
+    }
+  ]
+}

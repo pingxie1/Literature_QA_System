@@ -1,0 +1,355 @@
+{
+  "paper_id": "P018",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "CRAG 基准本体（4,409 条问答对 × 5 领域 × 8 类问题）",
+      "quote": "CRAG contains a rich set of 4,409 QA pairs from five domains: Finance, Sports, Music, Movie, and Open domain.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "可复现的检索环境：mock API + 网页快照 + mock KG",
+      "quote": "CRAG provides mock APIs to simulate retrieval from a diverse range of available information.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "三任务分层评测",
+      "quote": "We designed 3 tasks to test different components in RAG solutions: retrieval summarization, knowledge graph and web retrieval, and end-to-end retrieval-augmented generation",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[3]",
+      "raw_name": "四档打分体系（1 / 0.5 / 0 / -1）",
+      "quote": "We use a scoring method with score 1, 0.5, 0, and -1 for each perfect, acceptable, missing, and incorrect answer, respectively",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[4]",
+      "raw_name": "两步式自动评测 + 双评审模型",
+      "quote": "We design a two-step method for automatic evaluation: if the answer matches the ground truth exactly, it is considered accurate; otherwise, we use LLMs to determine whether the response is accurate, incorrect, or missing.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "本文设计两步自动评价方法",
+      "entity_type": "Method",
+      "canonical_name": "Two-step Automatic Evaluation",
+      "aliases": [],
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[5]",
+      "raw_name": "流量加权评测口径",
+      "quote": "we applied traffic weights to the questions to understand the solutions in real-world use cases.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "Brave Search API",
+      "quote": "up to 50 full HTML pages for each question returned from a real-world search engine—the Brave Search API $[5]$",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Brave Search API",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Index_Tool",
+      "role": "indexing_tool"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "Llama 3 70B Instruct（判证据充分性 / 抽查询实体）",
+      "quote": "we pass the question, ground truth, and the pages to Llama 3 70B Instruct and ask it to judge if the context is sufficient to answer the question",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Llama 3 70B Instruct",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "ChatGPT 与 Llama 3 作自动评审",
+      "quote": "we use two LLM evaluators: ChatGPT (gpt-3.5-turbo-0125) $[24]$ and Llama 3 (llama-3-70B-instruct) $[2]$",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "ChatGPT",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "Llama 2 / Llama 3 / Mixtral / Falcon / FLAN-T5 / GPT-4 Turbo（被测系统）",
+      "quote": "We employed Llama 2 Chat (llama-2-7b-chat and llama-2-70b-chat) [34], Llama 3 Instruct (llama-3-8B-instruct and llama-3-70B-instruct) [2], Mixtral (Mixtral-8x7B-Instruct-v0.1) [15], Falcon (40B) [3], FLAN-T5 (FLAN-T5-XXL) [9], and GPT-4 Turbo (gpt-4-turbo-2024-04-09) [1].",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Llama 2 Chat",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[4]",
+      "raw_name": "Copilot Pro / Gemini Advanced / ChatGPT Plus / Meta SG / Perplexity.ai（工业界 SOTA 被测对象）",
+      "quote": "We selected five RAG systems built upon SOTA LLMs and search engines, queried them with CRAG questions, collected the responses, and applied manual grading",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Copilot Pro",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "System_Architecture",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "CRAG（本文基准）",
+      "quote": "To bridge this gap, we introduce the Comprehensive RAG Benchmark (CRAG), a factual question answering benchmark of 4,409 question-answer pairs and mock APIs to simulate web and Knowledge Graph (KG) search.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "CRAG",
+      "aliases": [],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "新建多领域事实问答基准",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "CRAG 数据划分",
+      "quote": "we collected 2,425 Web Questions and 1,984 KG Questions, with 661, 658, and 665 KG Questions containing head, torso, and tail entities respectively.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "NQ / TriviaQA / MS MARCO / QALD-10（对比基准）",
+      "quote": "Traditional QA benchmarks such as Natural Questions (NQ) $[18]$, TriviaQA $[16]$, MS MARCO $[4]$, and QALD-10 $[35]$ have advanced QA in the past decade but consider only web retrieved or KG retrieved contents",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    },
+    {
+      "source_field": "paper.datasets[3]",
+      "raw_name": "RGB / FreshLLM（对比基准）",
+      "quote": "New benchmarks for LLM or RAG usually target certain capabilities of the QA system.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Accuracy（accurate 比例）",
+      "quote": "we merge perfect and acceptable, call it accurate, and use a three-way scoring system with 1, -1, 0 for accurate, incorrect, and missing answers.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Accuracy",
+      "aliases": [
+        "accurate"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "Truthfulness（平均得分）",
+      "quote": "We then define truthfulness as the average score from all examples in the evaluation set for a given RAG system.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Truthfulness",
+      "aliases": [],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "作者定义基于四档评分的真实性指标",
+      "metric_category": "Answer_Quality",
+      "evidence_source": "body",
+      "confirmed_contribution": true
+    },
+    {
+      "source_field": "paper.metrics[2]",
+      "raw_name": "Hallucination / Missing Rate",
+      "quote": "report the average accurate, hallucination, missing rates, and truthfulness scores from the two models for each RAG system",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Hallucination Rate",
+      "aliases": [
+        "hallucination"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[3]",
+      "raw_name": "Latency",
+      "quote": "we observed very different latency, ranging from 3.4s to 11.6s",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Latency",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Efficiency"
+    },
+    {
+      "source_field": "paper.metrics[4]",
+      "raw_name": "Web 检索召回（estimated recall）",
+      "quote": "with an overall recall of 85% when using all 50 pages",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Web Retrieval Recall",
+      "aliases": [
+        "recall"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Retrieval_Quality"
+    },
+    {
+      "source_field": "paper.metrics[5]",
+      "raw_name": "自动评测与人工评测的一致性（F1）",
+      "quote": "Our offline experiment shows that this two-step method yields an average F1 score of 94.7% for ChatGPT and 98.9% for Llama 3 compared to human-eval.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "F1",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "Task 1 检索摘要：只给每题 5 个网页（相关但不保证），考察 RAG 系统的答案生成能力。",
+      "quote": "Task 1: Retrieval Summarization. In Task 1, we provide up to five web pages for each question.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Retrieval Summarization",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "Task 2 KG 与网页检索增强：额外提供 mock API 访问 mock KG，考察结构化数据查询与多源信息融合。",
+      "quote": "Task 2: KG and Web Retrieval Augmentation. In Task 2, we in addition provide mock APIs to access information from underlying mock KGs.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Knowledge Graph and Web Retrieval",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[2]",
+      "raw_name": "Task 3 端到端 RAG：给 50 个网页而非 5 个，候选更多也更多噪声，额外考察大规模检索结果的排序能力。",
+      "quote": "Task 3: End-to-end RAG. Similar to Task 2, Task 3 also provides both web search results and mock APIs as candidates for retrieval but provides 50 web pages, instead of 5, as candidates.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "End-to-end Retrieval-Augmented Generation",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    }
+  ],
+  "citations": {
+    "1": {
+      "k1_id": "P018_R012",
+      "decision": "CONFIRMED",
+      "resolved_target": "GPT-4 technical report",
+      "decided_by": "Agent"
+    },
+    "3": {
+      "k1_id": "P018_R014",
+      "decision": "CONFIRMED",
+      "resolved_target": "The falcon series of open language models",
+      "decided_by": "Agent"
+    },
+    "9": {
+      "k1_id": "P018_R019",
+      "decision": "CONFIRMED",
+      "resolved_target": "Scaling instruction-finetuned language models",
+      "decided_by": "Agent"
+    },
+    "15": {
+      "k1_id": "P018_R024",
+      "decision": "CONFIRMED",
+      "resolved_target": "Mistral 7b",
+      "decided_by": "Agent"
+    },
+    "35": {
+      "k1_id": "P018_R044",
+      "decision": "CONFIRMED",
+      "resolved_target": "QALD-10–the 10th challenge on question answering over linked data",
+      "decided_by": "Agent"
+    }
+  },
+  "k1_fixes": [
+    {
+      "k1_id": "P018_REV001",
+      "decided_by": "Agent",
+      "note": "对象=review_item:P018_REV001（P018，self_named_entities，11个Method）。逐名核对原始PDF。M001“CRAG 基准本体(4,409 条问答对 × 5 领域 × 8 类问题)”：p.2“ … hatGPT 与 Llama 3 作自动评审”：p.7两个LLM evaluators，保留。M010“Llama 2 / Llama 3 / Mixtral / Falcon / FLAN-T5 / GPT-4 Turbo(被测系统)”：p.7列出这些被测LLM，保留。M011“Copilot Pro / Gemini Advanced / ChatGPT Plus / Meta SG / Perplexity.ai(工业界 SOTA 被测对象)”：p.9 Table 6列出这五个系统，保留。修正项：P018_M008 | 当前名称“Llama 3 70B Instruct(判证据充分性 / 抽查询实体)” | 建议名称“Llama 3 70B Instruct(判证据充分性) / llama-3-8B-instruct(抽查询实体)” | 理由是充分性判断用70B，查询实体抽取用8B。其余10个名称与PDF对象一致，予以保留。结论CONFIRMED，final_action=FIX。"
+    },
+    {
+      "k1_id": "P018_REV013",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[1]",
+      "method_category": "Language_Model"
+    },
+    {
+      "k1_id": "P018_REV014",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[2]",
+      "method_category": "Language_Model"
+    },
+    {
+      "k1_id": "P018_REV015",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[3]",
+      "method_category": "Language_Model"
+    }
+  ]
+}

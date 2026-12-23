@@ -1,0 +1,329 @@
+{
+  "paper_id": "P019",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "QA-GNN 端到端 LM+KG 问答模型",
+      "quote": "Here we propose QA-GNN, an end-to-end LM+KG model for question answering that addresses the above two challenges.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "端到端语言模型和图网络联合问答",
+      "entity_type": "Method",
+      "canonical_name": "QA-GNN",
+      "aliases": [],
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "KG 节点相关性打分（relevance scoring）",
+      "quote": "We hence propose KG node relevance scoring: we score each entity on the KG subgraph by concatenating the entity with the QA context and calculating the likelihood using a pretrained LM.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "本文提出基于上下文的节点相关性打分方法",
+      "entity_type": "Method",
+      "canonical_name": "KG Node Relevance Scoring",
+      "aliases": [],
+      "method_category": "Retrieval_Algorithm",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "工作图（working graph）联合图表示",
+      "quote": "This presents a general framework to weight information on the KG; (ii) Joint reasoning: We design a joint graph representation of the QA context and KG, where we explicitly view the QA context as an additional node (QA context node) and connect it to the topic entities in the KG subgraph as shown in Figure 1.",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "作者新设计的上下文与知识图联合表示",
+      "entity_type": "Method",
+      "canonical_name": "Working Graph",
+      "aliases": [],
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[3]",
+      "raw_name": "四类节点类型标注（Z / Q / A / O）",
+      "quote": "Each node in the $G _ {W}$ is associated with one of the four types",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[4]",
+      "raw_name": "节点类型 / 关系 / 相关性分数感知的消息与注意力",
+      "quote": "Attention captures the strength of association between two nodes, which is ideally informed by their node types, relations and node relevance scores.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[5]",
+      "raw_name": "联合推理的预测与池化",
+      "quote": "we use the information from both the QA context and the KG to calculate the probability of it being the answer",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[6]",
+      "raw_name": "基于注意力权重的推理过程抽取",
+      "quote": "we perform Best First Search (BFS) on the working graph to trace high attention weights from the QA context node",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "RoBERTa 等掩码语言模型作为编码器",
+      "quote": "we specifically use masked language models (e.g., RoBERTa) as $f _ {enc}$",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "RoBERTa",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "ConceptNet 知识图",
+      "quote": "We use ConceptNet (Speer et al., 2017), a general-domain knowledge graph, as our structured knowledge source",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "Feng et al. (2020) 的 KG 子图检索流程",
+      "quote": "we retrieve the subgraph $G _ {sub}$ from G following the pre-processing step described in Feng et al. (2020), with hop size k=2.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "KG Subgraph Retrieval",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Retrieval_Algorithm",
+      "role": "other"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "Feng et al. (2020) 的实体嵌入",
+      "quote": "using the entity embedding from Feng et al. (2020)",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Entity Embedding",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Data_Preprocessing",
+      "role": "data_preprocessing"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[4]",
+      "raw_name": "图注意力网络（GAT）框架",
+      "quote": "our GNN module builds on the graph attention framework (GAT)",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "Graph Attention Network",
+      "aliases": [
+        "GAT"
+      ],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "System_Architecture",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[5]",
+      "raw_name": "交叉熵损失与 RAdam 优化器",
+      "quote": "The parameters of the model are optimized by RAdam (Liu et al., 2020)",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "RAdam",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Training_Strategy",
+      "role": "other"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "CommonsenseQA（in-house split，IHdev / IHtest）",
+      "quote": "We evaluate QA-GNN on the CommonsenseQA and OpenBookQA datasets, and show its improvement over existing LM and LM+KG models, as well as its capability to perform interpretable and structured reasoning, e.g., correctly handling negation in questions.",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "CommonsenseQA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "CommonsenseQA（官方测试集 / leaderboard）",
+      "quote": "The test set of CommonsenseQA is not publicly available, and model predictions can only be evaluated once every two weeks via the official leaderboard.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "OpenBookQA",
+      "quote": "OpenBookQA is a 4-way multiple choice QA task",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "OpenBookQA",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[3]",
+      "raw_name": "ConceptNet",
+      "quote": "We evaluate QA-GNN on two question answering datasets that require reasoning with knowledge: CommonsenseQA (Talmor et al., 2019) and OpenBookQA (Mihaylov et al., 2018), using the ConceptNet KG (Speer et al., 2017).",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "ConceptNet",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Accuracy（IHdev-Acc. / IHtest-Acc.）",
+      "quote": "here we report the in-house Dev (IHdev) and Test (IHtest) accuracy",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Accuracy",
+      "aliases": [
+        "IHdev-Acc."
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "Test accuracy（官方 leaderboard）",
+      "quote": "Test accuracy on CommonsenseQA's official leaderboard.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    },
+    {
+      "source_field": "paper.metrics[2]",
+      "raw_name": "准确率差值（Δ vs 基线）",
+      "quote": "() shows the difference with MHGRN (LM+KG baseline)",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Accuracy Difference",
+      "aliases": [
+        "difference with MHGRN"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality"
+    },
+    {
+      "source_field": "paper.metrics[3]",
+      "raw_name": "Time complexity",
+      "quote": "We analyze the time and space complexity of our method and compare with prior works",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Time Complexity",
+      "aliases": [
+        "time and space complexity"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Efficiency"
+    },
+    {
+      "source_field": "paper.metrics[4]",
+      "raw_name": "Space complexity",
+      "quote": "We achieve the same space complexity as MHGRN (Feng et al., 2020).",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Space Complexity",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Efficiency"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "CommonsenseQA：5 选 1 选择题，需要常识知识推理，共 12,102 题。",
+      "quote": "CommonsenseQA is a 5-way multiple choice QA task that requires reasoning with commonsense knowledge, containing 12,102 questions.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Commonsense Question Answering",
+      "aliases": [
+        "question answering"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "OpenBookQA：4 选 1 选择题，需要小学科学知识推理，共 5,957 题。",
+      "quote": "OpenBookQA is a 4-way multiple choice QA task that requires reasoning with elementary science knowledge, containing 5,957 questions.",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "Science Question Answering",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    }
+  ],
+  "citations": {},
+  "k1_fixes": [
+    {
+      "k1_id": "P019_REV014",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[0]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P019_REV021",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[0]",
+      "method_category": "Language_Model"
+    },
+    {
+      "k1_id": "P019_REV025",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[4]",
+      "method_category": "System_Architecture"
+    }
+  ]
+}

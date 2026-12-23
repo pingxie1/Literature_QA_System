@@ -1,0 +1,327 @@
+{
+  "paper_id": "P013",
+  "version": 2,
+  "entries": [
+    {
+      "source_field": "paper.method.proposed[0]",
+      "raw_name": "三阶段流水线",
+      "quote": "Given the corpus of in-domain passages, ARES proceeds in three stages.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[1]",
+      "raw_name": "合成数据 + 两种负例策略",
+      "quote": "To generate negatives for fine-tuning our LLM judges, we rely on two novel strategies, generating the same number of negatives with each strategy:",
+      "decided_by": "Agent",
+      "relation_type": "PROPOSES",
+      "origin": "proposed_by_this_paper",
+      "basis": "明确提出两种裁判训练负例生成策略",
+      "entity_type": "Method",
+      "canonical_name": "ARES Negative Sampling",
+      "aliases": [],
+      "method_category": "Data_Preprocessing",
+      "role": "proposed_contribution",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.method.proposed[2]",
+      "raw_name": "合成查询质量过滤",
+      "quote": "We then filter out low-quality queries by testing if a given query can retrieve its original passage as the top result using its retriever.",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[3]",
+      "raw_name": "三个二分裁判模型",
+      "quote": "we use our synthetic dataset to fine-tune DeBERTa-v3-Large judges",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[4]",
+      "raw_name": "PPI 置信区间 + 中点排序",
+      "quote": "ARES uses prediction-powered inference (PPI; Angelopoulos et al. 2023) to predict the system scores",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.proposed[5]",
+      "raw_name": "模拟 RAG 系统（mock splits）",
+      "quote": "we create nine different dataset splits, ranging from 70% success rate to 90% success rate for each of the evaluated RAG criteria",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "流程、公式、实验设计或已由所属贡献覆盖，不另立方法。"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[0]",
+      "raw_name": "FLAN-T5 XXL",
+      "quote": "For generating our synthetic datasets, we use FLAN-T5 XXL (Chung et al., 2022).",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "FLAN-T5 XXL",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[1]",
+      "raw_name": "DeBERTa-v3-Large",
+      "quote": "We selected DeBERTa-v3-Large (He et al., 2021) for our fine-tuned LLM judge.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "DeBERTa-v3-Large",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[2]",
+      "raw_name": "gpt-3.5-turbo-16k",
+      "quote": "For our in-context learning baseline, we use OpenAI's gpt-3.5-turbo-16k, version 10/23",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "gpt-3.5-turbo-16k",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Language_Model",
+      "role": "backbone_model"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[3]",
+      "raw_name": "FAISS + text-embedding-ada-002",
+      "quote": "For similarity search over in-domain passages, we use FAISS IndexFlatL2 for indexing (Johnson et al., 2019) and OpenAI's text-embedding-ada-002 for generating embeddings.",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "FAISS",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "Index_Tool",
+      "role": "indexing_tool"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[4]",
+      "raw_name": "RAGAS 0.0.18",
+      "quote": "We use version 0.0.18 of RAGAS in our experiments (James and Es, 2023).",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "RAGAS",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES",
+      "basis": "原文明确列为采用的组件、实现或对照方法。",
+      "method_category": "System_Architecture",
+      "role": "experimental_baseline"
+    },
+    {
+      "source_field": "paper.method.used_not_proposed[5]",
+      "raw_name": "Kendall's tau",
+      "quote": "To calculate the correlation between the correct ranking and the ARES ranking, we use the Kendall rank correlation coefficient",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "公式、工具细节、背景或其他类型已覆盖，不独立建立方法关系。"
+    },
+    {
+      "source_field": "paper.datasets[0]",
+      "raw_name": "KILT（NQ / HotpotQA / FEVER / WoW）",
+      "quote": "From KILT (Petroni et al., 2021), we use Natural Questions (NQ), HotpotQA, FEVER, and Wizards of Wikipedia (WoW)",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "KILT",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[1]",
+      "raw_name": "SuperGLUE（MultiRC / ReCoRD）",
+      "quote": "From SuperGLUE (Wang et al., 2019), we use MultiRC and ReCoRD",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "SuperGLUE",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[2]",
+      "raw_name": "AIS（WoW / CNN-DM）",
+      "quote": "we tested ARES on the AIS attribution benchmark (Rashkin et al., 2022)",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "AIS",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.datasets[3]",
+      "raw_name": "XGLUE / CodeSearchNet / T-Rex（跨域压力测试）",
+      "quote": "To test cross-lingual transfer, we used the XGLUE datasets (Liang et al., 2020)",
+      "decided_by": "Agent",
+      "entity_type": "Dataset",
+      "canonical_name": "XGLUE",
+      "aliases": [],
+      "origin": "used",
+      "relation_type": "USES_DATASET",
+      "basis": "实验数据、训练语料或检索库，见引文。"
+    },
+    {
+      "source_field": "paper.metrics[0]",
+      "raw_name": "Kendall's tau",
+      "quote": "To calculate the correlation between the correct ranking and the ARES ranking, we use the Kendall rank correlation coefficient",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Kendall's Tau",
+      "aliases": [
+        "Kendall"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Other"
+    },
+    {
+      "source_field": "paper.metrics[1]",
+      "raw_name": "裁判准确率（accuracy）",
+      "quote": "We conduct extensive empirical evaluations, demonstrating that ARES accurately scores RAG systems across the six knowledge-intensive datasets in KILT and SuperGLUE, beating existing automated evaluation approaches like RAGAS by 59.3 and 14.4 percentage points on average across context relevance and answer relevance evaluation accuracy, respectively.",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Judge Accuracy",
+      "aliases": [
+        "accuracy"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Answer_Quality",
+      "evidence_source": "body"
+    },
+    {
+      "source_field": "paper.metrics[2]",
+      "raw_name": "置信区间宽度 / 覆盖率",
+      "quote": "on average, the PPI confidence intervals were 7.4 points wide for context relevance and 6.1 points wide for answer relevance",
+      "decided_by": "Agent",
+      "entity_type": "Metric",
+      "canonical_name": "Confidence Interval Width",
+      "aliases": [
+        "confidence intervals"
+      ],
+      "origin": "used",
+      "relation_type": "EVALUATES_WITH",
+      "basis": "实际报告或计算的评价量，见引文。",
+      "metric_category": "Other"
+    },
+    {
+      "source_field": "paper.task[0]",
+      "raw_name": "RAG 系统的自动评测与排序：分别给出 context relevance、answer faithfulness、answer relevance 三项分数。",
+      "quote": "ARES reports three evaluation scores: context relevance",
+      "decided_by": "Agent",
+      "entity_type": "Task",
+      "canonical_name": "RAG Evaluation",
+      "aliases": [
+        "evaluating RAG systems"
+      ],
+      "origin": "used",
+      "relation_type": null,
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+    },
+    {
+      "source_field": "paper.task[1]",
+      "raw_name": "在真值已知的模拟 RAG 系统上检验排序精度（用 Kendall's tau 与逐点准确率）。",
+      "quote": "we create systems using artificial query-passage-answer triples, in which we empirically know the positive and negative examples of the mock RAG system",
+      "decided_by": "Agent",
+      "relation_type": null,
+      "origin": "excluded",
+      "basis": "重复设置、背景对比或非独立评测任务，排除。"
+    },
+    {
+      "source_field": "body",
+      "decided_by": "Agent",
+      "entity_type": "Method",
+      "canonical_name": "ARES",
+      "aliases": [],
+      "origin": "proposed_by_this_paper",
+      "relation_type": "PROPOSES",
+      "basis": "正文明确命名自动评测系统",
+      "method_category": "System_Architecture",
+      "role": "proposed_contribution",
+      "quote": "We introduce ARES, an Automated RAG Evaluation System, for evaluating RAG systems along the dimensions of context relevance, answer faithfulness, and answer relevance.",
+      "evidence_source": "body"
+    }
+  ],
+  "citations": {
+    "13": {
+      "decision": "CONFIRMED",
+      "decided_by": "Agent",
+      "basis": "核对题名和第一作者，匹配语料内论文。",
+      "cited_corpus_paper_id": "P006"
+    }
+  },
+  "k1_fixes": [
+    {
+      "k1_id": "P013_REV001",
+      "decided_by": "Agent",
+      "note": "对象=review_item:P013_REV001（paper_id=P013；Zotero PDF《Saad-Falcon 等 - 2024 - ARES An Automated Evaluation Framework for Re … d use the midpoints to rank the RAG systems”，改用原文方法名并去除“+”拼接；P013_M006 | “模拟 RAG 系统(mock splits)” → “Mock RAG Systems” | PDF p.5 §4.2 原文“we empirically know the positive and negative examples of the mock RAG system… We generate these mock splits of the given datasets… Each split also represents a different mock RAG system.”，去除中文括注，保留 mock splits 于别名。处置=CONFIRMED + FIX：按上述 6 项保留、6 项改名修正 canonical_name，完整覆盖 12 个实体；不拆分工作表记录；M010 混合索引工具与嵌入模型，供后续评估拆分。"
+    },
+    {
+      "k1_id": "P013_REV008",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[0]",
+      "method_category": "System_Architecture"
+    },
+    {
+      "k1_id": "P013_REV009",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[1]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P013_REV010",
+      "decided_by": "Agent",
+      "source_field": "paper.method.proposed[2]",
+      "method_category": "Data_Preprocessing"
+    },
+    {
+      "k1_id": "P013_REV014",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[0]",
+      "method_category": "Language_Model"
+    },
+    {
+      "k1_id": "P013_REV015",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[1]",
+      "method_category": "Language_Model"
+    },
+    {
+      "k1_id": "P013_REV016",
+      "decided_by": "Agent",
+      "source_field": "paper.method.used_not_proposed[2]",
+      "method_category": "Language_Model"
+    }
+  ]
+}
