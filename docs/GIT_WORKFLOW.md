@@ -44,7 +44,7 @@
 
 两种取值，二选一：
 
-- **阶段号**：`s01` … `s25`（对应 `docs/IMPLEMENTATION_PLAN.md`），跨模块的阶段交付用它；
+- **阶段号**：早期实施用过 `s01` … `s30`，以及后来的 `phase-a` 等阶段名；跨模块的阶段交付可用阶段号；
 - **模块名**：`chunking` / `extraction` / `retrieval` / `kg` / `generation` / `pipeline` / `config` / `schemas` / `ui` / `scripts` / `tests` / `docs`，单点修复用它。
 
 可省略 scope（如 `chore: 初始化仓库`），但**不要自造**新 scope。
@@ -85,7 +85,7 @@
 
 ## 8. 什么时候提交
 
-- **每个阶段验收通过后立刻提交**（`docs/IMPLEMENTATION_PLAN.md` 的 S 编号即天然分界）；
+- **每个阶段验收通过后立刻提交**；
 - 提交前必须跑过对应测试，全量测试通过才允许 `Tests: … passed`；
 - 实验数字未复核完不提交结论性内容；
 - 长任务中途需要留存，用 `git stash` 或 `exp/<主题>` 分支，不用 `wip` 提交污染 main。

@@ -5,13 +5,16 @@
 
 ## 0. 现在的状态（开始前对照）
 
+K1 交付后，本机已使用命令行实例 `litqa-local`，并导入 Curated v1。下面第 1–7 节仍保留给新机器从零安装。已有环境先跑 `python scripts/check_neo4j_connection.py`，不要按“空库 count=0”判断 Curated 是否就绪。运行期还要核对 `dataset_id`、节点/关系计数和清单摘要。
+
 | 项 | 现状 |
 |---|---|
-| 安装包 | `E:\neo4j\neo4j-desktop-2.3.3-x64.exe`（约 651 MB，已下载） |
-| `.env` | 已有 `LLM_*` 三项；还没有 `NEO4J_*`；`.env` 已在 `.gitignore` 第 1 行 |
-| `config.yaml` | `neo4j.uri: null`、`neo4j.database: neo4j`（`src/config/settings.py` 会用 `.env` 的 `NEO4J_URI/USER/PASSWORD/DATABASE` 覆盖） |
-| 驱动 | 未安装（`import neo4j` 报 ModuleNotFoundError） |
-| `E:\neo4j\Neo4j-9e44f44c-Created-2026-12-17.txt` | Aura 云实例的凭据，**不是**本地实例用的，先放一边 |
+| 本机实例 | `E:\Neo4j\litqa-local`，Neo4j 2026.10.2 enterprise，Bolt `127.0.0.1:7687` |
+| 数据集 | `dataset_id=curated_v1`，81 个 Paper、71 条 CITES |
+| `.env` | 需配置 `NEO4J_URI` / `NEO4J_USER` / `NEO4J_PASSWORD` / `NEO4J_DATABASE`；`.env` 不入库 |
+| `config.yaml` | `neo4j.uri: null`、`neo4j.database: neo4j`（`src/config/settings.py` 会用 `.env` 覆盖） |
+| 驱动 | 项目环境已使用 neo4j 6.4.1；新环境仍需自行安装 |
+| 启停 | `E:\Neo4j\litqa-local-start.bat` / `litqa-local-stop.bat`，详见第 8 节 |
 
 ---
 
@@ -287,7 +290,7 @@ python scripts/check_neo4j_connection.py
 
 - 启动脚本里设置了 `JAVA_HOME`（Desktop 缓存的 zulu25）和 `NEO4J_ACCEPT_LICENSE_AGREEMENT=yes`（Desktop 自己启动 DBMS 时也会设这个变量）
 - 这个实例**已占用 7687 端口**；如果想改用 Desktop 界面里 Create instance 的实例，先跑 `litqa-local-stop.bat` 再在 Desktop 里 Start，两者不要同时开
-- 验证命令：`E:\anaconda\python.exe scripts/check_neo4j_connection.py` → 连接成功、`count(n) = 0`
+- 验证命令：`E:\anaconda\python.exe scripts/check_neo4j_connection.py`。空库时 `count(n)` 为 0；导入 Curated v1 之后节点数不再是 0，须同时核对 `dataset_id=curated_v1`
 
 内容由AI生成
 
@@ -312,4 +315,4 @@ E:\anaconda\python.exe -B scripts/import_curated_graph.py --execute
 E:\anaconda\python.exe -B scripts/import_curated_graph.py --verify-only
 ```
 
-数据集命名空间：dataset_id=curated_v1。详细验收见 [K1_NEO4J_INTEGRATION_REPORT.md](K1_NEO4J_INTEGRATION_REPORT.md)。
+数据集命名空间：dataset_id=curated_v1。导入经过见 [OPTIMIZATION_HISTORY.md](OPTIMIZATION_HISTORY.md)。检查节点总数不能代替运行期对 dataset_id、计数和清单摘要的验证。

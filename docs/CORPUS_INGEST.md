@@ -6,13 +6,15 @@
 
 | 目录 | 内容 |
 |---|---|
-| `data/raw/` | `P00X_clean.md` 清理后正文 |
+| `data/raw/` | `P00X_clean.md` 清理后正文，以及同名 `P00X_clean.pages.json` 页码映射 |
 | `data/extraction/` | `P00X_*.json` v1.1 结构化抽取 |
 | `data/metadata/papers/` | `P00X.json` Paper 元数据视图（`load_corpus` 读取） |
 | `data/metadata/reviews/` | `P00X_review.json` 原始复核结论（归档） |
 
 来源目录：`D:/毕设/Literature Question Answering System Integrating RAG and Knowledge Graph/data/literature`。
-整合脚本 `scripts/ingest_reviewed_corpus.py` 可重复执行，只复制不修改来源文件。
+整合脚本 `scripts/ingest_reviewed_corpus.py` 可重复执行，只复制不修改来源文件。页码文件需与正文一起放入 `data/raw`，说明见 [PAGE_MAPPING.md](PAGE_MAPPING.md)。
+
+P020 尚未入库。纳入计划见 [KG_EXTRACTION_V2_PLAN.md](KG_EXTRACTION_V2_PLAN.md)。
 
 ## 门禁标准
 
@@ -23,17 +25,19 @@
 
 ## 已知限制
 
-- 复核数据中没有实体/关系抽取产物，图谱只建立 Paper 节点，不臆造 PROPOSES/USES/CITES 关系。
-- 正式语料的向量效果取决于本地模型权重和索引是否已构建；哈希向量仅供显式测试，不能作为检索效果实验结论。
-- 默认运行时图谱为空或使用内存 mock；需提供经过证据校验的实体/关系产物并接入 Neo4j，才能声称使用了有效知识图谱。
+- 正式问答图谱是 Curated v1：81 个 Paper、71 条已确认 CITES，只覆盖 10 篇来源论文的部分出边。Method / USES / PROPOSES 尚未进入该数据集。
+- 19 篇 shadow 抽取产物与正式 Neo4j 数据集分开保存，不能直接当作生产图谱。
+- 正式检索需要本地 BGE-M3 权重和匹配的向量索引。哈希向量仅供显式测试。
+- 数据、切块和索引目录受 `.gitignore` 管理；干净克隆须自行恢复语料与产物。
 
 ## 处理流程
 
 ```bash
-python scripts/check_corpus.py          # 19 篇全部 admissible
-python scripts/build_chunks.py          # 切块 -> data/chunks/chunks.json
-python scripts/build_vector_index.py    # 哈希向量索引 -> storage/vector_db/
-python scripts/build_knowledge_graph.py # 19 个 Paper 节点（内存）
+python scripts/check_corpus.py
+python scripts/build_chunks.py
+python scripts/build_vector_index.py
+python scripts/check_readiness.py
+python scripts/check_neo4j_connection.py
 ```
 
-如需重新导入来源数据，执行 `python scripts/ingest_reviewed_corpus.py`。
+如需重新导入来源数据，执行 `python scripts/ingest_reviewed_corpus.py`。已有 K1 环境不要覆盖现成语料、切块和索引。

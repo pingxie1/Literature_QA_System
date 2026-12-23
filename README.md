@@ -1,6 +1,6 @@
 # 融合 RAG 与知识图谱的科研文献智能问答系统
 
-已接入 19 篇复核文献（P001–P019，全部 `PASS_WITH_REVIEW`）的问答原型。项目现状、评测口径与阶段 1–3 实施基线见 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)。
+已接入 19 篇复核文献（P001–P019，全部 `PASS_WITH_REVIEW`）的问答原型。项目现状与评测口径见 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)。文档目录见 [docs/README.md](docs/README.md)。
 在线生成使用 OpenAI 兼容接口。以运行时配置为准，K1 实验使用 glm-4.7-flashx。最新验收与论文材料见 [K1 综合报告](docs/K1_K_FINAL_REPORT.md)。
 
 ## 模型权重（仅本地）
@@ -15,6 +15,7 @@
 - 用统一对象表示文献、文本块、实体、关系、检索结果和答案。
 - 门禁以复核结论为准：`dataset=formal` 且 `review_status ∈ {PASS, PASS_WITH_REVIEW}` 的文献允许进入正式处理；`FAIL` / `unreviewed` 拒绝。
 - 解析 Markdown 结构并分块。表格、图注、公式、参考文献与正文段落分开。
+- 通过清理模块交付的同名 `.pages.json` 定位全文 PDF 物理页，引用支持多页和印刷页。[页码映射与复现](docs/PAGE_MAPPING.md)
 - 内存向量库、BM25、实体匹配和 Neo4j 内存客户端均可运行。
 - 用 RRF 融合多路结果，并保留每一路来源。
 - 调用配置的生成模型生成答案，再由程序按真实证据生成引用。伪造的文献编号和页码会被丢掉；证据不足时回答“无法确定”。
@@ -27,7 +28,7 @@
 - Curated v1 含 81 个 Paper、71 条已确认 CITES，只覆盖 10 篇来源论文。暂不支持 PROPOSES、USES 或入向查询。
 - 默认检索需要本地 BGE-M3 权重；权重保存在 `models/` 且不提交 Git。哈希向量仅用于显式测试。
 - 19 篇 shadow 产物与正式 Neo4j 数据集分开保存。154 条 FIX 未自动应用。
-- S29/S30 提供了小规模离线检索评测；`run_evaluation.py` 仍只是指标演示，详情见项目现状文档。
+- 早期 S29/S30 提供了小规模离线检索评测；`run_evaluation.py` 仍只是指标演示，详情见项目现状文档。
 
 ## 目录
 
@@ -45,7 +46,7 @@ data/chunks/            切块产物
 storage/vector_db/      本地向量索引（由本地 BGE-M3 配置构建）
 scripts/                数据处理与检查脚本
 tests/                  自动化测试
-docs/                   数据结构、接口、调用关系和接入说明
+docs/                   现状、接口、接入说明与优化历史；目录见 docs/README.md
 ```
 
 数据来源：`D:/毕设/Literature Question Answering System Integrating RAG and Knowledge Graph/data/literature`。
@@ -114,14 +115,17 @@ result = answer_question("DPR 在 Natural Questions 上如何评测？", mode="h
 
 ## 文档
 
+完整目录见 [docs/README.md](docs/README.md)。
+
+- [项目现状](docs/PROJECT_STATUS.md)
+- [未实现清单](docs/UNIMPLEMENTED.md)
 - [数据结构](docs/DATA_STRUCTURES.md)
 - [函数接口](docs/INTERFACES.md)
 - [调用关系](docs/CALL_GRAPH.md)
-- [未实现清单](docs/UNIMPLEMENTED.md)
 - [正式语料接入](docs/CORPUS_INGEST.md)
-- [测试报告](docs/TEST_REPORT.md)
-- [项目现状与阶段实施基线](docs/PROJECT_STATUS.md)
-- [阶段 1–3 实测基线](docs/PHASE123_BASELINE_REPORT.md)
+- [页码映射](docs/PAGE_MAPPING.md)
+- [优化历史](docs/OPTIMIZATION_HISTORY.md)
+- [测试说明](docs/TEST_REPORT.md)
 - [提交规范](docs/GIT_WORKFLOW.md)（`commit-msg` 钩子校验格式）
 
 ## 复核状态

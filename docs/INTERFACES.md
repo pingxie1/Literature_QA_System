@@ -1,6 +1,6 @@
 # 模块接口
 
-下面是当前可调用的公开接口。系统已接入 19 篇复核文献，生成器为 GLM-4.7-Flash。
+下面是当前可调用的公开接口。系统已接入 19 篇复核文献。在线生成走 OpenAI 兼容接口，模型名以运行时配置为准。
 
 ## 配置 `src/config/settings.py`
 
@@ -53,7 +53,7 @@
 - `vector_search(query, top_k, searcher=None, paper_id=None) -> list[RetrievalResult]`
 - `bm25_search(query, top_k, searcher=None, paper_id=None) -> list[RetrievalResult]`
 - `rerank_results(query, results, reranker) -> list[RetrievalResult]`：只重排有 `chunk_id` 的子块；图谱命中保持原位置与 RRF 顺序，重排分数写 `metadata["rerank_score"]`
-- `BgeReranker`：本地 `bge-reranker-v2-m3` 适配器，默认关闭；路径缺失且开关打开时失败
+- `BgeReranker`：本地 `bge-reranker-v2-m3` 适配器。当前 `config.yaml` 中 `retrieval.rerank.enabled` 为 `true`；路径缺失且开关打开时失败
 - `match_entities(query, matcher=None) -> list[Entity]`
 - `graph_search(entities, query, client=None, top_k=5, max_hops=2) -> list[RetrievalResult]`
 - `expand_to_parents(matches, parents, config=None) -> list[Matched]`（FIX-4）
@@ -84,21 +84,21 @@
 - `BaseLLM.generate(messages, **kwargs) -> str`
 - `MockLLM`：只复述提示词中的证据
 - `OpenAICompatibleLLM`：缺密钥、地址或模型名时直接拒绝
-- `build_prompt(question, evidence, *, parent_max_chars=1800) -> list[dict]`；`evidence` 收 `Matched` 或 `RetrievalResult`（后者自动包成 `Matched(child=...)`）。提示词版本 `qa-answer-v4-child-only-context`，CONTEXT 只放所引子块的章节路径，不放父块/邻块正文
+- `build_prompt(question, evidence, *, parent_max_chars=1800) -> list[dict]`；`evidence` 收 `Matched` 或 `RetrievalResult`（后者自动包成 `Matched(child=...)`）。默认提示词版本 `qa-answer-v9-pdf-pages`，结构化图提示词为 `qa-answer-v10-structured-graph-pdf-pages`。CONTEXT 只放所引子块的章节路径，不放父块/邻块正文
 - `parse_answer(response, question, mode) -> AnswerResult`
 - `validate_citations(answer, evidence) -> ValidationResult`，落地后的答案在 `details["answer"]`；除引用 id 必须命中检索证据外，答案中的数字/百分数/指标名必须逐字出现在**所引子块**的 `content` 中，否则删除整句，删空后降级为 `insufficient_evidence`
 
 ## 问答 `src/pipeline/qa_pipeline.py`
 
 - `answer_question(question, mode="hybrid", top_k=5, paper_id=None) -> AnswerResult`
-- `QAPipeline.answer_question(...)`；构造参数 `parents: Mapping[str, Chunk] | None`（不传则 `parent=None`）
-- `QAPipeline._retrieve(...) -> list[Matched]`（`child` 是子块命中，`parent` 是附随上下文）
+- `QAPipeline.answer_question(...)`；构造参数 `parents: Mapping[str, Chunk] | None`（不传则 `parent=None`）。可选 `strategy`（`A`/`B`/`S`/`S3`）和 `prompt_style`（`legacy`/`structured_graph`）
+- `QAPipeline.retrieve(...) -> list[Matched]`（`child` 是子块命中，`parent` 是附随上下文）
 - `build_runtime(settings=None, llm=None, reranker=None) -> QAPipeline`（llm 不传时用配置中的在线模型；`local` 向量后端优先复用 manifest 匹配的持久化索引，否则在内存重建）
 
 `paper_id` 传入时，向量、BM25 和融合结果都限制在该论文内；全库问答不传。
 `retrieval.rerank.enabled=true` 时，向量/BM25 各取 `candidate_k` 条进入融合重排，再切回 `top_k`；开关打开但未注入 reranker 且未配置本地模型路径时直接失败。
 
-`mode`：`vector`、`hybrid`、`hybrid_kg`。默认入口走正式复核语料 + GLM-4.7-Flash。
+`mode`：`vector`、`hybrid`、`hybrid_kg`。配置默认 `hybrid_kg`。`S`/`S3` 只在单篇、明确出向引用问题时补图。默认入口走正式复核语料；在线模型名以运行时配置为准。
 
 ## 评价 `src/evaluation/`
 
@@ -230,7 +230,7 @@ report.errors / report.warnings / report.failed_rules() / report.summary()
 
 > **R12 分档的理由**：FIX-2 的 `coupled_applied_to` 是**建边约束**（找到同句证据才建边），
 > 不是对人工产物的验收约束。按字面套用会让 P001 基线 15/15 全灭（`Paper` 端在正文里不存在，
-> Task 名也不在证据句里），与 S15 的「0 error」判据互斥。详见 `PRE_IMPL_BASELINE.md` S14 节。
+> Task 名也不在证据句里），与早期「0 error」判据互斥。
 
 ### 名称匹配
 
@@ -590,18 +590,17 @@ LLMResponseCache(path=None, *, enabled=True, max_entries=500).get / put / clear
 | `cache_hit` | 是否命中响应缓存（命中时 `llm_called=False`） |
 | `degraded` / `failure_reason` | 降级原因（模型失败，或 `hybrid_kg` 但图谱不可用），已脱敏 |
 
-### 提示词版本与硬约束（S22 定稿）
+### 提示词版本与硬约束
 
-`PROMPT_VERSION = "qa-answer-v3-strict-number"`（缓存键含此值，改渲染必须升版本）。
+当前默认 `PROMPT_VERSION = "qa-answer-v9-pdf-pages"`，结构化图提示词为 `qa-answer-v10-structured-graph-pdf-pages`。缓存键含版本号，改渲染必须升版本。
 
-在 v2 的 Evidence/Context 分区之上，v3 追加三条约束（对应 S22 实测的两种失败模式）：
+硬约束仍然有效：
 
 1. 回答中的每个数字、指标名和实验结论，必须能在**所引用的那条 EVIDENCE 原文**里逐字找到；
 2. `evidence_ids` 里每个 id 必须真正支撑它对应的事实；
 3. 只有 EVIDENCE 完全没有涉及该问题时才用 `insufficient_evidence`；有直接依据必须作答。
 
-**实测边界**：v3 生效后，模型仍会用参数记忆补出证据里没有的数字（`11.8%`）并把引用指到不含该数字的块。
-提示词层挡不住这种泄漏，必须在生成侧或校验侧增加「数字/指标落地检查」（见 `PRE_IMPL_BASELINE.md` S22）。
+提示词层挡不住模型用参数记忆补数字。数字/指标落地由 `validate_citations` 检查；引用页码来自切块的 PDF 页集合。
 
 ### 生成参数与限流（S22 实测值）
 

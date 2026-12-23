@@ -26,6 +26,9 @@ vector_search     bm25_search     match_entities
            deduplicate_results
                      |
                      v
+              可选 rerank
+                     |
+                     v
                build_prompt
                      |
                      v
@@ -41,41 +44,36 @@ vector_search     bm25_search     match_entities
                 AnswerResult
 ```
 
-正式运行时在进问答之前还有一条数据准备链，读取 19 篇复核文献的元数据视图：
+`mode` 为 `vector`、`hybrid` 或 `hybrid_kg`。正式默认是 `hybrid_kg`。页面还可显式选择策略 `A` / `B` / `S` / `S3`：`S` 与 `S3` 只在单篇范围、问题明确询问该文出向引用时补图；`S3` 在可用时至少保留 3 个图槽。图服务不可用时回退到文本检索。
+
+正式运行前的数据准备链：
 
 ```text
-load_corpus
+ingest_reviewed_corpus
     |
     v
-build_chunks
+load_corpus / check_corpus
+    |
+    v
+build_chunks          （读 Pxxx_clean.md 与同名 .pages.json）
     |
     +---------------------------+
     |                           |
     v                           v
-DeterministicHashEmbedding   BM25Searcher
-    |                           |
-    v                           |
-InMemoryVectorStore             |
+BGE-M3 向量索引              BM25Searcher
     |                           |
     +-------------+-------------+
                   |
                   v
             QAPipeline
 
-entities.json + relations.json
-    |
-    v
-build_graph -> Neo4jClient(mock)
+shadow 抽取 -> 人工复核 -> Curated v1
+                  |
+                  v
+         Neo4j（dataset_id=curated_v1）
+                  |
+                  v
+            graph_search
 ```
 
-正式数据链现在只保留函数，不执行：
-
-```text
-确认后的文献（review_status=PASS 且 dataset=formal）
-    -> load_corpus / validate_corpus
-    -> build_chunks
-    -> LocalEmbedding + 向量库
-    -> build_graph -> 真实 Neo4j
-```
-
-触发这条链的脚本在环境变量确认之前会直接退出。
+哈希向量只用于显式测试。Curated v1 目前只有已确认的 Paper 节点和 CITES 出边。页码来自切块元数据，说明见 [PAGE_MAPPING.md](PAGE_MAPPING.md)。
