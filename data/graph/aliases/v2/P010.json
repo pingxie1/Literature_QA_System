@@ -311,10 +311,33 @@
     }
   ],
   "citations": {
+    "9": {
+      "decision": "CONFIRMED",
+      "surface": "Clark and Gardner, 2018",
+      "basis": "两位作者的多段落阅读研究",
+      "decided_by": "Agent"
+    },
+    "10": {
+      "decision": "CONFIRMED",
+      "surface": "Clark et al., 2018",
+      "basis": "多作者的 ARC 研究",
+      "decided_by": "Agent"
+    },
     "53": {
       "k1_id": "P010_R048",
       "decision": "CONFIRMED",
       "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "68": {
+      "decision": "REJECTED",
+      "basis": "重复书目",
+      "decided_by": "Agent"
+    },
+    "69": {
+      "decision": "CONFIRMED",
+      "surface": "Richardson et al., 2013",
+      "basis": "MCTest 完整作者条目",
       "decided_by": "Agent"
     },
     "70": {
@@ -401,6 +424,38 @@
       "decided_by": "Agent",
       "source_field": "paper.method.used_not_proposed[5]",
       "method_category": "Training_Strategy"
+    }
+  ],
+  "applied_to": [
+    {
+      "method": "Atlas",
+      "task": "Knowledge Intensive Tasks",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "In this work we present ATLAS, a carefully designed and pre-trained retrieval-augmented language model able to learn knowledge intensive tasks with very few training examples."
+      ],
+      "basis": "正文明确给出任务表现或对照分数。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "Atlas",
+      "task": "Multi-task Language Understanding",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "Finally, on the full data setting, where we train on auxiliary data recommended by the MMLU authors, ATLAS reaches an overall accuracy of 65.6%, close to the state-of-the-art."
+      ],
+      "basis": "正文明确给出任务表现或对照分数。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "T5",
+      "task": "Multi-task Language Understanding",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "Tables 16 and 17 show the full MMLU scores for each domain for ATLAS and the closed book T5 respectively."
+      ],
+      "basis": "正文明确给出任务表现或对照分数。",
+      "decided_by": "Agent"
     }
   ]
 }

@@ -318,5 +318,28 @@
       "source_field": "paper.method.used_not_proposed[5]",
       "method_category": "Training_Strategy"
     }
+  ],
+  "applied_to": [
+    {
+      "method": "GRAFT-Net",
+      "task": "Open Domain Question Answering",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "We choose Key-Value Memory Networks (Miller et al., 2016) and GRAFT-Net (Sun et al., 2018) as our baseline models: to the best of our knowledge, these are the only ones that can use both text and KBs for question answering."
+      ],
+      "basis": "问答实验选用该方法为基线。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "PullNet",
+      "task": "Open Domain Question Answering",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "We consider open-domain question answering (QA) where answers are drawn from either a corpus, a knowledge base (KB), or a combination of both of these.",
+        "We describe PullNet, an integrated framework for (1) learning what to retrieve and (2) reasoning with this heterogeneous information to find the best answer."
+      ],
+      "basis": "摘要将检索和推理系统直接用于开放域问答。",
+      "decided_by": "Agent"
+    }
   ]
 }

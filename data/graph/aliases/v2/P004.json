@@ -469,9 +469,7 @@
       "decided_by": "Agent",
       "entity_type": "Task",
       "canonical_name": "Multi-hop Retrieval",
-      "aliases": [
-        "multi-hop question answering"
-      ],
+      "aliases": [],
       "origin": "used",
       "relation_type": null,
       "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
@@ -483,7 +481,9 @@
       "decided_by": "Agent",
       "entity_type": "Task",
       "canonical_name": "Multi-hop QA",
-      "aliases": [],
+      "aliases": [
+        "multi-hop question answering"
+      ],
       "origin": "used",
       "relation_type": null,
       "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
@@ -698,6 +698,88 @@
       "decided_by": "Agent",
       "source_field": "paper.method.used_not_proposed[12]",
       "method_category": "Data_Preprocessing"
+    }
+  ],
+  "applied_to": [
+    {
+      "method": "HippoRAG",
+      "task": "Multi-hop Retrieval",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "A major advantage of HippoRAG over conventional RAG methods in multi-hop QA is its ability to perform multi-hop retrieval in a single step."
+      ],
+      "basis": "多跳检索实验或路径发现对比明确涉及该方法。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "IRCoT",
+      "task": "Multi-hop QA",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "Furthermore, our approach can be combined with IRCoT to provide complementary gains of up to 4% and 20% on the same datasets and even obtain improvements on HotpotQA, a less challenging multi-hop QA dataset."
+      ],
+      "basis": "多跳检索实验或路径发现对比明确涉及该方法。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "IRCoT",
+      "task": "Multi-step Retrieval",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "In addition to the single-step retrieval methods above, we also include the multi-step retrieval method IRCoT [78] as a baseline."
+      ],
+      "basis": "多跳检索实验或路径发现对比明确涉及该方法。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "HippoRAG",
+      "task": "Multi-hop QA",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "A major advantage of HippoRAG over conventional RAG methods in multi-hop QA is its ability to perform multi-hop retrieval in a single step."
+      ],
+      "basis": "多跳检索实验或路径发现对比明确涉及该方法。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "IRCoT",
+      "task": "Multi-hop Retrieval",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "Additionally, even though IRCoT can also solve this multi-hop retrieval problem, as shown in Appendix G, it is 10-30 times more expensive and 6-13 times slower than ours in terms of online retrieval, arguably the most important factor when it comes to serving end users."
+      ],
+      "basis": "多跳检索实验或路径发现对比明确涉及该方法。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "HippoRAG",
+      "task": "Path-finding",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "HippoRAG's knowledge integration capabilities, demonstrated by its strong results on path-following multi-hop QA and promise on path-finding multi-hop QA, as well as its dramatic efficiency improvements and continuously updating nature, makes it a powerful middle-ground framework between standard RAG methods and parametric memory and offers a compelling solution for long-term memory in LLMs."
+      ],
+      "basis": "多跳检索实验或路径发现对比明确涉及该方法。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "ColBERTv2",
+      "task": "Path-finding",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "As discussed above, path-finding multi-hop questions across passages are exceedingly challenging for single-step and multi-step RAG methods such as ColBERTv2 and IRCoT."
+      ],
+      "basis": "多跳检索实验或路径发现对比明确涉及该方法。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "IRCoT",
+      "task": "Path-finding",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "As discussed above, path-finding multi-hop questions across passages are exceedingly challenging for single-step and multi-step RAG methods such as ColBERTv2 and IRCoT."
+      ],
+      "basis": "多跳检索实验或路径发现对比明确涉及该方法。",
+      "decided_by": "Agent"
     }
   ]
 }

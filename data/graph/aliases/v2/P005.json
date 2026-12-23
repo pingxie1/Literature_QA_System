@@ -343,30 +343,28 @@
     {
       "source_field": "paper.task[0]",
       "raw_name": "知识密集型多跳问答（multi-hop QA）的检索增强生成：给定 query 从文档库检索证据 chunk 并生成回答，在 HotpotQA 的 distractor 与 fullwiki 两种设置下评测 response quality（生成的回答 vs 标准答案）。",
-      "quote": "We conduct experiments on the benchmark dataset HotpotQA (Yang et al., 2018), where each query can be associated with several materials (e.g., relevant content in Wikipedia) to help in response generation.",
+      "quote": "After the KG-enhanced chunk retrieval, KG$^{2}$RAG incorporates a post-processing stage before response generation of LLMs, motivated by the following two considerations.",
       "decided_by": "Agent",
       "entity_type": "Task",
-      "canonical_name": "Multi-hop QA",
-      "aliases": [
-        "multi-hop question answering"
-      ],
+      "canonical_name": "Response Generation",
+      "aliases": [],
       "origin": "used",
       "relation_type": null,
-      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+      "basis": "论文明确描述的研究任务，应用关系另验同句证据。",
+      "evidence_source": "body"
     },
     {
       "source_field": "paper.task[1]",
       "raw_name": "检索质量评测：衡量召回/组织后的 chunk 与 HotpotQA 参考事实（supporting facts）之间的 F1、precision、recall。",
       "quote": "For retrieval quality, we use the evaluation script provided by HotpotQA to measure the F1 score, precision, and recall between the retrieved chunks and referenced facts.",
       "decided_by": "Agent",
-      "entity_type": "Task",
       "canonical_name": "Retrieval Evaluation",
       "aliases": [
         "retrieval quality"
       ],
-      "origin": "used",
+      "origin": "excluded",
       "relation_type": null,
-      "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
+      "basis": "检索质量属于评价维度。"
     },
     {
       "source_field": "paper.task[2]",
@@ -389,6 +387,18 @@
       "k1_id": "P005_R031",
       "decision": "CONFIRMED",
       "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "23": {
+      "decision": "CONFIRMED",
+      "surface": "Li et al., 2024",
+      "basis": "多作者的 LLM 工作",
+      "decided_by": "Agent"
+    },
+    "24": {
+      "decision": "CONFIRMED",
+      "surface": "Li and Li, 2024",
+      "basis": "两位作者的 AoE 嵌入工作",
       "decided_by": "Agent"
     }
   },
@@ -463,6 +473,89 @@
       "decided_by": "Agent",
       "source_field": "paper.method.used_not_proposed[10]",
       "method_category": "Data_Preprocessing"
+    }
+  ],
+  "applied_to": [
+    {
+      "method": "KG²RAG",
+      "task": "Response Generation",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "After the KG-enhanced chunk retrieval, KG$^{2}$RAG incorporates a post-processing stage before response generation of LLMs, motivated by the following two considerations.",
+        "These semantically coherent and well-organized chunks are fed into the LLMs along with user queries for response generation."
+      ],
+      "basis": "按作者的回答生成任务命名，未使用仅见于参考文献的 multi-hop。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "LLaMA3-8B",
+      "task": "Response Generation",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "For KG$^{2}$RAG and all baseline methods, we use LLaMA3-8B (Dubey et al., 2024) as the LLM for KG construction and response generation, mxbaiembed-large (Li and Li, 2024) as the embedding model, and bge-reranker-large (Xiao et al., 2023) as the cross-encoder reranker for both Hybrid RAG and KG$^{2}$RAG."
+      ],
+      "basis": "作者明确指定 LLaMA3-8B 用于生成回答。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "mxbaiembed-large",
+      "task": "Response Generation",
+      "decision": "REJECTED",
+      "quotes": [
+        "For KG$^{2}$RAG and all baseline methods, we use LLaMA3-8B (Dubey et al., 2024) as the LLM for KG construction and response generation, mxbaiembed-large (Li and Li, 2024) as the embedding model, and bge-reranker-large (Xiao et al., 2023) as the cross-encoder reranker for both Hybrid RAG and KG$^{2}$RAG."
+      ],
+      "basis": "仅用于嵌入，未直接生成回答。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "bge-reranker-large",
+      "task": "Response Generation",
+      "decision": "REJECTED",
+      "quotes": [
+        "For KG$^{2}$RAG and all baseline methods, we use LLaMA3-8B (Dubey et al., 2024) as the LLM for KG construction and response generation, mxbaiembed-large (Li and Li, 2024) as the embedding model, and bge-reranker-large (Xiao et al., 2023) as the cross-encoder reranker for both Hybrid RAG and KG$^{2}$RAG."
+      ],
+      "basis": "仅用于候选重排，未直接生成回答。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "Hybrid RAG",
+      "task": "Response Generation",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "For KG$^{2}$RAG and all baseline methods, we use LLaMA3-8B (Dubey et al., 2024) as the LLM for KG construction and response generation, mxbaiembed-large (Li and Li, 2024) as the embedding model, and bge-reranker-large (Xiao et al., 2023) as the cross-encoder reranker for both Hybrid RAG and KG$^{2}$RAG."
+      ],
+      "basis": "全部基线使用同一生成模型，Hybrid RAG 是文中列明的基线。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "Semantic RAG",
+      "task": "Response Generation",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "The results in Table 10 indicate that $KG^{2}RAG$ requires less time for both retrieval and response generation than LightRAG and GraphRAG, and is very close to Semantic RAG."
+      ],
+      "basis": "表 10 对比了该基线生成回答的耗时。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "GraphRAG",
+      "task": "Response Generation",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "The results in Table 10 indicate that $KG^{2}RAG$ requires less time for both retrieval and response generation than LightRAG and GraphRAG, and is very close to Semantic RAG."
+      ],
+      "basis": "表 10 对比了该基线生成回答的耗时。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "LightRAG",
+      "task": "Response Generation",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "The results in Table 10 indicate that $KG^{2}RAG$ requires less time for both retrieval and response generation than LightRAG and GraphRAG, and is very close to Semantic RAG."
+      ],
+      "basis": "表 10 对比了该基线生成回答的耗时。",
+      "decided_by": "Agent"
     }
   ]
 }

@@ -286,7 +286,7 @@
       "entity_type": "Task",
       "canonical_name": "Commonsense Question Answering",
       "aliases": [
-        "question answering"
+        "CommonsenseQA"
       ],
       "origin": "used",
       "relation_type": null,
@@ -299,13 +299,40 @@
       "decided_by": "Agent",
       "entity_type": "Task",
       "canonical_name": "Science Question Answering",
-      "aliases": [],
+      "aliases": [
+        "OpenBookQA"
+      ],
       "origin": "used",
       "relation_type": null,
       "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
     }
   ],
-  "citations": {},
+  "citations": {
+    "25": {
+      "decision": "CONFIRMED",
+      "surface": "Mihaylov et al., 2018",
+      "basis": "多作者的 OpenBookQA",
+      "decided_by": "Agent"
+    },
+    "26": {
+      "decision": "CONFIRMED",
+      "surface": "Mihaylov and Frank, 2018",
+      "basis": "两位作者的 Knowledgeable Reader",
+      "decided_by": "Agent"
+    },
+    "33": {
+      "decision": "CONFIRMED",
+      "surface": "Ren et al., 2020",
+      "basis": "多作者的 Query2box",
+      "decided_by": "Agent"
+    },
+    "34": {
+      "decision": "CONFIRMED",
+      "surface": "Ren and Leskovec, 2020",
+      "basis": "两位作者的 Beta 嵌入研究",
+      "decided_by": "Agent"
+    }
+  },
   "k1_fixes": [
     {
       "k1_id": "P019_REV014",
@@ -324,6 +351,40 @@
       "decided_by": "Agent",
       "source_field": "paper.method.used_not_proposed[4]",
       "method_category": "System_Architecture"
+    }
+  ],
+  "applied_to": [
+    {
+      "method": "QA-GNN",
+      "task": "Commonsense Question Answering",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "We evaluate QA-GNN on two question answering datasets: CommonsenseQA (Talmor et al., 2019) and OpenBookQA (Mihaylov et al., 2018).",
+        "CommonsenseQA is a 5-way multiple choice QA task that requires reasoning with commonsense knowledge, containing 12,102 questions."
+      ],
+      "basis": "实验给出数据集与对应推理任务定义。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "QA-GNN",
+      "task": "Science Question Answering",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "We evaluate QA-GNN on two question answering datasets: CommonsenseQA (Talmor et al., 2019) and OpenBookQA (Mihaylov et al., 2018).",
+        "OpenBookQA is a 4-way multiple choice QA task that requires reasoning with elementary science knowledge, containing 5,957 questions."
+      ],
+      "basis": "实验给出数据集与对应推理任务定义。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "RoBERTa",
+      "task": "Science Question Answering",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "On both datasets, we observe consistent improvements over fine-tuned LMs and existing LM+KG models, e.g., on OpenBookQA, +5.7% over RoBERTa, and +3.7% over the prior best LM+KG system."
+      ],
+      "basis": "OpenBookQA 科学问答上的相对提升以 RoBERTa 的成绩为参照。",
+      "decided_by": "Agent"
     }
   ]
 }

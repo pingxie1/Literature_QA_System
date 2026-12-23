@@ -279,6 +279,11 @@
       "decided_by": "Agent",
       "basis": "核对题名和第一作者，匹配语料内论文。",
       "cited_corpus_paper_id": "P006"
+    },
+    "43": {
+      "decision": "NOT_CITED",
+      "basis": "正文 MPT-7b-Instruct 与书目介绍的 MPT-30B 版本不同，无法确认对应关系",
+      "decided_by": "Agent"
     }
   },
   "k1_fixes": [
@@ -322,6 +327,28 @@
       "decided_by": "Agent",
       "source_field": "paper.method.used_not_proposed[2]",
       "method_category": "Language_Model"
+    }
+  ],
+  "applied_to": [
+    {
+      "method": "ARES",
+      "task": "RAG Evaluation",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "We introduce ARES, an Automated RAG Evaluation System, for evaluating RAG systems along the dimensions of context relevance, answer faithfulness, and answer relevance."
+      ],
+      "basis": "正文将该方法列为自动评价系统或对照。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "RAGAS",
+      "task": "RAG Evaluation",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "ARES is the first automated RAG evaluation system to generate tailored LLM judges for each component of a RAG pipeline, leading to substantial boosts in evaluation precision and accuracy compared to existing approaches like RAGAS."
+      ],
+      "basis": "正文将该方法列为自动评价系统或对照。",
+      "decided_by": "Agent"
     }
   ]
 }

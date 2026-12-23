@@ -227,7 +227,14 @@
       "basis": "重复设置、背景对比或非独立评测任务，排除。"
     }
   ],
-  "citations": {},
+  "citations": {
+    "12": {
+      "decision": "CONFIRMED",
+      "surface": "Kočisky et al., 2018",
+      "basis": "NarrativeQA，姓氏末字母重音不同",
+      "decided_by": "Agent"
+    }
+  },
   "k1_fixes": [
     {
       "k1_id": "P009_REV001",
@@ -281,6 +288,18 @@
       "decided_by": "Agent",
       "source_field": "paper.method.used_not_proposed[4]",
       "method_category": "Training_Strategy"
+    }
+  ],
+  "applied_to": [
+    {
+      "method": "Fusion-in-Decoder",
+      "task": "Open Domain Question Answering",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "In table 1, we compare the results obtained by Fusion-in-Decoder with existing approaches for open domain question answering."
+      ],
+      "basis": "模型用于开放域问答对比。",
+      "decided_by": "Agent"
     }
   ]
 }

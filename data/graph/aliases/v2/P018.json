@@ -351,5 +351,40 @@
       "source_field": "paper.method.used_not_proposed[3]",
       "method_category": "Language_Model"
     }
+  ],
+  "applied_to": [
+    {
+      "method": "Llama 2 Chat",
+      "task": "Retrieval Summarization",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "We designed 3 tasks to test different components in RAG solutions: retrieval summarization, knowledge graph and web retrieval, and end-to-end retrieval-augmented generation (Section 2).",
+        "The web-only RAG solutions we evaluated (Task 1) used a fixed-length web context window (1K tokens for Falcon and FLAN-T5, 2K for Llama 2 Chat, and 4K for Llama 3 Instruct and GPT-4 Turbo); we concatenated webpage snippets using the original order from the data as the reference text, until filling up the window (similar to [17, 23, 36])."
+      ],
+      "basis": "正文按任务说明 Llama 2 Chat 使用的上下文窗口。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "Llama 2 Chat",
+      "task": "Knowledge Graph and Web Retrieval",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "We designed 3 tasks to test different components in RAG solutions: retrieval summarization, knowledge graph and web retrieval, and end-to-end retrieval-augmented generation (Section 2).",
+        "Our KG-based solutions (Tasks 2, 3) additionally used a fixed-length KG context window (0.5K tokens for Falcon and FLAN-T5, 1K for Llama 2 Chat, and 2K for Llama 3 Instruct and GPT-4 Turbo) to include the results from the mock APIs; we extracted the relevant query entities using llama-3-8B-instruct with in-context learning (similar to [28]) detailed in Appendix A.3.1 and concatenated the results returned from all applicable mock APIs (based on the extracted entities), until filling up the window."
+      ],
+      "basis": "正文按任务说明 Llama 2 Chat 使用的上下文窗口。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "Llama 2 Chat",
+      "task": "End-to-end Retrieval-Augmented Generation",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "We designed 3 tasks to test different components in RAG solutions: retrieval summarization, knowledge graph and web retrieval, and end-to-end retrieval-augmented generation (Section 2).",
+        "Our KG-based solutions (Tasks 2, 3) additionally used a fixed-length KG context window (0.5K tokens for Falcon and FLAN-T5, 1K for Llama 2 Chat, and 2K for Llama 3 Instruct and GPT-4 Turbo) to include the results from the mock APIs; we extracted the relevant query entities using llama-3-8B-instruct with in-context learning (similar to [28]) detailed in Appendix A.3.1 and concatenated the results returned from all applicable mock APIs (based on the extracted entities), until filling up the window."
+      ],
+      "basis": "正文按任务说明 Llama 2 Chat 使用的上下文窗口。",
+      "decided_by": "Agent"
+    }
   ]
 }

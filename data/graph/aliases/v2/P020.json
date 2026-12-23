@@ -492,7 +492,9 @@
       "decided_by": "Agent",
       "entity_type": "Task",
       "canonical_name": "Long-form Question Answering",
-      "aliases": [],
+      "aliases": [
+        "long-form QA"
+      ],
       "origin": "used",
       "relation_type": null,
       "basis": "论文明确描述的研究任务，应用关系另验同句证据。"
@@ -537,6 +539,12 @@
       "resolved_target": "The semantic scholar open data platform",
       "basis": "按原书目作者与出版信息之间的题名校正。"
     },
+    "34": {
+      "decision": "CONFIRMED",
+      "surface": "Li et al., 2024c",
+      "basis": "数据筛选语境与 Superfiltering 相符，其余两条同姓文献已有 a/b 后缀",
+      "decided_by": "Agent"
+    },
     "45": {
       "decision": "CONFIRMED",
       "decided_by": "Agent",
@@ -544,5 +552,38 @@
       "basis": "按原书目作者与出版信息之间的题名校正。"
     }
   },
-  "k1_fixes": []
+  "k1_fixes": [],
+  "applied_to": [
+    {
+      "method": "OpenScholar",
+      "task": "Scientific Literature Synthesis",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "We introduce OPENSCHOLAR, a specialized retrieval-augmented LM that answers scientific queries by identifying relevant passages from 45 million open-access papers and synthesizing citation-backed responses."
+      ],
+      "basis": "文献综合任务中直接使用或比较该系统。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "PaperQA2",
+      "task": "Scientific Literature Synthesis",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "In summary, OPENSCHOLAR achieves state-of-the-art performance, significantly outperforming GPT4o and their standard RAG version, as well as specialized literature review systems such as PaperQA2 (Skarlinski et al., 2024) by a large margin."
+      ],
+      "basis": "文献综合任务中直接使用或比较该系统。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "OpenScholar",
+      "task": "Long-form Question Answering",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "To evaluate OPENSCHOLAR, we develop SCHOLARQABENCH, the first large-scale multi-domain benchmark for literature search, comprising 2,967 expert-written queries and 208 long-form answers across computer science, physics, neuroscience, and biomedicine.",
+        "We address this gap by curating three new long-form QA datasets, annotated by experts, for these challenging settings (details in Appendix B.2)."
+      ],
+      "basis": "ScholarQABench 的长文本问答子集用于评测 OpenScholar。",
+      "decided_by": "Agent"
+    }
+  ]
 }

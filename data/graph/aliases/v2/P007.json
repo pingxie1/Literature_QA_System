@@ -616,5 +616,68 @@
       "source_field": "paper.method.used_not_proposed[10]",
       "method_category": "Loss_Function"
     }
+  ],
+  "applied_to": [
+    {
+      "method": "Self-RAG",
+      "task": "Long-form Generation",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "Empirical results on six tasks, including reasoning and long-form generation, demonstrate that SELF-RAG significantly outperforms pre-trained and instruction-tuned LLMs that have more parameters and widely adopted RAG approaches with higher citation accuracy."
+      ],
+      "basis": "实验明确给出生成任务或检索文档配置。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "Contriever-MS MARCO",
+      "task": "Open-Domain QA",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "By default, we use the top five documents from Contriever-MS MARCO (Izacard et al., 2022a); for biographies and open-domain QA, we use additional top five documents retrieved by a web search engine, following Luo et al. (2023); for ASQA, we use the author-provided top 5 documents by GTR-XXL (Ni et al., 2022) across all baselines for a fair comparison."
+      ],
+      "basis": "实验明确给出生成任务或检索文档配置。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "GTR-XXL",
+      "task": "Open-Domain QA",
+      "decision": "REJECTED",
+      "quotes": [
+        "By default, we use the top five documents from Contriever-MS MARCO (Izacard et al., 2022a); for biographies and open-domain QA, we use additional top five documents retrieved by a web search engine, following Luo et al. (2023); for ASQA, we use the author-provided top 5 documents by GTR-XXL (Ni et al., 2022) across all baselines for a fair comparison."
+      ],
+      "basis": "分号后的 GTR-XXL 只用于 ASQA，开放域问答采用网络检索。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "Reflection Tokens",
+      "task": "Open-Domain QA",
+      "decision": "REJECTED",
+      "quotes": [
+        "We also notice that in Open-domain QA, there are many relevant and fully supported passages, and when we always prioritize such cases, $[IsREL]=Relevant$ and $[IsSup]=Fully$ Supported will be overly represented and there's a risk that a model learns to simply output the same reflection tokens."
+      ],
+      "basis": "该句只讨论反思标记的数据分布风险。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "Self-RAG",
+      "task": "Open-Domain QA",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "Specifically, SELF-RAG outperforms ChatGPT and retrieval-augmented Llama2-chat on Open-domain QA, reasoning and fact verification tasks, and it shows significant gains in improving factuality and citation accuracy for long-form generations relative to these models.$^{1}$"
+      ],
+      "basis": "报告开放域问答表现。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "Self-RAG",
+      "task": "Closed-set Tasks",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "Specifically, SELF-RAG outperforms ChatGPT and retrieval-augmented Llama2-chat on Open-domain QA, reasoning and fact verification tasks, and it shows significant gains in improving factuality and citation accuracy for long-form generations relative to these models.$^{1}$",
+        "Closed-set tasks include two datasets, i.e., a fact verification dataset about public health (PubHealth; Zhang et al. 2023) and a multiple-choice reasoning dataset created from scientific exams (ARC-Challenge; Clark et al. 2018)."
+      ],
+      "basis": "闭集涵盖事实验证和推理，均有模型对照。",
+      "decided_by": "Agent"
+    }
   ]
 }

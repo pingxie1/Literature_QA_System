@@ -39,7 +39,9 @@
       "basis": "作者设计两种图变换之一，新增全局节点",
       "entity_type": "Method",
       "canonical_name": "Virtual Global Node Augmentation",
-      "aliases": [],
+      "aliases": [
+        "virtual global node"
+      ],
       "method_category": "Retrieval_Algorithm",
       "role": "proposed_contribution",
       "evidence_source": "body"
@@ -257,7 +259,9 @@
       "decided_by": "Agent",
       "entity_type": "Method",
       "canonical_name": "Reverse Edge Augmentation",
-      "aliases": [],
+      "aliases": [
+        "adding reverse edges"
+      ],
       "origin": "proposed_by_this_paper",
       "relation_type": "PROPOSES",
       "basis": "作者设计两种图变换之一，加入反向边",
@@ -272,6 +276,12 @@
       "k1_id": "P016_R021",
       "decision": "CONFIRMED",
       "resolved_target": null,
+      "decided_by": "Agent"
+    },
+    "11": {
+      "decision": "CONFIRMED",
+      "surface": "Chughtai, Chan, and Nanda (2023)",
+      "basis": "正文列出三位作者",
       "decided_by": "Agent"
     },
     "17": {
@@ -305,6 +315,56 @@
       "decided_by": "Agent",
       "source_field": "paper.method.used_not_proposed[5]",
       "method_category": "Training_Strategy"
+    }
+  ],
+  "applied_to": [
+    {
+      "method": "Virtual Global Node Augmentation",
+      "task": "Knowledge Graph Question Answering",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "Based on that, we design two methods to improve the centrality of a sub-KG: adding a virtual global node and adding reverse edges.",
+        "As shown in Table 2, improving the centrality by adding reverse edges and a virtual global node can improve the performance, showing the effectiveness of the graph transformation phase and graph features.",
+        "Our main findings include: (1) The centrality of the KG affects the final generation; formats have the greatest impact on KGA; orders are model-dependent, without an optimal order adapting for all models; the templates with special token separators are better. (2) LLMs understand KGs by a unique mechanism, different from processing natural sentences, and separators play an important role. (3) We achieved 7.3% average performance improvements on four common LLMs on the KGQA task by combining the optimal factors to enhance KGA."
+      ],
+      "basis": "图变换阶段采用两种增广策略增强 KGA，在 KGQA 实验中检验。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "Virtual Global Node Augmentation",
+      "task": "Knowledge Graph Alignment",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "Based on that, we design two methods to improve the centrality of a sub-KG: adding a virtual global node and adding reverse edges.",
+        "As shown in Table 2, improving the centrality by adding reverse edges and a virtual global node can improve the performance, showing the effectiveness of the graph transformation phase and graph features.",
+        "Our main findings include: (1) The centrality of the KG affects the final generation; formats have the greatest impact on KGA; orders are model-dependent, without an optimal order adapting for all models; the templates with special token separators are better. (2) LLMs understand KGs by a unique mechanism, different from processing natural sentences, and separators play an important role. (3) We achieved 7.3% average performance improvements on four common LLMs on the KGQA task by combining the optimal factors to enhance KGA."
+      ],
+      "basis": "图变换阶段采用两种增广策略增强 KGA，在 KGQA 实验中检验。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "Reverse Edge Augmentation",
+      "task": "Knowledge Graph Question Answering",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "Based on that, we design two methods to improve the centrality of a sub-KG: adding a virtual global node and adding reverse edges.",
+        "As shown in Table 2, improving the centrality by adding reverse edges and a virtual global node can improve the performance, showing the effectiveness of the graph transformation phase and graph features.",
+        "Our main findings include: (1) The centrality of the KG affects the final generation; formats have the greatest impact on KGA; orders are model-dependent, without an optimal order adapting for all models; the templates with special token separators are better. (2) LLMs understand KGs by a unique mechanism, different from processing natural sentences, and separators play an important role. (3) We achieved 7.3% average performance improvements on four common LLMs on the KGQA task by combining the optimal factors to enhance KGA."
+      ],
+      "basis": "图变换阶段采用两种增广策略增强 KGA，在 KGQA 实验中检验。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "Reverse Edge Augmentation",
+      "task": "Knowledge Graph Alignment",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "Based on that, we design two methods to improve the centrality of a sub-KG: adding a virtual global node and adding reverse edges.",
+        "As shown in Table 2, improving the centrality by adding reverse edges and a virtual global node can improve the performance, showing the effectiveness of the graph transformation phase and graph features.",
+        "Our main findings include: (1) The centrality of the KG affects the final generation; formats have the greatest impact on KGA; orders are model-dependent, without an optimal order adapting for all models; the templates with special token separators are better. (2) LLMs understand KGs by a unique mechanism, different from processing natural sentences, and separators play an important role. (3) We achieved 7.3% average performance improvements on four common LLMs on the KGQA task by combining the optimal factors to enhance KGA."
+      ],
+      "basis": "图变换阶段采用两种增广策略增强 KGA，在 KGQA 实验中检验。",
+      "decided_by": "Agent"
     }
   ]
 }

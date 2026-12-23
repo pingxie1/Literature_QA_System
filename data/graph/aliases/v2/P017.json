@@ -558,5 +558,6 @@
       "source_field": "paper.method.used_not_proposed[6]",
       "method_category": "System_Architecture"
     }
-  ]
+  ],
+  "applied_to": []
 }

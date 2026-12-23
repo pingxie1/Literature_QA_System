@@ -387,5 +387,6 @@
       "source_field": "paper.method.proposed[0]",
       "method_category": "System_Architecture"
     }
-  ]
+  ],
+  "applied_to": []
 }

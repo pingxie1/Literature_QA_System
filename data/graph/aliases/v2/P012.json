@@ -328,5 +328,67 @@
       "source_field": "paper.method.used_not_proposed[4]",
       "method_category": "Retrieval_Model"
     }
+  ],
+  "applied_to": [
+    {
+      "method": "BM25",
+      "task": "Semi-structured Retrieval",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "To address the gap, we develop STARK, a large-scale Semi-structure retrieval benchmark on Textual and Relational Knowledge Bases.",
+        "We extensively evaluate five classes of retrieval models described below.",
+        "BM25 [39] is a traditional yet powerful sparse retrieval method based on term frequency-inverse document frequency (TF-IDF)."
+      ],
+      "basis": "STARK 方法列表明确列出该检索或重排基线。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "Dense Passage Retrieval",
+      "task": "Semi-structured Retrieval",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "To address the gap, we develop STARK, a large-scale Semi-structure retrieval benchmark on Textual and Relational Knowledge Bases.",
+        "We extensively evaluate five classes of retrieval models described below.",
+        "Small Dense Retrievers: DPR [26], ANCE [52], and QAGNN [56]."
+      ],
+      "basis": "STARK 方法列表明确列出该检索或重排基线。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "text-embedding-ada-002",
+      "task": "Semi-structured Retrieval",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "To address the gap, we develop STARK, a large-scale Semi-structure retrieval benchmark on Textual and Relational Knowledge Bases.",
+        "We extensively evaluate five classes of retrieval models described below.",
+        "LLM-based Dense Retrievers: text-embedding-ada-002 (abbrev. ada-002) [36], voyage-large-2-instruct"
+      ],
+      "basis": "STARK 方法列表明确列出该检索或重排基线。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "multi-ada-002",
+      "task": "Semi-structured Retrieval",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "To address the gap, we develop STARK, a large-scale Semi-structure retrieval benchmark on Textual and Relational Knowledge Bases.",
+        "We extensively evaluate five classes of retrieval models described below.",
+        "multi-ada-002 splits each document into overlapping chunks and embeds them using the same encoder as the query"
+      ],
+      "basis": "STARK 方法列表明确列出该检索或重排基线。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "GPT-4-turbo",
+      "task": "Semi-structured Retrieval",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "To address the gap, we develop STARK, a large-scale Semi-structure retrieval benchmark on Textual and Relational Knowledge Bases.",
+        "We extensively evaluate five classes of retrieval models described below.",
+        "We employ GPT-4-turbo (gpt-4-1106-preview) and Claude3 (claude-3-opus), setting k = 20 for synthesized queries and k = 10 for human-generated queries."
+      ],
+      "basis": "STARK 方法列表明确列出该检索或重排基线。",
+      "decided_by": "Agent"
+    }
   ]
 }

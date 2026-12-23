@@ -305,5 +305,17 @@
       "source_field": "paper.method.used_not_proposed[5]",
       "method_category": "System_Architecture"
     }
+  ],
+  "applied_to": [
+    {
+      "method": "G-Retriever",
+      "task": "Graph Question Answering",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "To enable effective and efficient graph QA, even on large graphs, we propose G-Retriever, a new framework combining the strengths of GNNs, LLMs, and RAG (Figure 3)."
+      ],
+      "basis": "为图问答设计检索生成框架。",
+      "decided_by": "Agent"
+    }
   ]
 }

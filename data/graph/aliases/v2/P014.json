@@ -252,7 +252,14 @@
       "basis": "重复设置、背景对比或非独立评测任务，排除。"
     }
   ],
-  "citations": {},
+  "citations": {
+    "3": {
+      "decision": "CONFIRMED",
+      "surface": "Baudiş, 2015",
+      "basis": "作者姓名附加符号差异",
+      "decided_by": "Agent"
+    }
+  },
   "k1_fixes": [
     {
       "k1_id": "P014_REV001",
@@ -306,6 +313,19 @@
       "decided_by": "Agent",
       "source_field": "paper.method.used_not_proposed[5]",
       "method_category": "Data_Preprocessing"
+    }
+  ],
+  "applied_to": [
+    {
+      "method": "GRAFT-Net",
+      "task": "Open Domain Question Answering",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "Open Domain Question Answering (QA) is evolving from complex pipelined systems to end-to-end deep neural networks.",
+        "Building on recent advances in graph representation learning we propose a novel model, GRAFT-Net, for extracting answers from a question-specific subgraph containing text and KB entities and relations."
+      ],
+      "basis": "文章将开放域问答建模为从问题子图抽取答案。",
+      "decided_by": "Agent"
     }
   ]
 }

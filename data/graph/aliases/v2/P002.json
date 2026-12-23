@@ -638,5 +638,109 @@
       "source_field": "paper.method.used_not_proposed[7]",
       "method_category": "Data_Preprocessing"
     }
+  ],
+  "applied_to": [
+    {
+      "method": "Retrieval-Augmented Generation",
+      "task": "Question Generation",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "To evaluate RAG’s generation abilities in a non-QA setting, we study open-domain question generation."
+      ],
+      "basis": "生成或基线实验直接报告相应模型与任务。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "Retrieval-Augmented Generation",
+      "task": "Open-Domain Question Answering",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "On all four open-domain QA tasks, RAG sets a new state of the art (only on the T5-comparable split for TQA)."
+      ],
+      "basis": "生成或基线实验直接报告相应模型与任务。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "RAG-Sequence",
+      "task": "Question Generation",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "Table 2 shows that RAG-Token performs better than RAG-Sequence on Jeopardy question generation, with both models outperforming BART on Q-BLEU-1. 4 shows human evaluation results, over 452 pairs of generations from BART and RAG-Token."
+      ],
+      "basis": "生成或基线实验直接报告相应模型与任务。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "RAG-Token",
+      "task": "Question Generation",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "Table 2 shows that RAG-Token performs better than RAG-Sequence on Jeopardy question generation, with both models outperforming BART on Q-BLEU-1. 4 shows human evaluation results, over 452 pairs of generations from BART and RAG-Token."
+      ],
+      "basis": "生成或基线实验直接报告相应模型与任务。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "RAG-Sequence",
+      "task": "Open-Domain Question Answering",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "Figure 3 (left) shows that retrieving more documents at test time monotonically improves Open-domain QA results for RAG-Sequence, but performance peaks for RAG-Token at 10 retrieved documents."
+      ],
+      "basis": "生成或基线实验直接报告相应模型与任务。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "RAG-Token",
+      "task": "Open-Domain Question Answering",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "Figure 3 (left) shows that retrieving more documents at test time monotonically improves Open-domain QA results for RAG-Sequence, but performance peaks for RAG-Token at 10 retrieved documents."
+      ],
+      "basis": "生成或基线实验直接报告相应模型与任务。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "BART-large",
+      "task": "Question Generation",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "For Open-MSMarco and Jeopardy question generation, we report test numbers using ten retrieved documents for both RAG-Token and RAG-Sequence, and we also train a BART-large model as a baseline."
+      ],
+      "basis": "生成或基线实验直接报告相应模型与任务。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "Dense Passage Retrieval",
+      "task": "Open-Domain Question Answering",
+      "decision": "REJECTED",
+      "quotes": [
+        "We report our results using the datasets splits used in DPR [26], which are consistent with common practice in Open-domain QA."
+      ],
+      "basis": "仅沿用 DPR 数据集划分，未证明将其直接用于问答。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "Retrieval-Augmented Generation",
+      "task": "Abstractive Question Answering",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "We do not use the supplied passages, only the questions and answers, to treat MSMARCO as an open-domain abstractive QA task.",
+        "As shown in Table 2, RAG-Sequence outperforms BART on Open MS-MARCO NLG by 2.6 Bleu points and 2.6 Rouge-L points."
+      ],
+      "basis": "MS-MARCO 生成实验有摘要式问答设置和 RAG 分数。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "Retrieval-Augmented Generation",
+      "task": "Fact Verification",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "For FEVER $[56]$ fact verification, we achieve results within 4.3% of state-of-the-art pipeline models which use strong retrieval supervision.",
+        "We also analyze whether documents retrieved by RAG correspond to documents annotated as gold evidence in FEVER."
+      ],
+      "basis": "FEVER 实验报告事实验证结果及检索证据。",
+      "decided_by": "Agent"
+    }
   ]
 }

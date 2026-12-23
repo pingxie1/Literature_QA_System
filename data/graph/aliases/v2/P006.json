@@ -413,6 +413,12 @@
       "resolved_target": "Skip-thought vectors",
       "decided_by": "Agent"
     },
+    "22": {
+      "decision": "CONFIRMED",
+      "surface": "Mikolov et al., 2013a;b",
+      "basis": "合并引用中 b 对应第二篇",
+      "decided_by": "Agent"
+    },
     "26": {
       "k1_id": "P006_R036",
       "decision": "CONFIRMED",
@@ -423,6 +429,12 @@
       "k1_id": "P006_R037",
       "decision": "CONFIRMED",
       "resolved_target": "Knowledge enhanced contextual word representations",
+      "decided_by": "Agent"
+    },
+    "33": {
+      "decision": "CONFIRMED",
+      "surface": "Rajpurkar et al., 2016; 2018",
+      "basis": "同组引文第二年对应 SQuAD 2018",
       "decided_by": "Agent"
     }
   },
@@ -515,6 +527,59 @@
       "decided_by": "Agent",
       "source_field": "paper.method.used_not_proposed[8]",
       "method_category": "Language_Model"
+    }
+  ],
+  "applied_to": [
+    {
+      "method": "REALM",
+      "task": "Open-Domain Question Answering",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "We demonstrate the effectiveness of Retrieval-Augmented Language Model pre-training (REALM) by fine-tuning on the challenging task of Open-domain Question Answering (Open-QA)."
+      ],
+      "basis": "方法用于任务建模、微调或作为实验基线。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "BERT",
+      "task": "Masked Language Modeling",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "We focus on the masked language model$^{2}$ (MLM) variant of pre-training popularized by BERT (Devlin et al., 2018)."
+      ],
+      "basis": "方法用于任务建模、微调或作为实验基线。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "ORQA",
+      "task": "Open-Domain Question Answering",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "ORQA (Lee et al., 2019) formulates Open-QA using a similar latent variable model as REALM, and also trains by maximizing the marginal likelihood."
+      ],
+      "basis": "方法用于任务建模、微调或作为实验基线。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "T5",
+      "task": "Open-Domain Question Answering",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "For the most competitive and comparable generation-based baseline, we compare to concurrent work which fine-tunes T5 for Open-QA (Roberts et al., 2020).$^{4}$ We compare against the Base, Large, and even larger 11-billion parameter model to measure the effect of model size."
+      ],
+      "basis": "方法用于任务建模、微调或作为实验基线。",
+      "decided_by": "Agent"
+    },
+    {
+      "method": "REALM",
+      "task": "Zero-shot Retrieval",
+      "decision": "CONFIRMED",
+      "quotes": [
+        "Zero-shot Retrieval Recall@5",
+        "REALM</td><td>38.2</td><td>38.5"
+      ],
+      "basis": "表 2 的 REALM 行报告零样本检索召回。",
+      "decided_by": "Agent"
     }
   ]
 }
