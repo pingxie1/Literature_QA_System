@@ -34,8 +34,13 @@ CHANNEL_C = "C"
 
 CITED_PREFIX = "_CITED"
 
-#: 综述类论文条目极多（P008 573 条），超出预算的记 ``not_processed`` 而不是硬跑。
-MAX_REFERENCES = 200
+EXTRA_NAME = re.compile(
+    r"(?<![\w-])(?P<name>(?:(?i:de|van|der|von|le|la)\s+)*[A-ZÀ-Ž][\w'-]+"
+    r"(?: (?:Research|Team|AI|Foundation|Institute))?)"
+    r"(?:\s+et al\.?|\s+and\s+[A-ZÀ-Ž][\w'-]+)?(?:['’]s)?"
+    r"(?:,\s*|\s+)(?P<open>\()?(?P<year>(?:19|20)\d{2})(?P<suffix>[a-z])?(?(open)\))"
+    r"(?!\w)"
+)
 
 #: 年份：``2019`` 或 ``2019a``。
 YEAR_TOKEN = re.compile(r"\b(19|20)\d{2}[a-z]?\b")
@@ -73,10 +78,11 @@ NOT_A_NAME = frozenset({"in", "of", "the", "and", "see", "eg", "cf", "section", 
 #: 数字引用：``[31]`` / ``$[31]$`` / ``$^{[99]}$`` / ``[31, 32]`` / ``[31-33]``。
 #: 只匹配纯数字，因此不会误吃 markdown 链接 ``[text](url)``；后面紧跟 ``(`` 的也排除。
 #: 7/19 篇（P002/P004/P008/P011/P012/P017/P018）用这种格式，是它们唯一的引用写法。
-NUMERIC_CITE = re.compile(r"\$?\[\^?\{?(\d{1,3}(?:\s*[,\u2013\-]\s*\d{1,3})*)\}?\^?\]\$?(?!\s*\()")
+NUMERIC_CITE = re.compile(r"\$?\[\s*\^?\{?(\d{1,3}(?:\s*[,;–—−\-]\s*\d{1,3})*)\}?\^?\s*\]\$?(?!\s*\()")
+SUPERSCRIPT = re.compile(r"\$\^\{(\d{1,3}(?:\s*[,;–—−\-]\s*\d{1,3})*)\}\$|[¹²³⁴⁵⁶⁷⁸⁹⁰]{1,3}")
 
 #: 区间形式 ``[31-33]``。
-NUMERIC_RANGE = re.compile(r"(\d{1,3})\s*[\u2013\-]\s*(\d{1,3})")
+NUMERIC_RANGE = re.compile(r"(\d{1,3})\s*[–—−\-]\s*(\d{1,3})")
 
 #: 单个标记最多展开几个编号：``[1-999]`` 这类异常不能把产物撑爆。
 MAX_NUMERIC_EXPAND = 20
@@ -255,7 +261,7 @@ def _expand_numbers(inner: str) -> list[int]:
         return [int(part)]
 
     numbers: list[int] = []
-    for item in inner.split(","):
+    for item in re.split("[,;]", inner):
         match = NUMERIC_RANGE.fullmatch(item.strip())
         if match is not None:
             low, high = int(match.group(1)), int(match.group(2))
@@ -266,7 +272,7 @@ def _expand_numbers(inner: str) -> list[int]:
     return numbers[:MAX_NUMERIC_EXPAND]
 
 
-def scan_numeric_citations(text: str) -> list[NumericCitation]:
+def scan_numeric_citations(text: str, *, superscript=False) -> list[NumericCitation]:
     """扫描数字引用标记，返回逐个编号的引用（区间/列表已展开）。"""
 
     citations: list[NumericCitation] = []
@@ -274,10 +280,14 @@ def scan_numeric_citations(text: str) -> list[NumericCitation]:
         surface = match.group(0)
         for number in _expand_numbers(match.group(1)):
             citations.append(NumericCitation(number=number, surface=surface))
+    if superscript:
+        for match in SUPERSCRIPT.finditer(text):
+            digits = match[1] or match[0].translate(str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789"))
+            citations.extend(NumericCitation(i, match[0]) for i in _expand_numbers(digits))
     return citations
 
 
-def collect_citation_keys(text: str) -> list[CitationKey]:
+def collect_citation_keys(text: str, *, extended=False) -> list[CitationKey]:
     """一块文本的全部引用身份（去重保序）。"""
 
     seen: set[tuple[str, int, str | None]] = set()
@@ -288,6 +298,12 @@ def collect_citation_keys(text: str) -> list[CitationKey]:
                 continue
             seen.add(key.key)
             keys.append(key)
+    if extended:
+        for match in EXTRA_NAME.finditer(text):
+            key = CitationKey(match["name"], int(match["year"]), match["suffix"], match[0])
+            if key.key not in seen and key.surname.lower() not in NOT_A_NAME:
+                seen.add(key.key)
+                keys.append(key)
     return keys
 
 
@@ -300,15 +316,20 @@ def build_cites(
     paper_id: str,
     chunks: list,
     *,
-    max_references: int = MAX_REFERENCES,
+    corrections: dict | None = None,
+    corpus_titles: dict | None = None,
+    superscript=False,
 ) -> CitesResult:
     """从切块产物建 CITES 子图。``chunks`` 为该篇的 ``Chunk`` 列表。"""
 
+    from src.extraction.alias import normalized_key
+    extended = corrections is not None
     references = [c for c in chunks if _block_type(c) == "reference_entry"]
     body = [
         c
         for c in chunks
-        if _block_type(c) in ("paragraph", "table_caption", "figure_caption")
+        if (_block_type(c) in ("paragraph", "table_caption", "figure_caption")
+            or (extended and _block_type(c) == "table"))
         and str((getattr(c, "metadata", {}) or {}).get("zone") or "") != "references"
     ]
 
@@ -327,10 +348,21 @@ def build_cites(
     failed: list[str] = []
     # 编号按参考文献原始顺序，与解析成败无关
     ordered: list[tuple[int, ReferenceIdentity | None, object]] = []
+    joined = {}
     for position, chunk in enumerate(references, start=1):
+        if position in joined:
+            continue
         text = getattr(chunk, "content", "")
+        if extended and position < len(references):
+            tail = references[position].content
+            # 上游按页截断的作者名单或年份，保留首块序号，两个原文片段分别定位。
+            if (text.endswith(",") or re.match(r"^\(?[12]\d{3}[.)]", tail)
+                    or re.search(r"\. (?:19|20)\d{2}\.$", text) and "arXiv preprint" in tail):
+                if not tail.startswith("[") and parse_reference(text + " " + tail, extended=True):
+                    joined[position + 1] = tail
+                    text += " " + tail
         identity = (
-            parse_reference(text, position=position) if isinstance(text, str) else None
+            parse_reference(text, position=position, extended=extended) if isinstance(text, str) else None
         )
         ordered.append((position, identity, chunk))
         if identity is None:
@@ -339,6 +371,8 @@ def build_cites(
             identities.append(identity)
 
     coverage["unparseable"] = len(failed)
+    if extended:
+        coverage["continuations"] = len(joined)
     index = build_reference_index(identities)
 
     # ---- 正文引用 → References 位置 ---------------------------------------
@@ -364,14 +398,21 @@ def build_cites(
         text = getattr(chunk, "content", "")
         if not isinstance(text, str):
             continue
-        for key in collect_citation_keys(text):
+        originals = collect_citation_keys(text)
+        candidates = collect_citation_keys(text, extended=True) if extended else originals
+        for key in candidates:
+            if extended and key.surface not in text:
+                continue
+            # 无括号年份也可能是日期。只有书目中确有对应作者和年份才采纳。
+            if key not in originals and key.key not in index:
+                continue
             coverage["citation_marks"] += 1
             hits = index.get(key.key) or []
             if len(hits) == 1:
                 record(hits[0].position, key.surface)
             else:
                 unresolved_name.setdefault(key.key, key)
-        for numeric in scan_numeric_citations(text):
+        for numeric in scan_numeric_citations(text, superscript=superscript):
             coverage["citation_marks"] += 1
             numeric_marks += 1
             position = number_map.get(numeric.number)
@@ -408,6 +449,10 @@ def build_cites(
             continue
         entity_id = f"{paper_id}{CITED_PREFIX}{position:03d}"
         surfaces = position_hits.get(position) or []
+        correction = (corrections or {}).get(str(position), {})
+        if correction.get("decision") == "REJECTED":
+            coverage["rejected"] = coverage.get("rejected", 0) + 1
+            continue
 
         evidence_body = None
         if surfaces:
@@ -428,18 +473,27 @@ def build_cites(
             "source_channel": CHANNEL_C,
         }
 
+        reference_parts = [reference_evidence]
+        if position + 1 in joined:
+            reference_parts.append({**reference_evidence, "evidence_text": joined[position + 1]})
         entity = {
             "entity_id": entity_id,
-            "canonical_name": identity.title or f"{identity.surname} {identity.year_text}",
+            "canonical_name": correction.get("resolved_target") or identity.title or f"{identity.surname} {identity.year_text}",
             "entity_type": "Paper",
             "aliases": [surfaces[0]] if surfaces else [],
             "description": f"被引论文，References 第{position}条。",
-            "evidence": [reference_evidence],
+            "evidence": reference_parts.copy(),
             "external": True,
         }
         if evidence_body is not None:
             entity["evidence"].insert(0, evidence_body)
 
+        if extended:
+            entity["reference_position"] = position
+            target = correction.get("cited_corpus_paper_id") or (corpus_titles or {}).get(
+                normalized_key(entity["canonical_name"]))
+            if target and target != paper_id:
+                entity["cited_corpus_paper_id"] = target
         result.entities.append(entity)
 
         if evidence_body is None:
@@ -467,7 +521,7 @@ def build_cites(
                 "source_entity_id": f"{paper_id}_PAPER",
                 "target_entity_id": entity_id,
                 "relation_type": "CITES",
-                "evidence": [evidence_body, reference_evidence],
+                "evidence": [evidence_body, *reference_parts],
                 "confidence": "high",
             }
         )

@@ -68,7 +68,7 @@ class ReferenceIdentity:
     """一条参考条目的身份键。``suffix`` 为 ``a``/``b`` 这类同年区分字母。"""
 
     surname: str
-    year: int
+    year: int | None
     suffix: str | None = None
     title: str | None = None
     raw: str = ""
@@ -83,7 +83,7 @@ class ReferenceIdentity:
 
     @property
     def year_text(self) -> str:
-        return f"{self.year}{self.suffix or ''}"
+        return f"{self.year}{self.suffix or ''}" if self.year else ""
 
 
 def _first_surname(before_year: str) -> str | None:
@@ -366,21 +366,35 @@ def parse_reference_number(text: str) -> int | None:
     return int(match.group(1))
 
 
-def parse_reference(text: str, position: int = 0) -> ReferenceIdentity | None:
+def parse_reference(text: str, position: int = 0, *, extended=False) -> ReferenceIdentity | None:
     """解析一条参考条目。失败返回 ``None``（调用方落 review，不建实体）。"""
 
     if not text or not text.strip():
         return None
     body = NUMBER_PREFIX.sub("", text, count=1)
+    if extended:
+        body = _clean_title(re.sub(r"(?<=\w)-\s*\n\s*(?=[a-z])", "", body))
     year_matches = _valid_year_matches(body)
     if not year_matches:
+        # 数字引用可以独立按书目编号定位，无年份时禁止建立作者年份索引。
+        number = parse_reference_number(text)
+        if extended and number is not None:
+            parts = re.split(r"(?<!\b[A-Z])\.\s+(?=[A-Z\"])|(?<=,\s[A-Z])\.\s+(?=[A-Z][a-z]{2,}[: -])", body, maxsplit=1)
+            if len(parts) == 2 and len(parts[0].split()) >= 2:
+                title = re.split(r"\.\s+", parts[1])[0].rstrip(".")
+                if len(title) >= MIN_TITLE_CHARS and not PURE_PUBLICATION.match(title):
+                    return ReferenceIdentity(parts[0].split(",")[0], None, title=title,
+                                             raw=text, number=number, position=position)
         return None
     match = year_matches[0]
     prefix = body[: match.start()]
 
     surname: str | None = None
+    if extended and re.fullmatch(r"[\w@.-]+(?: [\w@.-]+){0,2}\s*\(?", prefix.strip()):
+        if re.search(r"\b(?:Research|Team|AI|Foundation|Institute)\b", prefix):
+            surname = prefix.rstrip(" (.")
     # 机构作者年份格式 ``LangChain (2024). ...``：前缀以 ``(`` 收尾且很短。
-    if prefix.rstrip().endswith("("):
+    if surname is None and prefix.rstrip().endswith("("):
         organization = prefix.rstrip()[:-1].strip().rstrip(".")
         if organization and "," not in organization and len(organization.split()) <= 3:
             surname = _surname_of_head(organization)
@@ -407,11 +421,18 @@ def parse_reference(text: str, position: int = 0) -> ReferenceIdentity | None:
     year = int(core.group(1))
     suffix = core.group(2)
 
+    title = _title_of(body, match.start(), match.end())
+    if extended and title and (title.startswith(",") or re.match(
+            r"^(?:Curran Associates|OpenReview\.net|Association for Computational Linguistics)", title)):
+        candidates = re.split(r"\.\s+(?=[A-Z])", prefix)
+        title = next((part for part in reversed(candidates[1:])
+                      if len(part) >= MIN_TITLE_CHARS and not part.startswith("In ")
+                      and not PUBLICATION_MARK.search(part) and not _looks_like_author_list(part)), None)
     return ReferenceIdentity(
         surname=surname,
         year=year,
         suffix=suffix,
-        title=_title_of(body, match.start(), match.end()),
+        title=title,
         raw=text,
         number=parse_reference_number(text),
         position=position,
@@ -447,6 +468,8 @@ def build_reference_index(
 
     index: dict[tuple[str, int, str | None], list[ReferenceIdentity]] = {}
     for identity in identities:
+        if identity.year is None:
+            continue
         index.setdefault(identity.key, []).append(identity)
     return index
 
