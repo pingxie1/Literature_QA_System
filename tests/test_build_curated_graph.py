@@ -453,3 +453,20 @@ def test_input_hash_drift_detected_on_validate(fx):
     # mutate decisions hash expectation
     with pytest.raises(bcg.CuratedBuildError, match="hash drift"):
         bcg.validate_curated_dir(fx["out"], expected_input_hashes={"decisions": {"sha256": "0"*64}})
+
+
+def test_v2_eligibility_and_frozen_v1():
+    from src.knowledge_graph.curated_import import FROZEN_HASHES
+    for name, expected in FROZEN_HASHES.items():
+        assert bcg.sha256_file(bcg.DEFAULT_OUTPUT_DIR / name) == expected
+    edge = dict(verified_by="none", origin="citation_matched", relation_type="CITES")
+    metrics = {"CITES": {"passed": True, "wilson_lower": .91}}
+    assert bcg.eligible_v2(edge, metrics)
+    assert not bcg.eligible_v2(edge, {})
+    assert not bcg.eligible_v2(dict(edge, origin="cooccurrence"), metrics)
+    assert bcg.eligible_v2(dict(edge, verified_by="human"), {})
+
+
+def test_no_v2_overwrite_of_v1():
+    assert bcg.main(["--version", "v2", "--output-dir", str(bcg.DEFAULT_OUTPUT_DIR),
+                     "--allow-overwrite"]) == 2

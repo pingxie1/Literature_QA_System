@@ -451,6 +451,76 @@ def write_curated(output_dir: Path, payload: dict, allow_overwrite: bool = False
     stable_write(output_dir / 'manifest.json', manifest)
     return {'output_dir': str(output_dir), 'manifest': manifest, 'business_hashes': {'entities.json': ent_hash, 'relations.json': rel_hash, 'review_item_resolutions.json': res_hash}}
 
+def eligible_v2(edge, metrics):
+    if edge["verified_by"] in {"agent", "human"}:
+        return True
+    metric = metrics.get(edge["relation_type"], {})
+    return (edge["verified_by"] == "none" and edge["origin"] in {"seed_structured", "citation_matched"}
+            and metric.get("passed") is True and metric.get("wilson_lower", 0) >= .85)
+
+
+def build_v2(full, precision):
+    from src.extraction.global_registry import validate_global_index
+
+    stats = load_json(precision)
+    if stats.get("pending") != 0:
+        raise CuratedBuildError("A3 仍有未确认的争议")
+    files = sorted(full.glob("P???_graph.json"))
+    docs = [load_json(path) for path in files]
+    index_path = full / "global_index.json"
+    index = load_json(index_path)
+    if not docs:
+        raise CuratedBuildError("没有逐篇产物")
+    validate_global_index(index, docs, load_json(ROOT / "data/graph/aliases/global_registry.json"))
+    groups = {g["global_id"]: g for g in index}
+    entities, relations, resolutions = [], [], []
+    for doc in docs:
+        pid = doc["paper_id"]
+        allowed = {e["entity_id"]: e for e in doc["entities"] if not e.get("unmatched_reference")}
+        used = set()
+        for r in doc["relations"]:
+            ends = {r["source_entity_id"], r["target_entity_id"]}
+            if ends <= allowed.keys() and eligible_v2(r, stats["relations"]):
+                used.update(ends)
+                relations.append(dict(r, paper_id=pid))
+        for eid, e in allowed.items():
+            if eid in used:
+                group = groups[e["global_id"]]
+                entities.append(dict(e, paper_id=pid, global_name=group["canonical_name"],
+                                     global_aliases=group["aliases"]))
+        table_path = ROOT / "data/graph/aliases/v2" / (pid + ".json")
+        table = load_json(table_path)
+        for key, decision in table.get("review_decisions", {}).items():
+            resolutions.append(dict(decision, paper_id=pid, row_id=key))
+        for pos, item in table["citations"].items():
+            if item.get("verified_by") == "human" and item["decision"] == "NOT_CITED":
+                resolutions.append(dict(item, paper_id=pid, position=int(pos)))
+    return dict(entities=entities, relations=relations, review_item_resolutions=resolutions,
+                input_hashes={p.name: sha256_file(p) for p in [*files, index_path, precision]},
+                stats=dict(entities=len(entities), relations=len(relations),
+                           types=dict(Counter(r["relation_type"] for r in relations))))
+
+
+def write_v2(args):
+    if args.output_dir.resolve() == DEFAULT_OUTPUT_DIR.resolve():
+        raise CuratedBuildError("禁止覆盖 v1")
+    payload = build_v2(args.full_dir, args.precision)
+    if not args.dry_run:
+        out = args.output_dir
+        if not args.allow_overwrite and any((out / f).exists() for f in ALL_FILES):
+            raise CuratedBuildError("v2 输出目录已有文件")
+        out.mkdir(parents=True, exist_ok=True)
+        outputs = {}
+        for name in BUSINESS_FILES:
+            values = payload[Path(name).stem]
+            outputs[name] = dict(count=len(values), sha256=stable_write(out / name, values))
+        stable_write(out / "manifest.json", dict(schema_version="curated_graph_v2", dataset_version="v2",
+                                                 inputs=payload["input_hashes"], output_files=outputs,
+                                                 stats=payload["stats"]))
+    print(json.dumps(payload["stats"], ensure_ascii=False))
+    return 0
+
+
 def build_and_write(args: argparse.Namespace) -> int:
     payload = build_curated(
         decisions_path=args.decisions,
@@ -474,7 +544,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument('--manifest', type=Path, default=DEFAULT_MANIFEST)
     p.add_argument('--shadow-dir', type=Path, default=DEFAULT_SHADOW_DIR)
     p.add_argument('--review-report', type=Path, default=DEFAULT_REVIEW_REPORT)
-    p.add_argument('--output-dir', type=Path, default=DEFAULT_OUTPUT_DIR)
+    p.add_argument('--version', choices=['v1', 'v2'], default='v1')
+    p.add_argument('--full-dir', type=Path, default=ROOT / 'data/graph/v2/full')
+    p.add_argument('--precision', type=Path, default=ROOT / 'storage/logs/kg_v3_precision.json')
+    p.add_argument('--output-dir', type=Path)
     p.add_argument('--dry-run', action='store_true')
     p.add_argument('--validate-only', action='store_true')
     p.add_argument('--allow-overwrite', action='store_true', help='Permit replacing existing curated outputs (default: refuse)')
@@ -482,7 +555,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_arg_parser().parse_args(argv)
+    args.output_dir = args.output_dir or DEFAULT_OUTPUT_DIR.with_name(args.version)
     try:
+        if args.version == "v2":
+            if args.validate_only:
+                from src.knowledge_graph.curated_import import load_curated_bundle, summarize_bundle
+                print(json.dumps(summarize_bundle(load_curated_bundle(args.output_dir, dataset_id="curated_v2"))))
+                return 0
+            return write_v2(args)
         if args.validate_only:
             info = validate_curated_dir(args.output_dir)
             print(json.dumps({'ok': True, 'validate_only': True, **info}, ensure_ascii=False, indent=2))
