@@ -1,6 +1,9 @@
 {
   "approved": true,
   "aliases": {
+    "Paper": {
+      "r3reinforcedreaderrankerforopendomainquestionanswering": "R3: Reinforced ranker-reader for open-domain question answering"
+    },
     "Method": {
       "gpt35turbo1106": "GPT-3.5 Turbo",
       "gpt35turbo16k": "GPT-3.5 Turbo",
@@ -124,6 +127,10 @@
     }
   },
   "keep_separate": [
+    [
+      "msmarcoahumangeneratedmachinereadingcomprehensiondataset",
+      "msmarcoahumangeneratedmachinereadingcomprehensiondataset2018"
+    ],
     [
       "complexwebquestions",
       "webquestions"

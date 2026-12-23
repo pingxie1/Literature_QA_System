@@ -7,6 +7,8 @@ import re
 from src.extraction.alias import normalized_key
 
 CONCEPTS = {"Method", "Dataset", "Metric", "Task"}
+# 引文样式中逗号后的出版年可能带同年文献后缀。保留标题中的日期、会议届次和模型版本。
+_CITATION_YEAR = re.compile(r"[,，]\s*(?:19|20)\d{2}[a-z]?\.?\s*$", re.IGNORECASE)
 
 
 def _distance(left, right):
@@ -36,6 +38,13 @@ def canonical(kind, name, registry):
     key = normalized_key(name)
     if not key:
         raise ValueError(f"R15 空规范名 {name!r}")
+    if kind == "Paper":
+        title = _CITATION_YEAR.sub("", name).rstrip()
+        if title != name:
+            clean_key = normalized_key(title)
+            if clean_key and not any({key, clean_key} == set(pair)
+                                     for pair in registry.get("keep_separate", [])):
+                key, name = clean_key, title
     if not registry.get("approved"):
         return key, name, ""
     alias = registry.get("aliases", {}).get(kind, {}).get(key)
@@ -63,9 +72,13 @@ def build_global_index(docs, registry):
             if kind == "Dataset" and registry.get("approved"):
                 variant = registry.get("paper_variants", {}).get(pid, {}).get(key, variant)
             if kind == "Paper":
-                target = e.get("cited_corpus_paper_id") or by_title.get(key)
+                # 精确命中的语料题名优先于清理后的匹配，逐篇名称与书目证据保持原样。
+                target = (e.get("cited_corpus_paper_id") or by_title.get(normalized_key(name))
+                          or by_title.get(key))
                 if not e.get("external"):
                     target = pid
+                elif target and target != pid:
+                    e["cited_corpus_paper_id"] = target
                 if target:
                     key, label = target, titles[target]
                 else:

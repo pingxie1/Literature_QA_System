@@ -91,3 +91,66 @@ def test_r15_blocklist(pair):
     cfg["variants"]["Dataset"] = {}
     with pytest.raises(ValueError, match="禁止归并"):
         validate_global_index(build_global_index(docs, cfg), docs, cfg)
+
+
+@pytest.mark.parametrize("title,year", [
+    ("RoBERTa: A robustly optimized BERT pretraining approach", "2019"),
+    ("Llama 2: Open foundation and fine-tuned chat models", "2023"),
+    ("GPT-4 technical report", "2024"),
+    ("WebGPT: Browser-assisted question-answering with human feedback", "2021"),
+    ("KnowGPT: Knowledge graph based prompting for large language models", "2024"),
+    ("You only need one model for open-domain question answering", "2021a."),
+])
+def test_reference_year_preserves_evidence_and_unadorned_id(title, year):
+    docs = corpus()
+    raw = f"{title}, {year}"
+    for doc, name in zip(docs, [raw, title]):
+        doc["entities"].append(dict(entity_id=doc["paper_id"] + "_CITED001", entity_type="Paper",
+                                    canonical_name=name, external=True, evidence=[{"evidence_text": name}]))
+    before = deepcopy(docs)
+    index = build_global_index(docs, registry())
+    validate_global_index(index, docs, registry())
+    group, = [g for g in index if g["global_id"].startswith("G_PAPER_EXT_")]
+    assert group["canonical_name"] == title
+    assert group["aliases"] == [raw]
+    assert group["papers"] == ["P001", "P002"]
+    expected = build_global_index(before[1:], registry())
+    assert any(g["global_id"] == group["global_id"] for g in expected)
+    assert docs[0]["entities"][-1]["canonical_name"] == raw
+    assert docs[0]["entities"][-1]["evidence"] == before[0]["entities"][-1]["evidence"]
+    assert build_global_index(docs, registry()) == index
+
+
+def test_paper_alias_only_for_reviewed_r3_title():
+    cfg = registry()
+    wrong = "R3: Reinforced reader-ranker for open-domain question answering"
+    right = wrong.replace("reader-ranker", "ranker-reader")
+    assert canonical("Paper", wrong + ", 2018", cfg) == canonical("Paper", right, cfg)
+    assert canonical("Paper", wrong, dict(cfg, approved=False))[1] == wrong
+    assert canonical("Paper", "Another reader-ranker", cfg)[1] == "Another reader-ranker"
+
+
+def test_explicit_corpus_id_then_exact_then_clean_title():
+    docs = corpus()
+    for i, name in enumerate(["Study 1, 2020", "Study 2, 2021"], 1):
+        docs[1]["entities"].append(dict(entity_id=f"P002_CITED00{i}", entity_type="Paper",
+                                        external=True, canonical_name=name))
+    docs[1]["entities"][-1]["cited_corpus_paper_id"] = "P001"
+    build_global_index(docs, registry())
+    assert all(e["global_id"] == "G_PAPER_P001" and e["cited_corpus_paper_id"] == "P001"
+               for e in docs[1]["entities"][-2:])
+    docs = corpus()
+    docs[1]["paper_title"] = docs[1]["entities"][0]["canonical_name"] = "Study 1, 2020"
+    docs[0]["entities"].append(dict(entity_id="P001_CITED001", entity_type="Paper",
+                                    external=True, canonical_name="Study 1, 2020"))
+    build_global_index(docs, registry())
+    assert docs[0]["entities"][-1]["global_id"] == "G_PAPER_P002"
+
+
+@pytest.mark.parametrize("kind,name", [
+    ("Paper", "SemEval 2020"), ("Paper", "Workshop (2022)"), ("Paper", "Forecast, 2024 edition"),
+    ("Paper", "GPT-4"), ("Paper", "MS MARCO: A human generated machine reading comprehension dataset, 2018"),
+    ("Method", "System, 2020"), ("Dataset", "Snapshot, 2019"),
+])
+def test_year_cleanup_boundaries(kind, name):
+    assert canonical(kind, name, registry())[1] == name
