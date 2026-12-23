@@ -977,6 +977,8 @@ def _note_fix(
 def _r5_enums(
     report: ValidationReport, entities: list[dict], relations: list[dict]
 ) -> None:
+    from src.extraction.merge import BASE_LEVEL, VERIFIERS
+
     # 迭代快照：entity_type 非法会移除当前实体，直接迭代原列表会跳过下一个
     for entity in list(entities):
         entity_id = entity.get("entity_id")
@@ -1017,6 +1019,11 @@ def _r5_enums(
     for relation in relations:
         relation_id = relation.get("relation_id")
         relation_type = relation.get("relation_type")
+        if "origin" in relation or "verified_by" in relation:
+            for field, allowed in (("origin", BASE_LEVEL), ("verified_by", VERIFIERS)):
+                if relation.get(field) not in allowed:
+                    report.issues.append(Issue("R5", LEVEL_ERROR, "bad_provenance",
+                                               f"非法 {field}={relation.get(field)!r}", relation_id))
         if "confidence" in relation:
             value = relation.get("confidence")
             if value is not None and value not in CONFIDENCES:

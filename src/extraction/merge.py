@@ -3,7 +3,7 @@
 合并不是简单拼接，有两件必须做的事：
 
 1. **重编号**。A 通道的关系是 ``{pid}_R001…``，C 通道也从 ``R001`` 开始；
-   ``review_items`` 同样。直接拼接会出现同 id 的两条关系，而 R1–R13 不查 id 唯一性，
+   ``review_items`` 同样。直接拼接会出现同 id 的两条关系，而 R1–R15 不查 id 唯一性，
    错会被静默带进下游。这里统一按「A 在前、C 在后」重排。
 2. **重算 ``extraction_summary``**。两个通道各写一份计数，合并后必须按实际条数重建，
    否则 R6 会判不一致（它会把记录值改成实际值并记 warning）。
@@ -27,6 +27,15 @@ def _count(items: list[dict], key: str) -> dict[str, int]:
     return counted
 
 
+BASE_LEVEL = {"seed_structured": 2, "agent_judged": 1, "citation_matched": 1, "cooccurrence": 0}
+VERIFIERS = ("none", "agent", "human")
+
+
+def confidence(origin, verified_by):
+    level = BASE_LEVEL[origin] + VERIFIERS.index(verified_by)
+    return ("low", "medium", "high")[min(2, level)]
+
+
 def merge_channels(paper_id: str, seed, cites) -> dict:
     """``SeedResult`` + ``CitesResult`` → 图谱 dict（与语料库产物同形）。"""
 
@@ -39,6 +48,9 @@ def merge_channels(paper_id: str, seed, cites) -> dict:
             list(seed.doc["relations"]) + list(cites.relations), start=1
         )
     ]
+    for relation in relations:
+        if "origin" in relation:
+            relation["confidence"] = confidence(relation["origin"], relation["verified_by"])
     reviews = [
         {**item, "item_id": f"{paper_id}_REV{seq:03d}"}
         for seq, item in enumerate(

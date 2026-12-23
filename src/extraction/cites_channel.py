@@ -529,6 +529,9 @@ def build_cites(
             )
             continue
 
+        # K1 的 decision 来自已签署工作表的 human_decision。
+        human = (correction.get("k1_id") or correction.get("verified_by") == "human"
+                 or correction.get("decided_by") == "human")
         relation_seq += 1
         result.relations.append(
             {
@@ -536,6 +539,9 @@ def build_cites(
                 "source_entity_id": f"{paper_id}_PAPER",
                 "target_entity_id": entity_id,
                 "relation_type": "CITES",
+                "origin": "citation_matched",
+                "verified_by": "human" if human else "agent" if correction else "none",
+                "basis": correction.get("basis", ""),
                 "evidence": [evidence_body, *reference_parts],
                 "confidence": "high",
             }
@@ -568,6 +574,7 @@ def build_cites(
                 entity_ids=[],
                 suggestion="人工比对标题与作者列表后补建 CITES。",
                 details={
+                    "surface": mark.surface,
                     "surname": key[0],
                     "year": key[1],
                     "suffix": key[2],
@@ -593,6 +600,7 @@ def build_cites(
                     suggestion="核对 References 的 [n] 编号是否连续且唯一。",
                     details={
                         "numbers": sorted(unresolved_number)[:40],
+                        "surfaces": sorted({m.surface for m in unresolved_number.values()}),
                         "problems": number_problems,
                     },
                 )

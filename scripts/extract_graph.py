@@ -126,6 +126,8 @@ def main():
     totals["papers"] = len(rows)
     totals["cites_19"] = sum(row["types"].get("CITES", 0) for row in rows if row["paper_id"] != "P020")
     result = dict(chunks_version=args.chunks_version, totals=totals, papers=rows)
+    for field in ("confidence", "verified_by", "origin"):
+        result[field + "_counts"] = dict(Counter(r[field] for doc in docs for r in doc["relations"]))
     if "P001" in ids:
         result["p001"] = compare(docs[0], read(BASELINE))
         result["baseline_sha256"] = hashlib.sha256(BASELINE.read_bytes()).hexdigest()

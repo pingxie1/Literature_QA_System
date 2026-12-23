@@ -494,7 +494,11 @@ def test_validate_cli_supports_paper_filter(tmp_path):
     assert report["entities"] == 59 + 95
     assert report["relations"] == 58 + 87
     assert report["error_count"] == 0
-    assert report["warning_count"] == 0
+    # 冻结 P003 有七条未标记的孤立书目，R14 只能报告，不能回写 shadow。
+    assert report["warning_count"] == 7
+    assert [(w["rule"], w["target_id"]) for row in report["rows"] for w in row["warnings"]] == [
+        ("R14", f"P003_CITED{i:03d}") for i in (7, 9, 14, 17, 22, 26, 37)
+    ]
 
 
 @_NEEDS_SHADOW

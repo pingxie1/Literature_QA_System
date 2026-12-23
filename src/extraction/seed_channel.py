@@ -400,8 +400,12 @@ def _relation(
     relation_type: str,
     target_id: str,
     evidence: dict,
+    origin: str = "seed_structured",
+    verified_by: str = "none",
 ) -> dict:
     return {
+        "origin": origin,
+        "verified_by": verified_by,
         "relation_id": f"{paper_id}_R{seq:03d}",
         "source_entity_id": source_id,
         "target_entity_id": target_id,
@@ -668,6 +672,9 @@ def build_reviewed_seed(extraction, table, blocks):
             ev["source_location"] = "抽取产物 " + source
         return ev
 
+    def verifier(row):
+        return "human" if "human" in (row["decided_by"], row.get("verified_by")) else "agent"
+
     def add(kind, name, aliases, quote, field, relation, **attrs):
         counts[kind] += 1
         eid = f"{pid}_{prefixes[kind]}{counts[kind]:03d}"
@@ -680,7 +687,8 @@ def build_reviewed_seed(extraction, table, blocks):
                 entity[key] = attrs.pop(key)
         entities.append(entity)
         if relation:
-            edge = _relation(pid, len(relations)+1, root, relation, eid, ev.copy())
+            edge = _relation(pid, len(relations)+1, root, relation, eid, ev.copy(),
+                             attrs.pop("edge_origin", "seed_structured"), attrs.pop("verified_by", "none"))
             edge.update(attrs)
             relations.append(edge)
 
@@ -711,7 +719,9 @@ def build_reviewed_seed(extraction, table, blocks):
         attrs = {k: row[k] for k in ("origin", "basis", "decided_by", "role", "method_category",
                                      "metric_category", "confirmed_contribution") if k in row}
         add(row["entity_type"], row["canonical_name"], row["aliases"], row["quote"],
-            row.get("evidence_source", row["source_field"]), row["relation_type"], **attrs)
+            row.get("evidence_source", row["source_field"]), row["relation_type"],
+            edge_origin="agent_judged" if row["source_field"] == "body" else "seed_structured",
+            verified_by=verifier(row), **attrs)
 
     methods = [e for e in entities if e["entity_type"] == "Method"]
     tasks = [e for e in entities if e["entity_type"] == "Task" and e["origin"] != "surveyed_only"]
@@ -724,7 +734,8 @@ def build_reviewed_seed(extraction, table, blocks):
         if row["decision"] == "REJECTED":
             continue
         evs = [evidence(q, "body") for q in row["quotes"]]
-        edge = _relation(pid, len(relations)+1, mid, "APPLIED_TO", tid, evs[0])
+        edge = _relation(pid, len(relations)+1, mid, "APPLIED_TO", tid, evs[0],
+                         "agent_judged", verifier(row))
         edge.update(evidence=evs, basis=row["basis"], decided_by=row["decided_by"])
         relations.append(edge)
         linked.add(tid)
@@ -738,7 +749,8 @@ def build_reviewed_seed(extraction, table, blocks):
                                        description=quote, entity_ids=[mid, tid],
                                        suggestion="核对新增共现候选。", details={}))
                 continue
-            relations.append(_relation(pid, len(relations)+1, mid, "APPLIED_TO", tid, evidence(quote, "body")))
+            relations.append(_relation(pid, len(relations)+1, mid, "APPLIED_TO", tid, evidence(quote, "body"),
+                                       "cooccurrence", "none"))
             linked.add(tid)
         for task in tasks:
             if task["entity_id"] not in linked:
