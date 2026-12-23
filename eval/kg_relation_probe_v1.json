@@ -1,0 +1,599 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "KG01",
+      "category": "method",
+      "question": "P001 提出了什么稠密检索方法？",
+      "relation": "PROPOSES",
+      "papers": [
+        "P001"
+      ],
+      "required": [
+        [
+          "DPR",
+          "Dense Passage Retrieval"
+        ]
+      ]
+    },
+    {
+      "id": "KG02",
+      "category": "method",
+      "question": "P003 用了什么社区发现方法？",
+      "relation": "USES",
+      "papers": [
+        "P003"
+      ],
+      "required": [
+        [
+          "Leiden"
+        ]
+      ]
+    },
+    {
+      "id": "KG03",
+      "category": "method",
+      "question": "P005 使用了什么重排模型？",
+      "relation": "USES",
+      "papers": [
+        "P005"
+      ],
+      "required": [
+        [
+          "bge-reranker-large"
+        ]
+      ]
+    },
+    {
+      "id": "KG04",
+      "category": "method",
+      "question": "P009 提出了什么融合方法？",
+      "relation": "PROPOSES",
+      "papers": [
+        "P009"
+      ],
+      "required": [
+        [
+          "Fusion-in-Decoder",
+          "FiD"
+        ]
+      ]
+    },
+    {
+      "id": "KG05",
+      "category": "method",
+      "question": "P015 提出了什么框架？",
+      "relation": "PROPOSES",
+      "papers": [
+        "P015"
+      ],
+      "required": [
+        [
+          "PullNet"
+        ]
+      ]
+    },
+    {
+      "id": "KG06",
+      "category": "method",
+      "question": "P019 提出了什么问答模型？",
+      "relation": "PROPOSES",
+      "papers": [
+        "P019"
+      ],
+      "required": [
+        [
+          "QA-GNN"
+        ]
+      ]
+    },
+    {
+      "id": "KG07",
+      "category": "dataset",
+      "question": "P001 使用了哪些数据集？请列出开放域自然问题数据集的名称。",
+      "relation": "USES_DATASET",
+      "papers": [
+        "P001"
+      ],
+      "required": [
+        [
+          "Natural Questions",
+          "NQ"
+        ],
+        [
+          "open",
+          "开放域"
+        ]
+      ]
+    },
+    {
+      "id": "KG08",
+      "category": "dataset",
+      "question": "P003 采用了哪个播客数据集？",
+      "relation": "USES_DATASET",
+      "papers": [
+        "P003"
+      ],
+      "required": [
+        [
+          "Behind the Tech"
+        ]
+      ]
+    },
+    {
+      "id": "KG09",
+      "category": "dataset",
+      "question": "P004 使用的多跳问答数据集里，名称以数字开头的是哪个？",
+      "relation": "USES_DATASET",
+      "papers": [
+        "P004"
+      ],
+      "required": [
+        [
+          "2WikiMultiHopQA"
+        ]
+      ]
+    },
+    {
+      "id": "KG10",
+      "category": "dataset",
+      "question": "P011 用了哪个基于知识图谱的多跳问答数据集？",
+      "relation": "USES_DATASET",
+      "papers": [
+        "P011"
+      ],
+      "required": [
+        [
+          "WebQSP"
+        ]
+      ]
+    },
+    {
+      "id": "KG11",
+      "category": "dataset",
+      "question": "P015 用了哪个电影问答数据集？",
+      "relation": "USES_DATASET",
+      "papers": [
+        "P015"
+      ],
+      "required": [
+        [
+          "MetaQA"
+        ]
+      ]
+    },
+    {
+      "id": "KG12",
+      "category": "dataset",
+      "question": "P020 构建文献库采用了哪个论文数据集和版本？",
+      "relation": "USES_DATASET",
+      "papers": [
+        "P020"
+      ],
+      "required": [
+        [
+          "peS2o"
+        ],
+        [
+          "v3"
+        ]
+      ]
+    },
+    {
+      "id": "KG13",
+      "category": "metric",
+      "question": "P001 用什么指标评测答案的精确匹配？",
+      "relation": "EVALUATES_WITH",
+      "papers": [
+        "P001"
+      ],
+      "required": [
+        [
+          "Exact Match",
+          "EM",
+          "精确匹配"
+        ]
+      ]
+    },
+    {
+      "id": "KG14",
+      "category": "metric",
+      "question": "P006 使用的前五项检索指标是什么？",
+      "relation": "EVALUATES_WITH",
+      "papers": [
+        "P006"
+      ],
+      "required": [
+        [
+          "Recall@5",
+          "Recall at 5",
+          "前五"
+        ]
+      ]
+    },
+    {
+      "id": "KG15",
+      "category": "metric",
+      "question": "P010 评估检索压缩时用的召回指标是什么？",
+      "relation": "EVALUATES_WITH",
+      "papers": [
+        "P010"
+      ],
+      "required": [
+        [
+          "Recall@50",
+          "Recall at 50"
+        ]
+      ]
+    },
+    {
+      "id": "KG16",
+      "category": "metric",
+      "question": "P012 报告了哪两个命中率指标？",
+      "relation": "EVALUATES_WITH",
+      "papers": [
+        "P012"
+      ],
+      "required": [
+        [
+          "Hit@1",
+          "Hits@1"
+        ],
+        [
+          "Hit@5",
+          "Hits@5"
+        ]
+      ]
+    },
+    {
+      "id": "KG17",
+      "category": "metric",
+      "question": "P013 用什么指标评测排序相关性？",
+      "relation": "EVALUATES_WITH",
+      "papers": [
+        "P013"
+      ],
+      "required": [
+        [
+          "Kendall",
+          "肯德尔"
+        ]
+      ]
+    },
+    {
+      "id": "KG18",
+      "category": "metric",
+      "question": "P020 的引用质量指标是什么？",
+      "relation": "EVALUATES_WITH",
+      "papers": [
+        "P020"
+      ],
+      "required": [
+        [
+          "Citation Accuracy",
+          "引用准确率"
+        ]
+      ]
+    },
+    {
+      "id": "KG19",
+      "category": "task",
+      "question": "P003 的 GraphRAG 用于什么任务？",
+      "relation": "APPLIED_TO",
+      "papers": [
+        "P003"
+      ],
+      "required": [
+        [
+          "Global Sensemaking",
+          "全局理解",
+          "全局意义"
+        ]
+      ]
+    },
+    {
+      "id": "KG20",
+      "category": "task",
+      "question": "P005 的 KG²RAG 用于什么任务？",
+      "relation": "APPLIED_TO",
+      "papers": [
+        "P005"
+      ],
+      "required": [
+        [
+          "Response Generation",
+          "回答生成",
+          "响应生成"
+        ]
+      ]
+    },
+    {
+      "id": "KG21",
+      "category": "task",
+      "question": "P012 的 BM25 用于什么任务？",
+      "relation": "APPLIED_TO",
+      "papers": [
+        "P012"
+      ],
+      "required": [
+        [
+          "Semi-structured Retrieval",
+          "半结构化检索"
+        ]
+      ]
+    },
+    {
+      "id": "KG22",
+      "category": "task",
+      "question": "P015 的 PullNet 用于什么任务？",
+      "relation": "APPLIED_TO",
+      "papers": [
+        "P015"
+      ],
+      "required": [
+        [
+          "Open Domain Question Answering",
+          "开放域问答"
+        ]
+      ]
+    },
+    {
+      "id": "KG23",
+      "category": "task",
+      "question": "P019 的 QA-GNN 用于哪些任务？",
+      "relation": "APPLIED_TO",
+      "papers": [
+        "P019"
+      ],
+      "required": [
+        [
+          "Commonsense",
+          "常识"
+        ],
+        [
+          "Science",
+          "科学"
+        ]
+      ]
+    },
+    {
+      "id": "KG24",
+      "category": "cross",
+      "question": "哪些论文用了 NQ？请列出论文编号和设置。",
+      "relation": "USES_DATASET",
+      "papers": [
+        "P001",
+        "P002",
+        "P006",
+        "P009",
+        "P010"
+      ],
+      "required": [
+        [
+          "Natural Questions",
+          "NQ"
+        ],
+        [
+          "open",
+          "开放域"
+        ]
+      ]
+    },
+    {
+      "id": "KG25",
+      "category": "cross",
+      "question": "哪些论文用了 WebQSP？请列出编号和具体子集。",
+      "relation": "USES_DATASET",
+      "papers": [
+        "P011",
+        "P014",
+        "P015",
+        "P016"
+      ],
+      "required": [
+        [
+          "WebQSP"
+        ]
+      ]
+    },
+    {
+      "id": "KG26",
+      "category": "cross",
+      "question": "哪些论文用过 FAISS？列出编号。",
+      "relation": "USES",
+      "papers": [
+        "P001",
+        "P002",
+        "P009",
+        "P013"
+      ],
+      "required": [
+        [
+          "FAISS"
+        ]
+      ]
+    },
+    {
+      "id": "KG27",
+      "category": "cross",
+      "question": "哪些论文使用了 MuSiQue 数据集？列出编号。",
+      "relation": "USES_DATASET",
+      "papers": [
+        "P004",
+        "P005"
+      ],
+      "required": [
+        [
+          "MuSiQue"
+        ]
+      ]
+    },
+    {
+      "id": "KG28",
+      "category": "cross",
+      "question": "哪些论文采用了 Lucene？列出编号。",
+      "relation": "USES",
+      "papers": [
+        "P014",
+        "P015"
+      ],
+      "required": [
+        [
+          "Lucene"
+        ]
+      ]
+    },
+    {
+      "id": "KG29",
+      "category": "cross",
+      "question": "哪些论文用了 HotpotQA 数据集？列出编号。",
+      "relation": "USES_DATASET",
+      "papers": [
+        "P003",
+        "P004",
+        "P005"
+      ],
+      "required": [
+        [
+          "HotpotQA"
+        ]
+      ]
+    },
+    {
+      "id": "KG30",
+      "category": "cross",
+      "question": "哪些论文用了 Contriever？列出编号和变体。",
+      "relation": "USES",
+      "papers": [
+        "P004",
+        "P007",
+        "P010",
+        "P020"
+      ],
+      "required": [
+        [
+          "Contriever"
+        ],
+        [
+          "MS MARCO"
+        ]
+      ]
+    },
+    {
+      "id": "KG31",
+      "category": "cross",
+      "question": "哪些论文采用了 Training Time per Epoch 指标？列出编号。",
+      "relation": "EVALUATES_WITH",
+      "papers": [
+        "P011",
+        "P015"
+      ],
+      "required": [
+        [
+          "epoch",
+          "每轮"
+        ]
+      ]
+    },
+    {
+      "id": "KG32",
+      "category": "role",
+      "question": "DPR 是 P002 提出的吗？",
+      "relation": "USES",
+      "papers": [
+        "P002"
+      ],
+      "required": [
+        [
+          "DPR",
+          "Dense Passage Retrieval"
+        ],
+        [
+          "使用",
+          "采用",
+          "已有",
+          "沿用"
+        ]
+      ]
+    },
+    {
+      "id": "KG33",
+      "category": "role",
+      "question": "P001 是提出还是使用 DPR？",
+      "relation": "PROPOSES",
+      "papers": [
+        "P001"
+      ],
+      "required": [
+        [
+          "DPR",
+          "Dense Passage Retrieval"
+        ],
+        [
+          "提出",
+          "引入"
+        ]
+      ]
+    },
+    {
+      "id": "KG34",
+      "category": "role",
+      "question": "GraphRAG 是 P005 提出的吗？",
+      "relation": "USES",
+      "papers": [
+        "P005"
+      ],
+      "required": [
+        [
+          "GraphRAG"
+        ],
+        [
+          "基线",
+          "使用",
+          "对照",
+          "比较",
+          "已有"
+        ]
+      ]
+    },
+    {
+      "id": "KG35",
+      "category": "role",
+      "question": "P003 是提出还是使用 GraphRAG？",
+      "relation": "PROPOSES",
+      "papers": [
+        "P003"
+      ],
+      "required": [
+        [
+          "GraphRAG"
+        ],
+        [
+          "提出",
+          "引入"
+        ]
+      ]
+    },
+    {
+      "id": "KG36",
+      "category": "role",
+      "question": "GRAFT-Net 是 P015 提出的吗？",
+      "relation": "USES",
+      "papers": [
+        "P015"
+      ],
+      "required": [
+        [
+          "GRAFT-Net"
+        ],
+        [
+          "使用",
+          "采用",
+          "沿用",
+          "已有",
+          "基线"
+        ]
+      ]
+    }
+  ]
+}

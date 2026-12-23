@@ -165,6 +165,8 @@ def graph_ranks(results: list[Any]) -> list[dict]:
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--relation-probe", action="store_true")
+    p.add_argument("--with-answers", action="store_true", help="仅经授权使用外部问答")
     p.add_argument("--modes", default="A,B,C,D")
     p.add_argument("--scope", choices=["paper", "global"], default="paper")
     p.add_argument("--split", choices=["all", "dev", "heldout", "P002"], default="all")
@@ -1364,6 +1366,9 @@ def resume_fingerprint_gate(meta: dict, fp: dict) -> dict:
 
 def main() -> int:
     args = parse_args()
+    if getattr(args, 'relation_probe', False):
+        from kg_relation_probe import run
+        return run(args)
     root = Path(args.root) if args.root else (ROOT / 'storage' / 'logs' / 'k1_h_offline')
     # optional explicit output-dir maps to parent/run_id
     if args.output_dir and not args.run_id:

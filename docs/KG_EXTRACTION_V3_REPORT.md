@@ -71,3 +71,49 @@ python -X utf8 -m pytest -o addopts= -q --tb=short
 - 名称映射分为别名与变体。别名不额外制造版本，子集、规模和指定升级版保留 `variant`。逐篇实体保留原名，WebQSP 和 WebQuestionsSP 归到 WebQuestions 后显示 WebQSP。P001、P002 的正文均明确写出 open Natural Questions。
 - Llama 3.1 归到 Llama 3，GPT-4 Turbo 归到 GPT-4，GPT-4o 保持独立。P011 与 P015 的训练时间均按分钟每轮报告。
 - 在 71 对子串或编辑距离候选中，相似度只用于筛选。R15 对照人工确认的禁止归并名单，检查名称唯一性、成员类型和归属。结果见 `data/graph/v2/full/global_index.json`，候选见同目录 `global_candidates.json`。
+
+## 阶段 C 的导入与检索
+
+### 数据库验收
+
+本机 Neo4j 以 `curated_v2` 独立命名空间导入。逐篇图谱 2,441 个实体、2,454 条关系。投影层另有 276 个全局概念节点、368 条 INSTANCE_OF，数据库总计 2,717 个节点、2,822 条边。回读核对实体名称、投影归属、原始端点、版本和证据，冲突 0。v1 另行复验通过，仍为 81 个节点、71 条引用边。
+
+### 36 题检索对照
+
+固定 `v3_s30_pages_p020`，三组都使用 BM25 文本候选，按问题中明示的 P 编号限定范围，未提供编号的跨篇问题在全库检索。图谱组额外接入真实 Neo4j，以 RRF 合并排序。此对照隔离了图谱通道对文本检索的影响，未启用向量模型、重排模型或外部问答 API。
+
+| 设置 | Hit@5 | 前 5 条覆盖全部目标论文 | Hit@10 | 前 10 条覆盖全部目标论文 |
+| --- | ---: | ---: | ---: | ---: |
+| 不用图谱 | 17/36 | 11/36 | 18/36 | 15/36 |
+| Curated v1 | 17/36 | 11/36 | 18/36 | 15/36 |
+| Curated v2 | 35/36 | 32/36 | 36/36 | 36/36 |
+
+命中要求至少一篇目标论文的候选内容覆盖题目要求的名称或关键词，图谱证据另须关系类型相符。跨篇题按主要概念和目标论文编号计算，角色题在检索时检查名称，文本候选未独立判定提出或使用。命中不代表回答正确。
+
+初测 v2 的 Hit@10 为 35/36，KG18 误将引用质量指标路由为查书目。修正后使用同一批开发题复测，属于开发集结果。前 5 条仍漏掉 KG12 的 peS2o v3，KG24、KG25、KG26 只覆盖部分目标论文。建议在需要列全论文时使用更高的检索条数。
+
+### 跨篇检索实例
+
+| 问题 | 前 10 条结果覆盖的论文 | 结果应保留的信息 |
+| --- | --- | --- |
+| 哪些论文用了 NQ | P001、P002、P006、P009、P010 | P001、P002、P006 显示 open 设置 |
+| 哪些论文用了 WebQSP | P011、P014、P015、P016 | WebQuestions 之下的 WebQSP 子集 |
+| DPR 是 P002 提出的吗 | P002 | USES 表示使用了 DPR，P001 才有对应 PROPOSES |
+
+### 本机启动与复验
+
+本次启动的是项目已有的 `litqa-local` 实例。下次启动前先检查 7687 端口，若实例已运行则直接复验。若实例已停止，双击 `E:\Neo4j\litqa-local-start.bat`，保留控制台窗口直到使用结束。浏览器入口为 [localhost:7474](http://localhost:7474/)。数据保存在数据库中，重启后无需重新导入。
+
+以下命令从项目根目录运行，只读取数据库。
+
+```powershell
+python -X utf8 scripts/build_curated_graph.py --version v2 --validate-only
+python -X utf8 scripts/import_curated_graph.py --version v2 --verify-only
+python -X utf8 scripts/import_curated_graph.py --version v1 --verify-only
+python -X utf8 scripts/evaluate_kg_retrieval.py --relation-probe --top-k 5 --output-dir storage/logs/kg_v3_top5
+python -X utf8 scripts/evaluate_kg_retrieval.py --relation-probe --top-k 10
+```
+
+最终全量测试 818 项通过。全量重建 20 篇，0 错误、0 警告。冻结的 shadow、Curated v1、P001 外部基线和 ACTIVE 文件哈希均未变化。
+
+本轮授权截至真实库导入和检索。答案正确率尚未测量，未切换 ACTIVE，未执行上线后的 Gold 回归。默认运行配置仍保留原版本。
