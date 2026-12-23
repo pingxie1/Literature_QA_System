@@ -366,5 +366,14 @@
       "basis": "图变换阶段采用两种增广策略增强 KGA，在 KGQA 实验中检验。",
       "decided_by": "Agent"
     }
-  ]
+  ],
+  "review_decisions": {
+    "P016-d225a08e7794de": {
+      "issue": "正文引用 geva 2021 在参考文献中找不到对应条目。",
+      "verdict": "uncertain",
+      "human_verdict": "agree",
+      "note": "同意本条暂不连边，保留核对记录。",
+      "verified_by": "human"
+    }
+  }
 }

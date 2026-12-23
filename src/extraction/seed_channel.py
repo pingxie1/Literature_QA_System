@@ -702,7 +702,8 @@ def build_reviewed_seed(extraction, table, blocks):
         quote = quote or next((line for line in lines if name.casefold() in line.casefold()), None)
         if not quote:
             raise ValueError(f"{pid} 无法定位署名 {name}")
-        add("Author", name, [], quote, field, "AUTHORED_BY")
+        add("Author", name, [], quote, field, "AUTHORED_BY",
+            verified_by=table.get("authors", {}).get(name, {}).get("verified_by", "none"))
 
     excluded = []
     for row in table["entries"]:

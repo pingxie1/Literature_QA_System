@@ -282,8 +282,9 @@
     },
     "43": {
       "decision": "NOT_CITED",
-      "basis": "正文 MPT-7b-Instruct 与书目介绍的 MPT-30B 版本不同，无法确认对应关系",
-      "decided_by": "Agent"
+      "basis": "正文 7B 与书目 30B 不一致，保留书目，暂不连边。",
+      "decided_by": "Agent",
+      "verified_by": "human"
     }
   },
   "k1_fixes": [

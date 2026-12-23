@@ -559,5 +559,28 @@
       "method_category": "System_Architecture"
     }
   ],
-  "applied_to": []
+  "applied_to": [],
+  "review_decisions": {
+    "P017-6e286964af36d1": {
+      "issue": "正文数字引用 [16] 指向 [16]，但参考文献中没有该编号的条目。",
+      "verdict": "uncertain",
+      "human_verdict": "agree",
+      "note": "同意本条暂不连边，保留核对记录。",
+      "verified_by": "human"
+    },
+    "P017-1daf37817a126f": {
+      "issue": "正文数字引用 [28] 指向 [28]，但参考文献中没有该编号的条目。",
+      "verdict": "uncertain",
+      "human_verdict": "agree",
+      "note": "同意本条暂不连边，保留核对记录。",
+      "verified_by": "human"
+    },
+    "P017-d52b9d6c90ec16": {
+      "issue": "正文数字引用 $[17, 72, 84, 140, 144, 145, 213, 238]$ 指向 [84]，但参考文献中没有该编号的条目。",
+      "verdict": "uncertain",
+      "human_verdict": "agree",
+      "note": "同意本条暂不连边，保留核对记录。",
+      "verified_by": "human"
+    }
+  }
 }
