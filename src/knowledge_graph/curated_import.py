@@ -21,8 +21,11 @@ DEFAULT_INPUT_DIR = Path("data/graph/curated/v1")
 EXPECTED_ENTITY_COUNT = 81
 EXPECTED_RELATION_COUNT = 71
 FORBIDDEN_RELATION_IDS = frozenset({"P017_R026", "P017_R034"})
-ALLOWED_RELATION_TYPES = frozenset({"CITES"})
-ALLOWED_ENTITY_TYPES = frozenset({"Paper"})
+from src.extraction.validators import RELATION_SIGNATURE
+from src.schemas.entity import ENTITY_TYPES
+
+ALLOWED_RELATION_TYPES = {"v1": frozenset({"CITES"}), "v2": frozenset(RELATION_SIGNATURE)}
+ALLOWED_ENTITY_TYPES = {"v1": frozenset({"Paper"}), "v2": frozenset(ENTITY_TYPES)}
 
 FROZEN_HASHES = {
     "entities.json": "e6ec592d10c7efe2e63623ee2955fd69cb64ee2dc58bb865c05c789f165aa58b",
@@ -144,7 +147,14 @@ def load_curated_bundle(
         raise CuratedImportError("manifest.json 必须是对象")
 
     file_hashes = {name: sha256_file(input_dir / name) for name in required}
-    if require_frozen_hashes:
+    version = manifest.get("dataset_version", "v1")
+    if version not in ALLOWED_ENTITY_TYPES or (version == "v2") != (dataset_id == "curated_v2"):
+        raise CuratedImportError("数据集与版本不一致")
+    if version == "v2":
+        for name in required[:-1]:
+            if manifest.get("output_files", {}).get(name, {}).get("sha256") != file_hashes[name]:
+                raise CuratedImportError(f"manifest 哈希不符 {name}")
+    elif require_frozen_hashes:
         for name, expected in FROZEN_HASHES.items():
             actual = file_hashes[name]
             if actual != expected:
@@ -159,9 +169,20 @@ def load_curated_bundle(
                     f"manifest 声明哈希与文件不符: {name} declared={declared} actual={file_hashes[name]}"
                 )
 
-    entities = [_parse_entity(row, index) for index, row in enumerate(entities_raw)]
-    relations = [_parse_relation(row, index) for index, row in enumerate(relations_raw)]
+    entities = [_parse_entity(row, index, version) for index, row in enumerate(entities_raw)]
+    relations = [_parse_relation(row, index, version) for index, row in enumerate(relations_raw)]
     _validate_graph(entities, relations)
+    if version == "v2":
+        types = {e.entity_id: e.entity_type for e in entities}
+        for e in entities:
+            if e.raw.get("unmatched_reference") or not str(e.raw.get("global_id", "")).startswith(
+                    "G_" + e.entity_type.upper() + "_") or not e.raw.get("global_name"):
+                raise CuratedImportError(f"非法全局实体 {e.entity_id}")
+        for r in relations:
+            source, target = RELATION_SIGNATURE[r.relation_type]
+            targets = (target,) if isinstance(target, str) else target
+            if types[r.source_entity_id] != source or types[r.target_entity_id] not in targets:
+                raise CuratedImportError(f"非法关系端点 {r.relation_id}")
 
     return CuratedBundle(
         input_dir=input_dir,
@@ -174,7 +195,7 @@ def load_curated_bundle(
     )
 
 
-def _parse_entity(row: Any, index: int) -> CuratedEntityRecord:
+def _parse_entity(row: Any, index: int, version="v1") -> CuratedEntityRecord:
     if not isinstance(row, dict):
         raise CuratedImportError(f"entities[{index}] 不是对象")
     entity_id = str(row.get("entity_id") or "").strip()
@@ -182,7 +203,7 @@ def _parse_entity(row: Any, index: int) -> CuratedEntityRecord:
     canonical_name = str(row.get("canonical_name") or "").strip()
     if not entity_id or not entity_type or not canonical_name:
         raise CuratedImportError(f"entities[{index}] 缺少必要字段")
-    if entity_type not in ALLOWED_ENTITY_TYPES:
+    if entity_type not in ALLOWED_ENTITY_TYPES[version]:
         raise CuratedImportError(f"{entity_id}: 未授权实体类型 {entity_type}")
     aliases = [str(a) for a in (row.get("aliases") or [])]
     keys = row.get("name_resolution_review_keys") or []
@@ -208,7 +229,7 @@ def _parse_entity(row: Any, index: int) -> CuratedEntityRecord:
     )
 
 
-def _parse_relation(row: Any, index: int) -> CuratedRelationRecord:
+def _parse_relation(row: Any, index: int, version="v1") -> CuratedRelationRecord:
     if not isinstance(row, dict):
         raise CuratedImportError(f"relations[{index}] 不是对象")
     relation_id = str(row.get("relation_id") or "").strip()
@@ -218,9 +239,9 @@ def _parse_relation(row: Any, index: int) -> CuratedRelationRecord:
     paper_id = str(row.get("paper_id") or "").strip()
     if not relation_id or not relation_type or not source_id or not target_id or not paper_id:
         raise CuratedImportError(f"relations[{index}] 缺少必要字段")
-    if relation_id in FORBIDDEN_RELATION_IDS:
+    if version == "v1" and relation_id in FORBIDDEN_RELATION_IDS:
         raise CuratedImportError(f"禁止导入历史驳回关系: {relation_id}")
-    if relation_type not in ALLOWED_RELATION_TYPES:
+    if relation_type not in ALLOWED_RELATION_TYPES[version]:
         raise CuratedImportError(f"{relation_id}: 未授权关系类型 {relation_type}")
     decision = str(row.get("human_decision") or "").strip().upper()
     if decision and decision != "CONFIRMED":
@@ -298,7 +319,7 @@ def summarize_bundle(bundle: CuratedBundle) -> dict[str, Any]:
         "forbidden_present": sorted(
             rid
             for rid in FORBIDDEN_RELATION_IDS
-            if rid in {r.relation_id for r in bundle.relations}
+            if bundle.dataset_id != "curated_v2" and rid in {r.relation_id for r in bundle.relations}
         ),
     }
 
@@ -309,9 +330,12 @@ def to_matcher_entities(bundle: CuratedBundle) -> list[Entity]:
     return [
         Entity(
             entity_id=item.entity_id,
-            entity_type=EntityType.PAPER,
+            entity_type=EntityType(item.entity_type),
             canonical_name=item.canonical_name,
-            aliases=list(item.aliases),
+            aliases=(list(dict.fromkeys([*item.aliases, item.raw["global_name"],
+                                         *item.raw.get("global_aliases", []),
+                                         *(["WebQSP"] if item.raw.get("variant") == "WebQSP" else [])]))
+                     if bundle.dataset_id == "curated_v2" else list(item.aliases)),
         )
         for item in bundle.entities
     ]
@@ -330,7 +354,7 @@ def to_transport_models(
                 relation_id=item.relation_id,
                 source_id=item.source_entity_id,
                 target_id=item.target_entity_id,
-                relation_type=RelationType.CITES,
+                relation_type=RelationType(item.relation_type),
                 evidence=item.evidence_text,
                 paper_id=item.paper_id,
                 section=item.section,

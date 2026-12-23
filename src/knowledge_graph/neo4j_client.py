@@ -35,6 +35,8 @@ class Neo4jClient:
         self.dataset_id = dataset_id
         self._driver: Any = None
         self._mock = not uri or str(uri).startswith("mock:")
+        self.v2_nodes = {}
+        self.v2_edges = {}
         self._entities: dict[str, Entity] = {}
         self._relations: dict[str, Relation] = {}
         self._entity_meta: dict[str, dict[str, Any]] = {}
@@ -657,6 +659,24 @@ class Neo4jClient:
     def _execute_mock(self, query: str, parameters: dict) -> list[dict]:
         upper = query.upper()
         compact = upper.replace(" ", "")
+        if query.startswith("CYPHER 25 UNWIND $rows AS row ") and self.dataset_id == "curated_v2":
+            written = 0
+            for row in parameters["rows"]:
+                if row["dataset_id"] != self.dataset_id:
+                    raise GraphQueryError("跨数据集写入")
+                if "MERGE (n:KGInstance " in query:
+                    label = _require_label(row["entity_type"])
+                    self._mock_merge_entity(f"MERGE (n:{label} ", row)
+                    projected = row["group_id"] if "INSTANCE_OF" in query else None
+                    self.v2_nodes[row["entity_id"]] = dict(row, projected=projected)
+                elif "MERGE (source)-[r:" in query:
+                    if not self._mock_merge_relation(query, row):
+                        continue
+                    self.v2_edges[row["relation_id"]] = row
+                else:
+                    raise GraphQueryError("未知投影模板")
+                written += 1
+            return [{"written": written}]
         if "CREATECONSTRAINT" in compact:
             return []
         if "MERGE(N:" in compact and "ENTITY_ID" in compact:

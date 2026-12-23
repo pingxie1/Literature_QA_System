@@ -357,3 +357,39 @@ def test_forbidden_relations_not_in_real_bundle():
     ids = {r.relation_id for r in bundle.relations}
     assert "P017_R026" not in ids
     assert "P017_R034" not in ids
+
+
+def test_v2_whitelist_and_dataset_isolation():
+    from src.knowledge_graph.curated_import import _parse_entity, _parse_relation
+    bad = {"entity_id": "P001_D001", "canonical_name": "name", "entity_type": "Dataset"}
+    with pytest.raises(CuratedImportError):
+        _parse_entity(bad, 0)
+    assert _parse_entity(bad, 0, "v2").entity_type == "Dataset"
+    with pytest.raises(CuratedImportError):
+        _parse_entity(dict(bad, entity_type="Dataset) DELETE n"), 0, "v2")
+    with pytest.raises(CuratedImportError, match="未授权"):
+        _parse_relation(dict(relation_id="P001_R001", relation_type="INSTANCE_OF",
+                             source_entity_id="a", target_entity_id="b", paper_id="P001"), 0, "v2")
+    with pytest.raises(CuratedImportError, match="版本"):
+        load_curated_bundle(CURATED, dataset_id="curated_v2")
+
+
+def test_projection_round_trip_v2():
+    path = CURATED.with_name("v2")
+    if not (path / "manifest.json").exists():
+        pytest.skip("需要本地 v2 构建产物")
+    bundle = load_curated_bundle(path, dataset_id="curated_v2")
+    client = Neo4jClient(uri="mock://local", dataset_id=bundle.dataset_id)
+    client.connect()
+    for _ in range(2):
+        assert not detect_conflicts(client, bundle)
+        import_bundle(client, bundle)
+        assert verify_against_bundle(client, bundle)["ok"]
+    assert len(client.v2_nodes) == len(bundle.entities)
+    assert len(client.v2_edges) == len(bundle.relations)
+    assert len({e.entity_type for e in to_matcher_entities(bundle)}) == 6
+    assert len({r.relation_type for r in to_transport_models(bundle)[1]}) == 7
+    node = next(n for n in client.v2_nodes.values() if n["variant"] == "WebQSP")
+    assert node["projected"] == "G_DATASET_webquestions"
+    node["projected"] = None
+    assert not verify_against_bundle(client, bundle)["ok"]

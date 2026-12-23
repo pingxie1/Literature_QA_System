@@ -54,8 +54,9 @@ def _print_json(payload: dict[str, Any]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input-dir", default=str(DEFAULT_INPUT_DIR))
-    parser.add_argument("--dataset-id", default=DEFAULT_DATASET_ID)
+    parser.add_argument("--version", choices=("v1", "v2"), default="v1")
+    parser.add_argument("--input-dir")
+    parser.add_argument("--dataset-id")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--validate-only", action="store_true")
     parser.add_argument("--verify-only", action="store_true")
@@ -64,6 +65,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mock-uri", default=None)
     args = parser.parse_args(argv)
 
+    args.input_dir = args.input_dir or str(DEFAULT_INPUT_DIR.with_name(args.version))
+    args.dataset_id = args.dataset_id or ("curated_v2" if args.version == "v2" else DEFAULT_DATASET_ID)
     modes = [args.dry_run, args.validate_only, args.verify_only, args.execute]
     if sum(1 for m in modes if m) > 1:
         print("只能选择一种模式：--dry-run / --validate-only / --verify-only / --execute")

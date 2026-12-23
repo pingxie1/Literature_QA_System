@@ -1075,6 +1075,11 @@ def _bootstrap_graph(
             client.dataset_verified = False
             return entities, [], client
         try:
+            if dataset_id == "curated_v2":
+                from src.knowledge_graph.curated_v2 import check_projection
+                client.dataset_verified = check_projection(client, bundle)["ok"]
+                client.partial_load = not client.dataset_verified
+                return entities, [], client
             client.verify_dataset_integrity(
                 expected_entities=EXPECTED_ENTITY_COUNT,
                 expected_relations=EXPECTED_RELATION_COUNT,
