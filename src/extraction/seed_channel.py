@@ -696,7 +696,12 @@ def build_reviewed_seed(extraction, table, blocks):
             raise ValueError(f"{pid} 无法定位署名 {name}")
         add("Author", name, [], quote, field, "AUTHORED_BY")
 
+    excluded = []
     for row in table["entries"]:
+        if row.get("entity_type") == "Task" and row["origin"] == "surveyed_only":
+            excluded.append(dict(source_field=row["source_field"], canonical_name=row["canonical_name"],
+                                 reason="survey_scope"))
+            continue
         if not row.get("entity_type"):
             if row["origin"] == "uncertain":
                 reviews.append(_review(pid, len(reviews)+1, issue_type="proposes_or_uses",
@@ -711,9 +716,28 @@ def build_reviewed_seed(extraction, table, blocks):
     methods = [e for e in entities if e["entity_type"] == "Method"]
     tasks = [e for e in entities if e["entity_type"] == "Task" and e["origin"] != "surveyed_only"]
     settings = load_config().extraction.applied_to
+    by_name = {(e["entity_type"], e["canonical_name"]): e["entity_id"] for e in methods + tasks}
+    linked, decided = set(), set()
+    for row in table.get("applied_to", []):
+        mid, tid = by_name["Method", row["method"]], by_name["Task", row["task"]]
+        decided.add((mid, tid))
+        if row["decision"] == "REJECTED":
+            continue
+        evs = [evidence(q, "body") for q in row["quotes"]]
+        edge = _relation(pid, len(relations)+1, mid, "APPLIED_TO", tid, evs[0])
+        edge.update(evidence=evs, basis=row["basis"], decided_by=row["decided_by"])
+        relations.append(edge)
+        linked.add(tid)
+
     if settings.policy == "evidence_coupled":
-        linked = set()
         for mid, tid, quote in coupled_applied_to(methods, tasks, blocks, settings.window_chars):
+            if (mid, tid) in decided:
+                continue
+            if "applied_to" in table:
+                reviews.append(_review(pid, len(reviews)+1, issue_type="uncertain_relation",
+                                       description=quote, entity_ids=[mid, tid],
+                                       suggestion="核对新增共现候选。", details={}))
+                continue
             relations.append(_relation(pid, len(relations)+1, mid, "APPLIED_TO", tid, evidence(quote, "body")))
             linked.add(tid)
         for task in tasks:
@@ -725,7 +749,7 @@ def build_reviewed_seed(extraction, table, blocks):
                       used_items=len(paper["method"]["used_not_proposed"]),
                       proposes=sum(r["relation_type"] == "PROPOSES" for r in relations),
                       uses=sum(r["relation_type"] == "USES" for r in relations))
-    doc = dict(schema_version="2.0", paper_id=pid, paper_title=entities[0]["canonical_name"],
+    doc = dict(schema_version="2.0", scope_excluded=excluded, paper_id=pid, paper_title=entities[0]["canonical_name"],
                entities=entities, relations=relations, review_items=reviews,
                source_file={"markdown": f"{pid}_clean.md", "review_table": f"aliases/v2/{pid}.json"},
                extraction_summary=_summary(entities, relations, reviews, stats))

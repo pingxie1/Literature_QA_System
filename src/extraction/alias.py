@@ -588,6 +588,13 @@ def check_review_table(table: dict, pid: str, paper: dict) -> None:
 
     if table.get("version") != 2 or table["paper_id"] != pid or paper["paper_id"] != pid:
         raise ValueError(f"{pid} 核验表编号或版本错误")
+    def reviewed(row):
+        return (row.get("decided_by") in ("Agent", "human")
+                and row.get("verified_by", "agent") in ("agent", "human"))
+
+    def nonempty(value):
+        return isinstance(value, str) and bool(value.strip())
+
     expected = {}
     for field in ("method.proposed", "method.used_not_proposed", "datasets", "metrics", "task"):
         items = paper["method"][field.split(".")[1]] if field.startswith("method") else paper[field]
@@ -598,7 +605,7 @@ def check_review_table(table: dict, pid: str, paper: dict) -> None:
         field = e["source_field"]
         if field != "body" and (field not in expected or expected.pop(field) != e["raw_name"]):
             raise ValueError(f"{pid} 核验表字段重复或已漂移 {field}")
-        if e["decided_by"] != "Agent" or not e["basis"].strip() or not e["quote"].strip():
+        if not reviewed(e) or not e["basis"].strip() or not e["quote"].strip():
             raise ValueError(f"{pid} 缺少裁决或依据 {field}")
         kind, rel = e.get("entity_type"), e["relation_type"]
         origin = e["origin"]
@@ -621,7 +628,28 @@ def check_review_table(table: dict, pid: str, paper: dict) -> None:
             raise ValueError(f"{pid} 指标分类错误 {field}")
     if expected:
         raise ValueError(f"{pid} 未核验 {list(expected)}")
+    active = {(e.get("entity_type"), e["canonical_name"]) for e in table["entries"]
+              if e.get("entity_type") and e["origin"] != "surveyed_only"}
+    pairs = set()
+    if not isinstance(table.get("applied_to", []), list):
+        raise ValueError(f"{pid} applied_to 须为数组")
+    for row in table.get("applied_to", []):
+        if not isinstance(row, dict):
+            raise ValueError(f"{pid} applied_to 条目错误")
+        pair = row.get("method"), row.get("task")
+        quotes = row.get("quotes")
+        if (not all(map(nonempty, pair)) or ("Method", pair[0]) not in active
+                or ("Task", pair[1]) not in active or pair in pairs
+                or row.get("decision") not in ("CONFIRMED", "REJECTED")
+                or not isinstance(quotes, list) or not quotes or not all(map(nonempty, quotes))
+                or not reviewed(row) or not nonempty(row.get("basis"))):
+            raise ValueError(f"{pid} applied_to 裁决错误或重复 {pair}")
+        pairs.add(pair)
     for pos, correction in table["citations"].items():
-        if (not pos.isdecimal() or int(pos) < 1 or correction["decided_by"] != "Agent"
-                or correction["decision"] not in {"CONFIRMED", "REJECTED"}):
+        decision = correction.get("decision")
+        if (not pos.isdecimal() or int(pos) < 1 or not reviewed(correction)
+                or decision not in ("CONFIRMED", "REJECTED", "NOT_CITED")
+                or ("surface" in correction and (decision != "CONFIRMED"
+                                                 or not nonempty(correction["surface"])))
+                or (decision == "NOT_CITED" and not nonempty(correction.get("basis")))):
             raise ValueError(f"{pid} 引用裁决错误 {pos}")

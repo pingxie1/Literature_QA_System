@@ -40,11 +40,14 @@ def edges(doc, kind):
 
 def compare(doc, baseline):
     scores = {"cites": cites_iou(doc, baseline)}
-    for kind in ("AUTHORED_BY", "PROPOSES", "USES_DATASET", "EVALUATES_WITH", "APPLIED_TO"):
+    for kind in ("Method", "AUTHORED_BY", "PROPOSES", "USES", "USES_DATASET", "EVALUATES_WITH", "APPLIED_TO"):
         def targets(graph):
+            if kind == "Method":
+                return {e["canonical_name"].casefold() for e in graph["entities"] if e["entity_type"] == kind}
             return {(src if kind == "APPLIED_TO" else "", dst) for src, dst in edges(graph, kind)}
         expected, actual = targets(baseline), targets(doc)
         scores[kind] = dict(matches=len(expected & actual), total=len(expected),
+                            recall=len(expected & actual) / len(expected) if expected else None,
                             missing=sorted(expected - actual), extra=sorted(actual - expected))
     return scores
 

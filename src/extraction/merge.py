@@ -57,6 +57,7 @@ def merge_channels(paper_id: str, seed, cites) -> dict:
             "cites_channel_version": 2 if seed.mode == "reviewed" else 1,
             "alias_mode": seed.mode,
         },
+        "scope_excluded": seed.doc.get("scope_excluded", []),
         "entities": entities,
         "relations": relations,
         "review_items": reviews,
