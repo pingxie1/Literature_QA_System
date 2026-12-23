@@ -154,3 +154,53 @@ def test_hybrid_kg_disconnect_keeps_text_retrieval(tmp_path):
         child = item.child if hasattr(item, "child") else item
         assert child.source_type is not SourceType.GRAPH
     pipe.close()
+
+
+def test_v2_routing_variants_and_citations():
+    from pathlib import Path
+    import pytest
+    from src.knowledge_graph.curated_import import load_curated_bundle, to_matcher_entities
+    from src.knowledge_graph.curated_neo4j import import_bundle
+    from src.retrieval.entity_matcher import EntityMatcher
+    from src.retrieval.entity_strategy import relation_entities
+    from src.generation.prompt_builder import render_evidence_body
+    from src.generation.citation_validator import validate_citations
+    from src.schemas.answer import AnswerResult
+    path = Path(__file__).resolve().parents[1] / "data/graph/curated/v2"
+    if not (path / "manifest.json").exists():
+        pytest.skip("需要本地 v2 构建产物")
+    client = _client("curated_v2")
+    bundle = load_curated_bundle(path, dataset_id="curated_v2")
+    import_bundle(client, bundle)
+    matcher = EntityMatcher(to_matcher_entities(bundle))
+
+    def hits(q):
+        selected = relation_entities(q, matcher)
+        return graph_search(selected.entities, q, client, top_k=30)
+
+    assert relation_entities("P002 引用了哪些论文？", matcher) is None
+    assert hits("P002 提出了什么？")[0].metadata["relation_type"] == "PROPOSES"
+    assert hits("DPR 是 P002 提出的吗？")[0].metadata["relation_type"] == "USES"
+    assert hits("P001 用了什么方法？")[0].metadata["relation_type"] == "USES"
+    assert hits("P001 用什么指标评测？")[0].metadata["relation_type"] == "EVALUATES_WITH"
+    assert hits("P001 用于哪些任务？")[0].metadata["relation_type"] == "APPLIED_TO"
+    assert not hits("P999 用了哪些数据集？")
+    nq = hits("哪些论文用了 NQ？")
+    assert {"P001", "P002", "P006"} <= {r.paper_id for r in nq}
+    assert "open 设置" in nq[0].content
+    web = hits("哪些论文用了 WebQSP？")
+    assert {r.paper_id for r in web} == {"P011", "P014", "P015", "P016"}
+    assert all("WebQSP" in r.content and r.metadata["pdf_pages"] for r in web)
+    r = web[0]
+    assert "图谱证据" in render_evidence_body(r)
+    answer = AnswerResult(question="P011 用了哪些数据集？", status="answered",
+                          answer=f"P011 使用 WebQSP [{r.result_id}]。", evidence_ids=[r.result_id])
+    checked = validate_citations(answer, [r])
+    assert checked.ok and checked.details["answer"]["citations"]
+
+
+def test_citation_quality_is_not_a_bibliography_request():
+    from src.retrieval.entity_strategy import relation_intent
+    assert relation_intent("P020 的引用质量指标是什么？") == "EVALUATES_WITH"
+    assert relation_intent("P020 引用了什么论文？") is None
+    assert relation_intent("哪些论文引用了 P020？") is None

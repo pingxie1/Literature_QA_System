@@ -16,7 +16,7 @@ def graph_search(
 ) -> list[RetrievalResult]:
     """从命中的实体出发，沿关系行走至多 ``max_hops`` 跳。
 
-    ``query`` 目前只用于写入元数据，不参与自由文本 Cypher 拼接。
+    v2 按意图选择固定模板，问题文本不参与 Cypher 拼接。
     没有实体或没有客户端时返回空结果，不猜测引用关系。
     """
 
@@ -25,10 +25,15 @@ def graph_search(
     start_ids = [entity.entity_id for entity in entities]
     # 正式检索沿真实 CITES 出边；不把反向遍历伪装成反向引用事实。
     neighbor_kwargs = {"max_hops": max_hops, "limit": top_k}
-    try:
-        rows = client.neighbors(start_ids, direction="outgoing", **neighbor_kwargs)
-    except TypeError:
-        rows = client.neighbors(start_ids, **neighbor_kwargs)
+    v2 = getattr(client, "dataset_id", "") == "curated_v2"
+    if v2:
+        from src.retrieval.relation_search import search_v2
+        rows = search_v2(client, entities, query, top_k)
+    else:
+        try:
+            rows = client.neighbors(start_ids, direction="outgoing", **neighbor_kwargs)
+        except TypeError:
+            rows = client.neighbors(start_ids, **neighbor_kwargs)
     results: list[RetrievalResult] = []
     for rank, row in enumerate(rows, start=1):
         evidence = str(row["evidence"])
@@ -44,6 +49,8 @@ def graph_search(
                 evidence=evidence,
                 metadata={
                     "rank": rank,
+                    **({k: row.get(k) for k in ("pdf_pages", "evidence_text", "variant",
+                                                "global_name", "source_variant")} if v2 else {}),
                     "relation_id": row["relation_id"],
                     "relation_type": row["relation_type"],
                     "source_id": row.get("source_id"),
@@ -64,6 +71,9 @@ def graph_search(
 
 
 def _render_row(row: dict) -> str:
+    if row.get("relation_type") != "CITES" and "evidence_text" in row:
+        return (f"图谱证据 {row['paper_id']} {row['source_name']} "
+                f"-[{row['relation_type']}]-> {row['target_name']}。{row['evidence_text']}")
     return (
         f"{row['source_name']} -[{row['relation_type']}]-> {row['target_name']}. "
         f"证据：{row['evidence']}"

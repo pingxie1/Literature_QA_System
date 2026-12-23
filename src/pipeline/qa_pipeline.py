@@ -715,7 +715,7 @@ class QAPipeline:
             if mode == "hybrid_kg":
                 t0 = time.perf_counter()
                 graph_results = self._graph_channel(
-                    search_query,
+                    question if getattr(self.graph_client, "dataset_id", "") == "curated_v2" else search_query,
                     top_k,
                     entity_strategy=entity_strategy,
                     require_citation_intent=require_citation_intent,
@@ -872,7 +872,11 @@ class QAPipeline:
             self.last_entity_resolve = None
             return []
         try:
-            resolved = resolve_entities(
+            resolved = None
+            if getattr(self.graph_client, "dataset_id", "") == "curated_v2":
+                from src.retrieval.entity_strategy import relation_entities
+                resolved = relation_entities(search_query, self.entity_matcher, paper_id_for_entities)
+            resolved = resolved or resolve_entities(
                 search_query,
                 matcher=self.entity_matcher,
                 strategy=entity_strategy,

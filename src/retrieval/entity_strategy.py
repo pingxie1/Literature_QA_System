@@ -362,3 +362,56 @@ def resolve_entities(
         )
 
     raise ValueError(f"未知实体策略: {strategy}")
+
+
+def relation_intent(query: str) -> str | None:
+    """v2 专属。引用问题仍由原有严格路由决定是否查询。"""
+    citation = classify_citation_intent(query)
+    if citation in {"none", "outbound"} and re.search(
+            r"(引用(?:质量|准确率|精度|召回率|正确性)|citation (?:accuracy|precision|recall))", query, re.I):
+        return "EVALUATES_WITH"
+    if citation != "none":
+        return None
+    if re.search(r"哪些任务|什么任务|用于.*任务|应用于|用于哪些场景|what tasks?", query, re.I):
+        return "APPLIED_TO"
+    if re.search(r"指标|评测标准|metrics?", query, re.I):
+        return "EVALUATES_WITH"
+    if re.search(r"数据集|语料库|datasets?", query, re.I):
+        return "USES_DATASET"
+    if re.search(r"提出|贡献|propos|introduc", query, re.I):
+        return "PROPOSES"
+    if re.search(r"方法|模型|检索器|采用|使用|用[了过]|methods?|models?", query, re.I):
+        return "USES"
+    return None
+
+
+def relation_entities(query, matcher, paper_id=None):
+    """按编号或完整题名绑定论文。跨篇检索只在命中概念时开启。"""
+    from src.retrieval.entity_matcher import _name_in_text
+
+    intent = relation_intent(query)
+    if intent is None:
+        return None
+    papers = _source_paper_map(matcher.entities)
+    scopes = set(re.findall(r"(?<![A-Za-z0-9])P\d{3}(?![A-Za-z0-9])", query.upper()))
+    low = query.lower()
+    for pid, e in papers.items():
+        if e.canonical_name.lower() in low:
+            scopes.add(pid)
+            low = low.replace(e.canonical_name.lower(), " ")
+    if paper_id:
+        scopes.add(paper_id)
+    if len(scopes) > 1 or scopes - papers.keys():
+        return EntityResolveResult([], "v2", "conflicting_paper_scope")
+    selected = [papers[p] for p in scopes]
+    # 只保留最具体的名称，避免 GPT-4 与 GPT-4 Turbo、BERT 与 BERT NER 同时命中。
+    matches = []
+    for e in matcher.entities:
+        if e.entity_type.value not in {"Dataset", "Metric", "Method", "Task"}:
+            continue
+        for name in [e.canonical_name, *e.aliases]:
+            if _name_in_text([name], low):
+                matches.append((len(name), e))
+    longest = max((size for size, _ in matches), default=0)
+    selected.extend({e.entity_id: e for size, e in matches if size == longest}.values())
+    return EntityResolveResult(selected, "v2", intent, paper_scope_used=next(iter(scopes), None))

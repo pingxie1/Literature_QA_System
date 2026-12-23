@@ -1,0 +1,109 @@
+"""Curated v2 的固定关系模板。参数只包含数据，不将问题拼成查询。"""
+from src.retrieval.entity_strategy import relation_intent
+from src.retrieval.entity_matcher import _name_in_text
+
+KINDS = ("PROPOSES", "USES", "USES_DATASET", "EVALUATES_WITH", "APPLIED_TO", "CITES")
+
+
+def _template(kind):
+    if kind not in KINDS:
+        raise ValueError(kind)
+    anchor = "s" if kind == "APPLIED_TO" else "t"
+    join = "" if kind == "CITES" else (
+        f"MATCH ({anchor})-[:INSTANCE_OF {{dataset_id: $ds}}]->(g:KGGlobal {{dataset_id: $ds}}) ")
+    constraint = "AND s.entity_id IN $ids " if kind == "CITES" else (
+        f"AND (size($ids)=0 OR {anchor}.entity_id IN $ids OR g.global_id IN $groups) ")
+    return (
+        f"CYPHER 25 MATCH (s:KGInstance {{dataset_id: $ds}})-[r:{kind} {{dataset_id: $ds}}]->"
+        "(t:KGInstance {dataset_id: $ds}) " + join +
+        "WHERE ($pid IS NULL OR r.paper_id = $pid) " + constraint +
+        "RETURN s.canonical_name AS source_name, t.canonical_name AS target_name, "
+        "s.variant AS source_variant, t.variant AS variant, t.global_name AS global_name, "
+        "s.entity_id AS source_id, t.entity_id AS target_id, r.paper_id AS paper_id, "
+        "r.relation_id AS relation_id, type(r) AS relation_type, r.evidence_text AS evidence_text, "
+        "r.evidence AS evidence, r.pdf_pages AS pdf_pages, r.page AS page, r.section AS section, "
+        "r.evidence_json AS evidence_json, r.review_key AS review_key "
+        "ORDER BY paper_id, relation_id LIMIT $limit")
+
+
+TEMPLATES = {k: _template(k) for k in KINDS}
+
+
+def _mock_rows(client, kind, params):
+    ids, groups = set(params["ids"]), set(params["groups"])
+    for edge in client.v2_edges.values():
+        if edge["relation_type"] != kind or (params["pid"] and params["pid"] != edge["paper_id"]):
+            continue
+        src, dst = (client.v2_nodes[edge[key]] for key in ("source_id", "target_id"))
+        anchor = src if kind in {"APPLIED_TO", "CITES"} else dst
+        if kind != "CITES" and not anchor["projected"]:
+            continue
+        if ids and anchor["entity_id"] not in ids and anchor["projected"] not in groups:
+            continue
+        yield dict(edge, source_name=src["canonical_name"], target_name=dst["canonical_name"],
+                   source_variant=src.get("variant"), variant=dst.get("variant"),
+                   global_name=dst["global_name"])
+
+
+def search_v2(client, entities, query, limit):
+    intent = relation_intent(query) or "CITES"
+    papers = [e.entity_id for e in entities if e.entity_id.endswith("_PAPER")]
+    concepts = [e for e in entities if e.entity_type.value in {"Dataset", "Metric", "Method", "Task"}]
+    if len(papers) > 1:
+        return []
+    pid = papers[0][:4] if papers else None
+    if intent == "CITES":
+        if not papers:
+            return []
+        ids = papers
+    else:
+        if intent == "APPLIED_TO":
+            concepts = [e for e in concepts if e.entity_type.value == "Method"]
+        if not pid and not concepts:
+            return []
+        ids = [e.entity_id for e in concepts]
+        if intent == "USES" and concepts:
+            intent = {"Dataset": "USES_DATASET", "Metric": "EVALUATES_WITH"}.get(
+                concepts[0].entity_type.value, intent)
+    groups = []
+    if concepts and intent != "CITES":
+        # 父名称与公用别名可跨版本汇总。特定变体只匹配实际使用该变体的实例。
+        params = dict(ds=client.dataset_id, ids=ids)
+        if client.is_mock:
+            matched = [client.v2_nodes[i] for i in ids if i in client.v2_nodes]
+        else:
+            matched = client.execute_query(
+                "CYPHER 25 MATCH (n:KGInstance {dataset_id: $ds})-[:INSTANCE_OF {dataset_id: $ds}]->"
+                "(g:KGGlobal {dataset_id: $ds}) WHERE n.entity_id IN $ids "
+                "RETURN DISTINCT g.global_id AS projected, g.canonical_name AS global_name, "
+                "n.variant AS variant", params)
+        groups = sorted({m["projected"] for m in matched if m["projected"] and
+                         (not m.get("variant") or _name_in_text([m["global_name"]], query.casefold())
+                          and m["variant"].casefold() not in query.casefold())})
+    params = dict(ds=client.dataset_id, ids=ids, pid=pid, groups=groups, limit=limit)
+    kinds = [intent]
+    if concepts and intent in {"USES", "PROPOSES"} and pid:
+        kinds.append("USES" if intent == "PROPOSES" else "PROPOSES")
+    rows = []
+    for kind in kinds:
+        values = (_mock_rows(client, kind, params) if client.is_mock
+                  else client.execute_query(TEMPLATES[kind], params))
+        for row in values:
+            if kind != "CITES":
+                row["evidence"] = row["evidence_text"]
+                row["target_name"] = display_name(row["target_name"], row.get("variant"), row["global_name"])
+                row["source_name"] = display_name(row["source_name"], row.get("source_variant"))
+            rows.append(row)
+    return rows[:limit]
+
+
+def display_name(name, variant, parent=None):
+    if not variant:
+        return name
+    if variant == "WebQSP":
+        return "WebQuestions（WebQSP）"
+    if variant == "Open":
+        return f"{parent or name}（open 设置）"
+    if variant.casefold() in name.casefold():
+        return name
+    return f"{name}（{variant}）"

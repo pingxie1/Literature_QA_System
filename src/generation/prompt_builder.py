@@ -40,6 +40,9 @@ def render_evidence_body(
     避免数字引用标记覆盖完整关系事实。名称/方向只来自结果元数据，不用 gold 填补。
     """
 
+    if child.metadata.get("evidence_text") and child.result_id.startswith("graph:") and (
+            child.metadata.get("relation_type") != "CITES"):
+        return child.content + "\n回答须保留所列数据集、模型变体与设置，并区分提出和使用。"
     if not structured_graph_evidence:
         return child.evidence or child.content
     is_graph = (
