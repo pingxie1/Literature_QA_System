@@ -1,4 +1,4 @@
-"""R1–R12 校验器测试：每条规则正反各一（FINAL §6.5 的测试清单）。
+"""R1–R15 校验器测试：每条规则正反各一（FINAL §6.5 的测试清单）。
 
 测试不依赖真实语料，全部用最小可复现结构，避免「语料一变测试就飘」。
 唯一例外是末尾两条基线测试，它们锁死「P001 人工产物必须 0 error」这个 S15 判据。
@@ -189,16 +189,23 @@ def rules(report) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
+def connected_doc(entities):
+    return make_doc(entities, [
+        relation("P001_R001", "P001_PAPER", "P001_M001", "USES"),
+        relation("P001_R002", "P001_M001", "P001_T001", "APPLIED_TO"),
+    ])
+
+
 def test_r1a_body_quote_is_located_and_backfilled():
     """正例：正文证据是块内连续子串，命中后回填 block_id / quote_anchor。"""
 
-    doc = make_doc(base_entities(), [])
+    doc = connected_doc(base_entities())
     report = validate_doc(doc, ctx())
     matched = report.patched_doc["entities"][1]["evidence"][0]
     assert not report.errors
     assert matched["block_id"] == "P001:B0001"
     assert matched["quote_anchor"]["unit"] == "block_char_normalized"
-    assert report.stats["evidence"]["block"] == 3
+    assert report.stats["evidence"]["block"] == 5
 
 
 def test_r1a_invented_quote_is_rejected():
@@ -219,7 +226,7 @@ def test_r1b_table_quote_uses_cell_locator():
 
     entities = base_entities()
     entities[1]["evidence"] = [ev("Natural Questions 79,168", representation="table_markdown")]
-    doc = make_doc(entities, [])
+    doc = connected_doc(entities)
     report = validate_doc(doc, ctx())
     matched = report.patched_doc["entities"][1]["evidence"][0]
     assert not report.errors
@@ -369,9 +376,10 @@ def test_r5_invalid_enum_falls_back_and_leaves_trace():
 def test_r6_consistent_summary_passes():
     """正例：extraction_summary 与实际计数一致。"""
 
-    doc = make_doc(base_entities(), [])
+    doc = connected_doc(base_entities())
     doc["extraction_summary"].update(
-        {"entity_type_counts": {"Paper": 1, "Method": 1, "Task": 1}}
+        {"entity_type_counts": {"Paper": 1, "Method": 1, "Task": 1},
+         "relation_type_counts": {"USES": 1, "APPLIED_TO": 1}}
     )
     report = validate_doc(doc, ctx())
     assert "R6" not in rules(report)
@@ -572,7 +580,7 @@ def test_r12_manual_profile_keeps_relation_as_review():
 def test_r12_paper_endpoint_is_exempt():
     """Paper 端点豁免：论文不在自己正文里写标题，要求共现会让 USES_DATASET 永远不通过。"""
 
-    entities = base_entities() + [entity("P001_D001", "Natural Questions", "Dataset")]
+    entities = base_entities()[:1] + [entity("P001_D001", "Natural Questions", "Dataset")]
     relations = [
         relation(
             "P001_R001",
@@ -639,7 +647,7 @@ def test_p001_auto_profile_enforces_coupling():
     with BASELINE.open(encoding="utf-8") as handle:
         doc = json.load(handle)
     report = validate_doc(doc, None, profile=PROFILE_AUTO)
-    assert report.failed_rules() == ["R12"]
+    assert report.failed_rules() == ["R12", "R14"]
     assert len(report.patched_doc["relations"]) < len(doc["relations"])
 
 
@@ -917,3 +925,15 @@ def test_p001_baseline_duplicate_is_known_defect():
     assert set(duplicates[0].details["relation_ids"]) == {"P001_R013", "P001_R014"}
     # warning 不影响 0 error 判据
     assert report.errors == []
+
+
+@pytest.mark.parametrize("profile", [PROFILE_MANUAL, PROFILE_AUTO])
+@pytest.mark.parametrize("kind,flag,levels", [
+    ("Task", False, [LEVEL_ERROR]), ("Paper", True, []), ("Paper", False, [LEVEL_WARNING]),
+])
+def test_r14_isolated(profile, kind, flag, levels):
+    item = base_entities()[2 if kind == "Task" else 0]
+    if flag:
+        item["unmatched_reference"] = True
+    report = validate_doc(make_doc([item], []), ctx(profile))
+    assert [issue.level for issue in report.issues if issue.rule == "R14"] == levels

@@ -421,6 +421,15 @@ def build_cites(
                 continue
             record(position, numeric.surface)
 
+    resolved = set()
+    for pos, correction in (corrections or {}).items():
+        surface = correction.get("surface")
+        if surface is not None:
+            if not surface.strip() or not any(surface in c.content for c in body):
+                raise ValueError(f"{paper_id} 引文 {pos} 在正文中无法逐字定位 {surface!r}")
+            position_hits[int(pos)] = [surface]
+            resolved.add(surface)
+
     # ---- 建边 -------------------------------------------------------------
 
     relation_seq = 0
@@ -454,6 +463,9 @@ def build_cites(
             coverage["rejected"] = coverage.get("rejected", 0) + 1
             continue
 
+        unmatched = correction.get("decision") == "NOT_CITED"
+        if unmatched:
+            surfaces = []
         evidence_body = None
         if surfaces:
             evidence_body = {
@@ -498,6 +510,9 @@ def build_cites(
 
         if evidence_body is None:
             coverage["not_cited"] += 1
+            if unmatched:
+                entity["unmatched_reference"] = True
+                continue
             result.reviews.append(
                 _review(
                     paper_id,
@@ -529,7 +544,9 @@ def build_cites(
 
     # ---- 正文有引用、条目未对上 ------------------------------------------
 
-    for key in unresolved_name:
+    for key, mark in unresolved_name.items():
+        if any(surface in mark.surface or mark.surface in surface for surface in resolved):
+            continue
         hits = index.get(key) or []
         # 歧义看「同姓同年有几个候选」，不是「精确键命中几条」：正文写 ``(Yang, 2019)``
         # 而条目是 ``2019a`` / ``2019b`` 时，精确键为空，但确实是有歧义。

@@ -404,3 +404,16 @@ def test_p002_number_31_is_the_lee_paper(p002_chunks):
         item for item in result.entities if item["entity_id"] == "P002_CITED031"
     ][0]
     assert "Latent retrieval" in entity["canonical_name"]
+
+
+def test_override_requires_body_and_handles_unmatched():
+    chunks = _chunks(["[1] A. One. First title here. 2020."], ["Overridden here [1]."])
+    override = {"1": {"decision": "CONFIRMED", "surface": "Overridden here"}}
+    assert build_cites("P999", chunks, corrections=override).relations[0]["evidence"][0][
+        "evidence_text"] == "Overridden here"
+    override["1"]["surface"] = "First title here"
+    with pytest.raises(ValueError, match="正文"):
+        build_cites("P999", chunks, corrections=override)
+    result = build_cites("P999", chunks, corrections={"1": {"decision": "NOT_CITED"}})
+    assert result.entities[0]["unmatched_reference"] and not result.relations and not result.reviews
+    assert not build_cites("P999", chunks, corrections={"1": {"decision": "REJECTED"}}).entities

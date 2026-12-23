@@ -1,4 +1,4 @@
-"""图谱校验器 R1–R13（FINAL §6.5，FIX-3 / FIX-10 / FIX-2 已落）。
+"""图谱校验器 R1–R15（FINAL §6.5，FIX-3 / FIX-10 / FIX-2 已落）。
 
 设计边界（务必先读，改规则前先读）：
 
@@ -19,7 +19,7 @@
 
     R3 ID → R8 端点存在 → R2 类型矩阵 → R11 字段白名单 → R1 证据定位
     → R9 空证据 → R7 CITES 双证据 → R12 证据耦合
-    → R5 枚举 → R10 分类完整性 → R4 贡献依据与互斥 → R6 统计一致
+    → R5 枚举 → R13 去重 → R14 孤立 → R10 分类完整性 → R4 贡献依据与互斥 → R6 统计一致
 """
 
 from __future__ import annotations
@@ -222,7 +222,7 @@ class ValidationReport:
         if self.stats:
             head += " " + json.dumps(self.stats, ensure_ascii=False, sort_keys=True)
         if not self.issues:
-            return head + "\n  R1–R13 全部通过"
+            return head + "\n  R1–R15 全部通过"
         lines = [head]
         for issue in self.issues[:40]:
             mark = "ERROR" if issue.blocking else issue.level.upper()
@@ -1062,6 +1062,17 @@ def _r5_enums(
         )
 
 
+def _r14_isolated(report, entities, relations):
+    linked = {r.get(field) for r in relations for field in ("source_entity_id", "target_entity_id")}
+    for entity in entities:
+        eid = entity.get("entity_id")
+        paper = entity.get("entity_type") == "Paper"
+        if eid in linked or (paper and entity.get("unmatched_reference") is True):
+            continue
+        report.issues.append(Issue("R14", LEVEL_WARNING if paper else LEVEL_ERROR,
+                                   "isolated_entity", f"孤立实体 {entity.get('canonical_name')}", eid))
+
+
 def _r10_categories(report: ValidationReport, entities: list[dict]) -> None:
     """R10 在 R5 之后执行：此时非法值已置 ``Other``，只会因「字段缺失」失败。"""
 
@@ -1218,6 +1229,7 @@ REVIEW_ISSUE_TYPES: dict[str, str] = {
     "R12": "uncertain_relation",
     # 重复边是结构问题（同一事实两条边），合并与否要人判断，归 schema_issue
     "R13": "schema_issue",
+    "R14": "schema_issue",
 }
 
 
@@ -1339,7 +1351,7 @@ def validate_doc(
     ctx: ValidationContext | None = None,
     profile: str | None = None,
 ) -> ValidationReport:
-    """对一篇图谱产物执行 R1–R13。
+    """对一篇图谱产物执行 R1–R15。
 
     ``doc`` 不会被修改；修正结果在 ``report.patched_doc``。
     ``profile`` 缺省时：显式 ctx 优先，其次按产物内的通道标记推断
@@ -1379,6 +1391,7 @@ def validate_doc(
     # R5 可能因 entity_type 非法删实体，删完关系会悬空，必须复查一次
     _r8_endpoints(report, entities, relations)
     _r13_duplicate_edges(report, relations)
+    _r14_isolated(report, entities, relations)
     _r10_categories(report, entities)
     _r4_proposes(report, relations, reviewed=work.get("schema_version") == "2.0")
     _append_reviews(report, work)
