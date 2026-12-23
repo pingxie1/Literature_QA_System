@@ -117,10 +117,14 @@ def main(argv: list[str] | None = None) -> int:
             return 5
 
         if args.dry_run:
+            counts = {"entities": len(bundle.entities), "relations": len(bundle.relations)}
+            if bundle.dataset_id == "curated_v2" and not client.is_mock:
+                from src.knowledge_graph.curated_v2 import write_projection
+                counts = write_projection(client, bundle, explain=True)
             _print_json({
                 "ok": True,
                 "mode": "dry-run",
-                "would_write": {"entities": len(bundle.entities), "relations": len(bundle.relations)},
+                "would_write": counts,
                 "before": before,
                 "summary": summary,
                 "resolutions_not_imported": len(bundle.resolutions),

@@ -24,9 +24,10 @@ def batches(bundle):
     return nodes, edges
 
 
-def write_projection(client, bundle):
+def write_projection(client, bundle, *, explain=False):
     nodes, edges = batches(bundle)
-    for label, field in (("KGInstance", "entity_id"), ("KGGlobal", "global_id")):
+    constraints = (("KGInstance", "entity_id"), ("KGGlobal", "global_id"))
+    for label, field in (() if explain else constraints):
         client.execute_query(
             f"CYPHER 25 CREATE CONSTRAINT curated_{label} IF NOT EXISTS "
             f"FOR (n:{label}) REQUIRE (n.dataset_id, n.{field}) IS UNIQUE", {})
@@ -42,7 +43,11 @@ def write_projection(client, bundle):
                     "MERGE (g:KGGlobal {dataset_id: row.dataset_id, global_id: row.group_id}) "
                     f"SET g:{label}, g.canonical_name = row.global_name, g.aliases = row.global_aliases "
                     "MERGE (n)-[:INSTANCE_OF {dataset_id: row.dataset_id}]->(g) ")
-            result = tx.run(query + "RETURN count(n) AS written", {"rows": rows}).single()
+            query += "RETURN count(n) AS written"
+            if explain:
+                tx.run("EXPLAIN " + query, {"rows": rows}).consume()
+                continue
+            result = tx.run(query, {"rows": rows}).single()
             if result["written"] != len(rows):
                 raise ValueError("逐篇实体投影数量不一致")
         for kind, rows in edges.items():
@@ -52,9 +57,14 @@ def write_projection(client, bundle):
                 "MATCH (target:KGInstance {dataset_id: row.dataset_id, entity_id: row.target_id}) "
                 f"MERGE (source)-[r:{kind} {{dataset_id: row.dataset_id, relation_id: row.relation_id}}]->(target) "
                 "SET r += row RETURN count(r) AS written")
+            if explain:
+                tx.run("EXPLAIN " + query, {"rows": rows}).consume()
+                continue
             if tx.run(query, {"rows": rows}).single()["written"] != len(rows):
                 raise ValueError("关系端点缺失")
-        return {"entities": len(bundle.entities), "relations": len(bundle.relations)}
+        projected = [r for k in CONCEPTS for r in nodes.get(k, [])]
+        return {"entities": len(bundle.entities), "relations": len(bundle.relations),
+                "global_nodes": len({r["group_id"] for r in projected}), "instance_of": len(projected)}
 
     return client.execute_write(work)
 
