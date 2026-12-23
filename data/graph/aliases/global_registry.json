@@ -1,0 +1,220 @@
+{
+  "approved": true,
+  "aliases": {
+    "Method": {
+      "gpt35turbo1106": "GPT-3.5 Turbo",
+      "gpt35turbo16k": "GPT-3.5 Turbo",
+      "bgererankerlarge": "BGE-reranker"
+    },
+    "Metric": {
+      "hit1": "Hits@1",
+      "minutesperepoch": "Training Time per Epoch"
+    },
+    "Task": {
+      "opendomainqa": "Open-Domain Question Answering"
+    }
+  },
+  "variants": {
+    "Dataset": {
+      "complexwebquestions11": {
+        "parent": "ComplexWebQuestions",
+        "variant": "1.1"
+      },
+      "englishwikipediadump20181220": {
+        "parent": "English Wikipedia",
+        "variant": "dump 2018-12-20"
+      },
+      "naturalquestionsopen": {
+        "parent": "Natural Questions",
+        "variant": "Open"
+      },
+      "triviaqaunfiltered": {
+        "parent": "TriviaQA",
+        "variant": "unfiltered"
+      },
+      "webquestionssp": {
+        "parent": "WebQuestions",
+        "variant": "WebQSP"
+      },
+      "webqsp": {
+        "parent": "WebQuestions",
+        "variant": "WebQSP"
+      },
+      "fever2way": {
+        "parent": "FEVER",
+        "variant": "2-way"
+      },
+      "fever3way": {
+        "parent": "FEVER",
+        "variant": "3-way"
+      },
+      "starkamazon": {
+        "parent": "STARK",
+        "variant": "Amazon"
+      },
+      "starkmag": {
+        "parent": "STARK",
+        "variant": "MAG"
+      },
+      "starkprime": {
+        "parent": "STARK",
+        "variant": "PRIME"
+      },
+      "shufflehotpotqa": {
+        "parent": "HotpotQA",
+        "variant": "Shuffle"
+      },
+      "squadv11": {
+        "parent": "SQuAD",
+        "variant": "v1.1"
+      },
+      "pes2ov3": {
+        "parent": "peS2o",
+        "variant": "v3"
+      }
+    },
+    "Method": {
+      "llama27b": {
+        "parent": "Llama 2",
+        "variant": "7B"
+      },
+      "llama2chat": {
+        "parent": "Llama 2",
+        "variant": "Chat"
+      },
+      "llama38b": {
+        "parent": "Llama 3",
+        "variant": "8B"
+      },
+      "llama370binstruct": {
+        "parent": "Llama 3",
+        "variant": "70B Instruct"
+      },
+      "llama31": {
+        "parent": "Llama 3",
+        "variant": "3.1"
+      },
+      "contrievermsmarco": {
+        "parent": "Contriever",
+        "variant": "MS MARCO"
+      },
+      "bertbaseuncased": {
+        "parent": "BERT",
+        "variant": "base uncased"
+      },
+      "gpt4turbo": {
+        "parent": "GPT-4",
+        "variant": "Turbo"
+      }
+    },
+    "Metric": {},
+    "Task": {
+      "opendomainextractivequestionanswering": {
+        "parent": "Open-Domain Question Answering",
+        "variant": "extractive"
+      }
+    }
+  },
+  "paper_variants": {
+    "P001": {
+      "naturalquestions": "Open"
+    },
+    "P002": {
+      "naturalquestions": "Open"
+    }
+  },
+  "keep_separate": [
+    [
+      "complexwebquestions",
+      "webquestions"
+    ],
+    [
+      "recall5",
+      "recall50"
+    ],
+    [
+      "accuracy",
+      "citationaccuracy"
+    ],
+    [
+      "hits1",
+      "standardizedhits1"
+    ],
+    [
+      "gpt4",
+      "gpt4o"
+    ],
+    [
+      "adam",
+      "adamw"
+    ],
+    [
+      "ragsequence",
+      "ragtoken"
+    ],
+    [
+      "bert",
+      "roberta"
+    ],
+    [
+      "bert",
+      "deberta"
+    ],
+    [
+      "bert",
+      "debertav3large"
+    ],
+    [
+      "bert",
+      "sentencebert"
+    ],
+    [
+      "bert",
+      "bertner"
+    ],
+    [
+      "bert",
+      "dprbertreader"
+    ],
+    [
+      "bgereranker",
+      "bgem3"
+    ],
+    [
+      "opendomainquestionanswering",
+      "longformquestionanswering"
+    ],
+    [
+      "opendomainquestionanswering",
+      "abstractivequestionanswering"
+    ],
+    [
+      "opendomainquestionanswering",
+      "knowledgegraphquestionanswering"
+    ],
+    [
+      "trainingtimeperepoch",
+      "trainingtime"
+    ],
+    [
+      "trainingtimeperepoch",
+      "totaltrainingtime"
+    ],
+    [
+      "trainingtimeperepoch",
+      "indexbuildtime"
+    ],
+    [
+      "trainingtimeperepoch",
+      "offlineindexingtime"
+    ],
+    [
+      "llama2",
+      "llama3"
+    ],
+    [
+      "gpt4turbo",
+      "gpt4o"
+    ]
+  ]
+}

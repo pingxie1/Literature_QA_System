@@ -63,3 +63,11 @@ python -X utf8 -m pytest -o addopts= -q --tb=short
 ```
 
 工作表 `storage/logs/kg_v3_review.csv` 与统计文件 `storage/logs/kg_v3_precision.json` 留在本地。新工作区需先完成逐行预审再计算统计，脚本不会自动判定样本正确。重复生成保留证据一致的人工意见。
+
+## 阶段 B
+
+按与 V2 一致的方法、数据集和指标三类统计，跨至少两篇论文的规范实体由 **33 / 268** 增至 **38 / 247**。其中方法 20 / 128，数据集 11 / 51，指标 7 / 68。另有 1 / 29 个任务跨论文共享。按四类合计为 39 / 276。只统计不同论文，单篇中的多个子集不会提高共享数。
+
+- 名称映射分为别名与变体。别名不额外制造版本，子集、规模和指定升级版保留 `variant`。逐篇实体保留原名，WebQSP 和 WebQuestionsSP 归到 WebQuestions 后显示 WebQSP。P001、P002 的正文均明确写出 open Natural Questions。
+- Llama 3.1 归到 Llama 3，GPT-4 Turbo 归到 GPT-4，GPT-4o 保持独立。P011 与 P015 的训练时间均按分钟每轮报告。
+- 在 71 对子串或编辑距离候选中，相似度只用于筛选。R15 对照人工确认的禁止归并名单，检查名称唯一性、成员类型和归属。结果见 `data/graph/v2/full/global_index.json`，候选见同目录 `global_candidates.json`。

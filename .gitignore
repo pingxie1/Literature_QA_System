@@ -33,6 +33,7 @@ data/chunks/*
 data/graph/*
 !data/graph/aliases/
 data/graph/aliases/*
+!data/graph/aliases/global_registry.json
 !data/graph/aliases/v2/
 data/graph/aliases/v2/*
 !data/graph/aliases/v2/P[0-9][0-9][0-9].json

@@ -10,6 +10,7 @@ from _bootstrap import ROOT
 from src.chunking.store import load_artifacts
 from src.extraction.alias import load_review_table, normalized_key
 from src.extraction.cites_channel import build_cites
+from src.extraction.global_registry import build_global_index, candidates, count_shared, validate_global_index
 from src.extraction.merge import cites_iou, merge_channels
 from src.extraction.seed_channel import build_reviewed_seed
 from src.extraction.validators import PROFILE_AUTO, build_context, validate_doc
@@ -135,11 +136,24 @@ def main():
     print(totals, "K1 errors", [r["k1_id"] for r in mapping if not r["ok"]])
     if totals["errors"] or not all(r["ok"] for r in mapping):
         return 1
+    registry = read(GRAPH_DIR / "aliases/global_registry.json")
+    if not args.all:
+        # 部分重建时沿用其余论文以保持全局索引与逐篇产物一致。
+        other = [read(p) for p in sorted(OUTPUT.glob("P???_graph.json")) if p.name[:4] not in ids]
+    else:
+        other = []
+    corpus = sorted(docs + other, key=lambda d: d["paper_id"])
+    index = build_global_index(corpus, registry)
+    validate_global_index(index, corpus, registry)
+    result["global_counts"] = count_shared(index)
+    print("R15", result["global_counts"])
     OUTPUT.mkdir(exist_ok=True, parents=True)
+    write(OUTPUT / "global_index.json", index)
     for doc in docs:
         write(OUTPUT / (doc["paper_id"] + "_graph.json"), doc)
     if args.all:
         write(OUTPUT / "extraction_report.json", result)
+        write(OUTPUT / "global_candidates.json", list(candidates(docs)))
         write(OUTPUT / "k1_crosswalk.json", mapping)
         spot_check(docs)
     return 0
