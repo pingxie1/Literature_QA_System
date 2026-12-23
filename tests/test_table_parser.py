@@ -112,7 +112,7 @@ def test_expand_grid_pads_short_rows():
 
 
 def test_all_corpus_tables_produce_a_grid():
-    """全库 164 个 <table> 都必须拿到非空网格（允许 ok=False，不允许丢失）。"""
+    """前 19 篇的 164 张表及 P020 新增 15 张表都必须拿到非空网格。"""
 
     total = 0
     failed: list[str] = []
@@ -123,5 +123,5 @@ def test_all_corpus_tables_produce_a_grid():
             result = convert_html_table(chunk)
             if not result.grid or not result.grid[0]:
                 failed.append(f"{path.name}#{index}")
-    assert total == 164, f"语料表格数应为 164，实际 {total}"
+    assert total == 164 + 15, f"语料表格数应为 179，实际 {total}"
     assert not failed, f"以下表格未产出网格: {failed[:5]}"

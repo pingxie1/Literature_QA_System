@@ -105,12 +105,12 @@ def test_appendix_metadata_stops_at_end_marker():
 
 
 def test_table_block_from_html():
-    """全库 164 个 <table> 必须产出 164 个 table 块。"""
+    """保留前 19 篇的 164 张表，并核对新增 P020 的 15 张表。"""
 
     total = 0
     for paper in PAPERS:
         total += sum(1 for b in parse_document(paper) if b["block_type"] == "table")
-    assert total == 164
+    assert total == 164 + 15
 
 
 def test_table_caption_recognized():
@@ -150,7 +150,11 @@ def test_block_id_sequential_and_prefixed():
 def test_block_type_distribution_is_stable():
     counter: collections.Counter[str] = collections.Counter()
     for paper in PAPERS:
-        counter.update(block["block_type"] for block in parse_document(paper))
+        if paper.paper_id != "P020":
+            counter.update(block["block_type"] for block in parse_document(paper))
+    # 独立验证增量，不用全库合计掩盖旧语料结构漂移。
+    added = collections.Counter(b["block_type"] for b in parse_document(_paper("P020")))
+    assert (added["heading"], added["table"], added["reference_entry"]) == (47, 15, 75)
     assert counter["heading"] == 667
     assert counter["formula"] == 103
     assert counter["table"] == 164
