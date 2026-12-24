@@ -32,7 +32,8 @@ def main() -> int:
     uri = config.uri or ""
     print(
         f"[1/4] 配置：uri={uri or '(空)'}  user={'已填' if config.user else '(空)'}  "
-        f"password={'已填' if config.password else '(空)'}  database={config.database}"
+        f"password={'已填' if config.password else '(空)'}  database={config.database}  "
+        f"dataset_id={config.dataset_id}  curated_dir={config.curated_dir}"
     )
 
     if not uri or uri.startswith("mock:"):

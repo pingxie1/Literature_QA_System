@@ -28,7 +28,15 @@ def main() -> None:
     cfg = load_config()
     papers = {p.stem: json.loads(p.read_text(encoding="utf-8"))["title"]
               for p in sorted(PAPERS_META_DIR.glob("P*.json"))}
-    st.caption(f"{len(papers)} 篇论文 · {cfg.llm.model_name} · 图谱仅覆盖部分论文的出向引用")
+    dataset_id = cfg.neo4j.dataset_id
+    if dataset_id == "curated_v3":
+        kg_label = "图谱 curated_v3（20 篇 · 8 类关系，含 DEFINED_AS）"
+    elif dataset_id == "curated_v2":
+        kg_label = "图谱 curated_v2（20 篇 · 7 类关系）"
+    else:
+        kg_label = f"图谱 {dataset_id}（引用子图）"
+    def_label = "定义通道已启用" if cfg.retrieval.definition_channel.enabled else "定义通道已关闭"
+    st.caption(f"{len(papers)} 篇论文 · {cfg.llm.model_name} · {kg_label} · {def_label}")
     paper = st.selectbox("论文范围", [None, *papers],
                          format_func=lambda p: f"{p} · {papers[p]}" if p else "全部论文")
     strategies = {"默认": None, "A · 文本混合": "A", "B · 原始图谱": "B",

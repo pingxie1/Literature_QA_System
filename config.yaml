@@ -43,10 +43,14 @@ vector_store:
 neo4j:
   uri: null
   database: neo4j
+  # 线上默认指向最新图谱投影 curated_v3（20 篇、8 类关系，含 DEFINED_AS）；
+  # 可在 .env 中通过 NEO4J_DATASET_ID / NEO4J_CURATED_DIR 覆盖回退至 curated_v2 或 curated_v1
+  dataset_id: curated_v3
+  curated_dir: data/graph/curated/v3
 
 retrieval:
   definition_channel:
-    enabled: false
+    enabled: true
     definitions_dir: data/definitions
     max_slots: 2
     min_score: 1.0

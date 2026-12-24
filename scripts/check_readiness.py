@@ -63,7 +63,14 @@ def build_report() -> dict[str, object]:
             "uri_configured": bool(config.neo4j.uri),
             "credentials_configured": bool(config.neo4j.user and config.neo4j.password),
             "database": config.neo4j.database,
+            "dataset_id": config.neo4j.dataset_id,
+            "curated_dir": _path_status(config.neo4j.curated_dir),
             "connection_tested": False,
+        },
+        "definition_channel": {
+            "enabled": config.retrieval.definition_channel.enabled,
+            "use_kg_defined_as": config.retrieval.definition_channel.use_kg_defined_as,
+            "definitions_dir": config.retrieval.definition_channel.definitions_dir,
         },
     }
 
@@ -87,8 +94,23 @@ def build_report() -> dict[str, object]:
             "parent_count": len(parents),
             "manifest_present": bool(manifest),
         }
+        def_dir = Path(config.retrieval.definition_channel.definitions_dir)
+        if not def_dir.is_absolute():
+            def_dir = ROOT / def_dir
+        def_version_dir = def_dir / version
+        def_ready = (def_version_dir / "term_definitions.jsonl").is_file() and (
+            def_version_dir / "manifest.json"
+        ).is_file()
+        report["definition_channel"]["active_version"] = version
+        report["definition_channel"]["index_status"] = "READY" if def_ready else "NOT_READY"
+        report["definition_channel"]["index_dir"] = (
+            str(def_version_dir.relative_to(ROOT))
+            if def_version_dir.is_relative_to(ROOT)
+            else str(def_version_dir)
+        )
     except (CorpusNotReadyError, OSError, ValueError, DependencyError) as exc:
         report["chunks"] = {"status": "NOT_READY", "reason": str(exc)}
+        report["definition_channel"]["index_status"] = "NOT_READY"
 
     index_path = vector_index_path()
     report["vector_index"] = {
@@ -126,7 +148,17 @@ def main() -> int:
             f"模型权重清单: {manifest_info.get('status')} mode={manifest_info.get('mode')} "
             f"files={manifest_info.get('file_count')}"
         )
-        print(f"Neo4j: configured={report['neo4j']['uri_configured']} (connectivity not tested)")
+        neo4j_info = report["neo4j"]
+        curated_info = neo4j_info.get("curated_dir") or {}
+        def_info = report["definition_channel"]
+        print(
+            f"Neo4j: configured={neo4j_info['uri_configured']} dataset={neo4j_info['dataset_id']} "
+            f"curated_dir={curated_info.get('path')} (exists={curated_info.get('exists')}, connectivity not tested)"
+        )
+        print(
+            f"定义通道: enabled={def_info['enabled']} use_kg_defined_as={def_info['use_kg_defined_as']} "
+            f"index={def_info.get('index_status')} ({def_info.get('index_dir') or '-'})"
+        )
         print(f"图谱文件: merged={report['graph_artifacts']['manual_or_merged_count']} shadow={report['graph_artifacts']['shadow_count']}")
     return 0
 

@@ -311,6 +311,7 @@ def test_runtime_reuses_persisted_vector_index_with_matching_manifest(tmp_path, 
     settings.embedding.model_path = "unused-local-model"
     settings.embedding.hash_dimension = 8
     settings.retrieval.rerank.enabled = False
+    settings.retrieval.definition_channel.enabled = False
     settings.llm.max_retries = 0
     chunk = _tiny_chunk()
     text = render_index_text(chunk)
@@ -336,6 +337,7 @@ def test_rerank_candidate_pool_and_paper_filter_are_passed_to_channels(tmp_path,
     settings.llm.max_retries = 0
     settings.retrieval.rerank.enabled = True
     settings.retrieval.rerank.candidate_k = 7
+    settings.retrieval.definition_channel.enabled = False
     chunk = _tiny_chunk()
     calls = {}
 

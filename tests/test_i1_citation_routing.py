@@ -330,6 +330,7 @@ def test_strict_pipeline_blocks_graph_before_query_and_keeps_text(tmp_path, monk
 
     settings = load_config()
     settings.retrieval.rerank.enabled = False
+    settings.retrieval.definition_channel.enabled = False
     text = RetrievalResult(
         result_id="vector:P002:c0001",
         source_type=SourceType.VECTOR,

@@ -204,3 +204,21 @@ def test_citation_quality_is_not_a_bibliography_request():
     assert relation_intent("P020 的引用质量指标是什么？") == "EVALUATES_WITH"
     assert relation_intent("P020 引用了什么论文？") is None
     assert relation_intent("哪些论文引用了 P020？") is None
+
+
+def test_online_default_config_points_to_curated_v3_and_allows_env_override(monkeypatch):
+    from src.config.settings import load_config
+
+    monkeypatch.delenv("NEO4J_DATASET_ID", raising=False)
+    monkeypatch.delenv("NEO4J_CURATED_DIR", raising=False)
+    cfg = load_config()
+    assert cfg.neo4j.dataset_id == "curated_v3"
+    assert cfg.neo4j.curated_dir == "data/graph/curated/v3"
+    assert cfg.retrieval.definition_channel.enabled is True
+    assert cfg.retrieval.definition_channel.use_kg_defined_as is True
+
+    monkeypatch.setenv("NEO4J_DATASET_ID", "curated_v1")
+    monkeypatch.setenv("NEO4J_CURATED_DIR", "data/graph/curated/v1")
+    overridden = load_config()
+    assert overridden.neo4j.dataset_id == "curated_v1"
+    assert overridden.neo4j.curated_dir == "data/graph/curated/v1"

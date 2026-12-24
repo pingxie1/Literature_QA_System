@@ -94,7 +94,8 @@ def test_vector_mode_returns_children_with_context(tmp_path):
 def test_hybrid_mode_runs_two_channels(tmp_path):
     pipeline = _runtime(tmp_path)
     answer = pipeline.answer_question(QUESTION, mode="hybrid", top_k=5)
-    assert answer.runtime.channels == ["vector", "bm25"]
+    expected = ["vector", "bm25", "definition"] if pipeline.settings.retrieval.definition_channel.enabled else ["vector", "bm25"]
+    assert answer.runtime.channels == expected
     assert answer.runtime.graph_results == 0
 
 
@@ -105,7 +106,8 @@ def test_hybrid_kg_with_empty_graph_is_marked_not_ready(tmp_path):
     answer = pipeline.answer_question(QUESTION, mode="hybrid_kg", top_k=5)
     runtime = answer.runtime
     assert answer.status in {AnswerStatus.ANSWERED, AnswerStatus.INSUFFICIENT}
-    assert runtime.channels == ["vector", "bm25", "graph"]  # 通道被执行
+    expected = ["vector", "bm25", "graph", "definition"] if pipeline.settings.retrieval.definition_channel.enabled else ["vector", "bm25", "graph"]
+    assert runtime.channels == expected  # 通道被执行
     assert runtime.graph_results == 0  # 但没拿到图谱证据
     assert runtime.kg_capability == KGCapability.EMPTY.value
     assert runtime.degraded is True
