@@ -1,13 +1,15 @@
-"""离线构建 V2 图谱。只写 full，历史 shadow、Curated、ACTIVE 均只读。"""
+"""离线构建 V2 图谱。支持隔离输入输出路径，默认禁止覆盖正式 full/shadow/curated 目录。"""
 import argparse
 import csv
 import hashlib
 import json
 import random
 from collections import Counter
+from pathlib import Path
 
 from _bootstrap import ROOT
-from src.chunking.store import load_artifacts
+from src.chunking.store import load_artifacts, load_artifacts_from_dir
+from src.corpus.isolation import assert_isolated_target
 from src.extraction.alias import load_review_table, normalized_key
 from src.extraction.cites_channel import build_cites
 from src.extraction.global_registry import build_global_index, candidates, count_shared, validate_global_index
@@ -66,9 +68,9 @@ def crosswalk(doc, table):
                    ok=ok and (not fixed or labels.get(target) == fixed))
 
 
-def spot_check(docs):
+def spot_check(docs, path=None):
     rng = random.Random(20261223)
-    path = ROOT / "storage/logs/kg_v2_spot_check.csv"
+    path = Path(path) if path else (ROOT / "storage/logs/kg_v2_spot_check.csv")
     path.parent.mkdir(exist_ok=True, parents=True)
     with path.open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.writer(stream)
@@ -91,24 +93,58 @@ def main():
     selection = parser.add_mutually_exclusive_group(required=True)
     selection.add_argument("--all", action="store_true")
     selection.add_argument("--paper", choices=[f"P{i:03}" for i in range(1, 21)])
+    parser.add_argument("--version", choices=["v2", "v3"], default="v2")
     parser.add_argument("--chunks-version", default=VERSION)
+    parser.add_argument("--chunks-dir", default="", help="隔离切块目录（包含 chunks.jsonl / parents.jsonl）")
+    parser.add_argument("--output-dir", default="", help="隔离输出目录（未指定时默认指向正式目录，会被保护拦截）")
+    parser.add_argument("--extraction-dir", default="", help="可选结构化抽取 JSON 目录")
+    parser.add_argument("--review-dir", default="", help="可选 V2 核验表目录")
+    parser.add_argument("--metadata-dir", default="", help="可选复核元数据目录（<pid>/manifest.json）")
+    parser.add_argument("--spot-check-out", default="", help="可选抽查 CSV 输出路径")
+    parser.add_argument("--allow-formal", action="store_true", help="显式允许写入正式 data/graph/v2/full")
     args = parser.parse_args()
-    chunks, _, _ = load_artifacts(args.chunks_version)
-    inputs = {p.name[:4]: read(p) for p in sorted((ROOT / "data/extraction").glob("P???_*.json"))}
+
+    v3 = args.version == "v3"
+    default_dir = GRAPH_DIR / "v3/full" if v3 else OUTPUT
+    out_dir = Path(args.output_dir) if args.output_dir else default_dir
+    assert_isolated_target(out_dir, allow_formal=args.allow_formal and not v3)
+    spot_path = Path(args.spot_check_out) if args.spot_check_out else (
+        out_dir / f"kg_{args.version}_spot_check.csv" if args.output_dir or v3 else (ROOT / "storage/logs/kg_v2_spot_check.csv")
+    )
+    if args.all:
+        assert_isolated_target(spot_path, allow_formal=args.allow_formal and not v3)
+
+    if args.chunks_dir:
+        chunks, _, _ = load_artifacts_from_dir(Path(args.chunks_dir))
+    else:
+        chunks, _, _ = load_artifacts(args.chunks_version)
+    if v3:
+        from src.config.settings import load_config
+        from src.extraction.definition_channel import load_entries
+        from src.extraction.definition_graph import append_definitions
+        directory = ROOT / load_config().retrieval.definition_channel.definitions_dir / args.chunks_version
+        definitions = load_entries(directory, args.chunks_version, chunks)
+    extraction_dir = Path(args.extraction_dir) if args.extraction_dir else (ROOT / "data/extraction")
+    inputs = {p.name[:4]: read(p) for p in sorted(extraction_dir.glob("P???_*.json"))}
     titles = {normalized_key(v["paper"]["title"]["value"]): k for k, v in inputs.items()}
     ids = [args.paper] if args.paper else [f"P{i:03}" for i in range(1, 21)]
     docs, rows, mapping = [], [], []
     for pid in ids:
         extraction = inputs[pid]
-        table = load_review_table(pid, extraction["paper"])
+        if args.review_dir:
+            table = load_review_table(pid, extraction["paper"], path=Path(args.review_dir) / f"{pid}.json")
+        else:
+            table = load_review_table(pid, extraction["paper"])
         own = [c for c in chunks if c.paper_id == pid]
         if not own:
-            raise ValueError(f"{args.chunks_version} 缺少 {pid}")
+            raise ValueError(f"{args.chunks_dir or args.chunks_version} 缺少 {pid}")
         context = build_context(pid, PROFILE_AUTO, chunks=own)
         seed = build_reviewed_seed(extraction, table, context.blocks)
         cites = build_cites(pid, own, corrections=table["citations"], corpus_titles=titles,
                             superscript=table.get("superscript_citations", False))
         merged = merge_channels(pid, seed, cites)
+        if v3:
+            append_definitions(merged, definitions)
         validation = validate_doc(merged, context, profile=PROFILE_AUTO)
         doc = validation.patched_doc
         docs.append(doc)
@@ -134,12 +170,14 @@ def main():
         result["baseline_sha256"] = hashlib.sha256(BASELINE.read_bytes()).hexdigest()
         print(result["p001"])
     print(totals, "K1 errors", [r["k1_id"] for r in mapping if not r["ok"]])
-    if totals["errors"] or not all(r["ok"] for r in mapping):
+    if v3:
+        result["definitions_sha256"] = read(directory / "manifest.json")["sha256"]
+    if totals["errors"] or (v3 and totals["warnings"]) or not all(r["ok"] for r in mapping):
         return 1
     registry = read(GRAPH_DIR / "aliases/global_registry.json")
     if not args.all:
         # 部分重建时沿用其余论文以保持全局索引与逐篇产物一致。
-        other = [read(p) for p in sorted(OUTPUT.glob("P???_graph.json")) if p.name[:4] not in ids]
+        other = [read(p) for p in sorted(out_dir.glob("P???_graph.json")) if p.name[:4] not in ids]
     else:
         other = []
     corpus = sorted(docs + other, key=lambda d: d["paper_id"])
@@ -147,15 +185,15 @@ def main():
     validate_global_index(index, corpus, registry)
     result["global_counts"] = count_shared(index)
     print("R15", result["global_counts"])
-    OUTPUT.mkdir(exist_ok=True, parents=True)
-    write(OUTPUT / "global_index.json", index)
+    out_dir.mkdir(exist_ok=True, parents=True)
+    write(out_dir / "global_index.json", index)
     for doc in docs:
-        write(OUTPUT / (doc["paper_id"] + "_graph.json"), doc)
+        write(out_dir / (doc["paper_id"] + "_graph.json"), doc)
     if args.all:
-        write(OUTPUT / "extraction_report.json", result)
-        write(OUTPUT / "global_candidates.json", list(candidates(docs)))
-        write(OUTPUT / "k1_crosswalk.json", mapping)
-        spot_check(docs)
+        write(out_dir / "extraction_report.json", result)
+        write(out_dir / "global_candidates.json", list(candidates(docs)))
+        write(out_dir / "k1_crosswalk.json", mapping)
+        spot_check(docs, path=spot_path)
     return 0
 
 

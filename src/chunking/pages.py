@@ -27,6 +27,8 @@ def attach_pages(blocks: list[dict], source: Path, md: str, paper_id: str) -> No
     if (data["schema"] != 1 or data["paper_id"] != paper_id
             or data["md_sha256"] != hashlib.sha256(md.encode()).hexdigest()):
         raise ValueError(f"{path} 与正文不匹配，请重新生成页码映射")
+    # 格式符仍占字符位置。仅跳过明确标注且可从原行核实的纯围栏。
+    formatting = set(data.get("format_only_lines", []))
     records = {row["line"]: row for row in data["lines"]}
     if len(records) != len(data["lines"]):
         raise ValueError(f"{path} 页码行重复")
@@ -40,6 +42,13 @@ def attach_pages(blocks: list[dict], source: Path, md: str, paper_id: str) -> No
             continue
         strings.append(text)
         row = records.pop(n, None)
+        if n in formatting:
+            if row is not None or not re.fullmatch(r"\s*(?:```|~~~)[\w+-]*\s*", line):
+                raise ValueError(f"{path} 第 {n} 行不符合纯围栏声明")
+            formatting.remove(n)
+            spans.append((position, position + len(text), ()))
+            position += len(text)
+            continue
         if row is None:
             spans.append((position, position + len(text), None))
             position += len(text)
@@ -55,7 +64,7 @@ def attach_pages(blocks: list[dict], source: Path, md: str, paper_id: str) -> No
         if start != len(text):
             raise ValueError(f"{path} 第 {n} 行页码区间不完整")
         position += len(text)
-    if records:
+    if records or formatting:
         raise ValueError(f"{path} 页码行与正文不一致")
     stream = "".join(strings)
     cursor = 0
@@ -76,12 +85,14 @@ def attach_pages(blocks: list[dict], source: Path, md: str, paper_id: str) -> No
                 break
             index += 1
         block["_page_spans"] = segment
-        block["page"] = segment[0][2][0] if segment and all(s[2] for s in segment) else None
+        marks = [mark for _, _, mark in segment if mark != ()]
+        block["page"] = marks[0][0] if marks and all(marks) else None
     if cursor != len(stream):
         raise ValueError(f"{path} 剩余正文未定位")
 
 
 def _set_pages(chunk: Chunk, marks: list) -> None:
+    marks = [mark for mark in marks if mark != ()]
     if not marks or not all(marks):
         chunk.page = None
         return

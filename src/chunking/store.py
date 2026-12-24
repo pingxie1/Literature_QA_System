@@ -61,15 +61,22 @@ def _read_jsonl(path: Path) -> list[Chunk]:
     return chunks
 
 
-def load_artifacts(version: str | None = None) -> tuple[list[Chunk], list[Chunk], dict]:
-    """返回 ``(子块+引用, 父块, build_report)``。"""
+def load_artifacts_from_dir(directory: Path) -> tuple[list[Chunk], list[Chunk], dict]:
+    """从指定隔离目录读取 ``(子块+引用, 父块, build_report)``。"""
 
-    directory = version_dir(version)
+    if not directory.is_dir():
+        raise CorpusNotReadyError(f"切块产物目录不存在: {directory}")
     children = _read_jsonl(directory / "chunks.jsonl")
     parents = _read_jsonl(directory / "parents.jsonl")
     report_path = directory / "build_report.json"
     report = json.loads(report_path.read_text(encoding="utf-8")) if report_path.is_file() else {}
     return children, parents, report
+
+
+def load_artifacts(version: str | None = None) -> tuple[list[Chunk], list[Chunk], dict]:
+    """返回 ``(子块+引用, 父块, build_report)``。"""
+
+    return load_artifacts_from_dir(version_dir(version))
 
 
 def check_artifacts(

@@ -19,6 +19,7 @@ import statistics
 import sys
 from collections import Counter
 from datetime import datetime
+from pathlib import Path
 
 from _bootstrap import ROOT  # noqa: F401
 from src.chunking.builder import build_chunks_with_parents
@@ -26,6 +27,7 @@ from src.chunking.packer import reconstruct_block
 from src.chunking.parser import parse_document, resolve_source
 from src.chunking.store import page_sources
 from src.config.settings import load_config
+from src.corpus.isolation import assert_isolated_target
 from src.corpus.loader import load_corpus
 from src.exceptions import CorpusNotReadyError
 from src.paths import CHUNKS_DIR, PAPERS_META_DIR
@@ -132,10 +134,19 @@ def main() -> int:
     )
     parser.add_argument("--paper", default="", help="只处理指定 paper_id，如 P001（单篇先行验证）。")
     parser.add_argument("--version", default="v3", help="产物版本目录名，默认 v3。")
+    parser.add_argument("--output-dir", default="", help="隔离切块输出目录（指定后不写入 data/chunks 与 ACTIVE）。")
+    parser.add_argument("--metadata-dir", default="", help="可选复核元数据目录（按 <pid>/manifest.json 布局）。")
     parser.add_argument("--no-activate", action="store_true", help="暂不切换 ACTIVE，便于验收新索引")
+    parser.add_argument("--allow-formal", action="store_true", help="显式允许写入正式受保护切块版本或 ACTIVE")
     args = parser.parse_args()
 
+    target_dir = Path(args.output_dir) if args.output_dir else (CHUNKS_DIR / args.version)
+    assert_isolated_target(target_dir, allow_formal=args.allow_formal)
+    if not args.output_dir and not args.no_activate:
+        assert_isolated_target(CHUNKS_DIR / "ACTIVE", allow_formal=args.allow_formal)
+
     source = args.directory or str(PAPERS_META_DIR)
+    meta_dir = Path(args.metadata_dir) if args.metadata_dir else None
     try:
         papers = load_corpus(source)
         if args.paper:
@@ -143,12 +154,14 @@ def main() -> int:
             if not papers:
                 print(f"没有找到 {args.paper}")
                 return 2
-        children, parents = build_chunks_with_parents(papers, require_pass=True)
+        if meta_dir is not None:
+            children, parents = build_chunks_with_parents(papers, require_pass=True, metadata_dir=meta_dir)
+        else:
+            children, parents = build_chunks_with_parents(papers, require_pass=True)
     except CorpusNotReadyError as exc:
         print(exc)
         return 2
 
-    target_dir = CHUNKS_DIR / args.version
     target_dir.mkdir(parents=True, exist_ok=True)
     with (target_dir / "chunks.jsonl").open("w", encoding="utf-8") as handle:
         for chunk in children:
@@ -204,7 +217,7 @@ def main() -> int:
     (target_dir / "build_report.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    if not args.no_activate:
+    if not args.no_activate and not args.output_dir:
         (CHUNKS_DIR / "ACTIVE").write_text(args.version, encoding="utf-8")
 
     print(
@@ -216,7 +229,8 @@ def main() -> int:
         f"已吸附题注的表分片 {report['counts']['caption_attached']}。"
     )
     print(f"重建校验失败 {len(failures)} 块；无父块子块 {report['checks']['child_without_parent']} 个。")
-    print(f"写入 {target_dir.relative_to(ROOT)}，页码覆盖 {report['checks']['page_non_null']}/{len(children)}。")
+    display_target = target_dir.relative_to(ROOT) if target_dir.resolve().is_relative_to(ROOT.resolve()) else target_dir
+    print(f"写入 {display_target}，页码覆盖 {report['checks']['page_non_null']}/{len(children)}。")
     return 0 if not failures else 1
 
 

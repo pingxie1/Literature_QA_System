@@ -577,8 +577,9 @@ def normalized_key(name: str) -> str:
     return re.sub(r"[\W_]+", "", name.casefold())
 
 
-def load_review_table(pid: str, paper: dict) -> dict:
-    table = json.loads((ALIAS_DIR / "v2" / f"{pid}.json").read_text(encoding="utf8"))
+def load_review_table(pid: str, paper: dict, *, path: Path | None = None) -> dict:
+    target = path or (ALIAS_DIR / "v2" / f"{pid}.json")
+    table = json.loads(target.read_text(encoding="utf8"))
     check_review_table(table, pid, paper)
     return table
 
@@ -600,15 +601,26 @@ def check_review_table(table: dict, pid: str, paper: dict) -> None:
         items = paper["method"][field.split(".")[1]] if field.startswith("method") else paper[field]
         for index, item in enumerate(items):
             expected[f"paper.{field}[{index}]"] = item.get("name") or item.get("text")
+    covered = set()
     seen = set()
+    valid_contrib_statuses = {"proposed_new", "adapted", "reused", "surveyed_only", "uncertain"}
     for e in table["entries"]:
         field = e["source_field"]
-        if field != "body" and (field not in expected or expected.pop(field) != e["raw_name"]):
-            raise ValueError(f"{pid} 核验表字段重复或已漂移 {field}")
+        if field != "body":
+            if field not in expected or expected[field] != e["raw_name"]:
+                raise ValueError(f"{pid} 核验表字段重复或已漂移 {field}")
+            covered.add(field)
         if not reviewed(e) or not e["basis"].strip() or not e["quote"].strip():
             raise ValueError(f"{pid} 缺少裁决或依据 {field}")
+        contrib_status = e.get("contribution_status")
+        if contrib_status is not None and contrib_status not in valid_contrib_statuses:
+            raise ValueError(f"{pid} 非法贡献状态 {contrib_status!r} ({field})")
         kind, rel = e.get("entity_type"), e["relation_type"]
         origin = e["origin"]
+        if contrib_status == "surveyed_only" and rel:
+            raise ValueError(f"{pid} 仅综述对象不得新增实验关系 {field}")
+        if contrib_status in {"adapted", "reused", "uncertain"} and rel == "PROPOSES" and not e.get("confirmed_contribution"):
+            raise ValueError(f"{pid} 未经贡献核验的 {contrib_status} 候选不得自动生成 PROPOSES ({field})")
         if not kind and not rel and origin in {"surveyed_only", "excluded", "uncertain"}:
             continue
         usage = {"Method": "USES", "Dataset": "USES_DATASET", "Metric": "EVALUATES_WITH", "Task": None}
@@ -626,8 +638,9 @@ def check_review_table(table: dict, pid: str, paper: dict) -> None:
             raise ValueError(f"{pid} 方法分类或角色错误 {field}")
         if kind == "Metric" and e["metric_category"] not in METRIC_CATEGORIES:
             raise ValueError(f"{pid} 指标分类错误 {field}")
-    if expected:
-        raise ValueError(f"{pid} 未核验 {list(expected)}")
+    missing = [f for f in expected if f not in covered]
+    if missing:
+        raise ValueError(f"{pid} 未核验 {missing}")
     active = {(e.get("entity_type"), e["canonical_name"]) for e in table["entries"]
               if e.get("entity_type") and e["origin"] != "surveyed_only"}
     pairs = set()

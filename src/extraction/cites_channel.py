@@ -312,6 +312,38 @@ def collect_citation_keys(text: str, *, extended=False) -> list[CitationKey]:
 # ---------------------------------------------------------------------------
 
 
+def query_example_citations(chunks: list, *, superscript: bool = False) -> list[dict]:
+    """单独查询明确标注为 example 的引用事件（只读查询，绝不生成论文 CITES）。"""
+    events: list[dict] = []
+    for chunk in chunks:
+        meta = getattr(chunk, "metadata", {}) or {}
+        if meta.get("citation_scope") != "example":
+            continue
+        text = getattr(chunk, "content", "")
+        if not isinstance(text, str):
+            continue
+        for key in collect_citation_keys(text, extended=True):
+            events.append({
+                "kind": "author_year",
+                "chunk_id": getattr(chunk, "chunk_id", None),
+                "section": getattr(chunk, "section", None),
+                "section_id": meta.get("policy_section_id"),
+                "surface": key.surface,
+                "surname": key.surname,
+                "year": key.year,
+            })
+        for num in scan_numeric_citations(text, superscript=superscript):
+            events.append({
+                "kind": "numeric",
+                "chunk_id": getattr(chunk, "chunk_id", None),
+                "section": getattr(chunk, "section", None),
+                "section_id": meta.get("policy_section_id"),
+                "surface": num.surface,
+                "number": num.number,
+            })
+    return events
+
+
 def build_cites(
     paper_id: str,
     chunks: list,
@@ -319,19 +351,38 @@ def build_cites(
     corrections: dict | None = None,
     corpus_titles: dict | None = None,
     superscript=False,
+    citation_scope: str = "paper",
 ) -> CitesResult:
     """从切块产物建 CITES 子图。``chunks`` 为该篇的 ``Chunk`` 列表。"""
 
     from src.extraction.alias import normalized_key
     extended = corrections is not None
     references = [c for c in chunks if _block_type(c) == "reference_entry"]
-    body = [
+    raw_body_candidates = [
         c
         for c in chunks
         if (_block_type(c) in ("paragraph", "table_caption", "figure_caption")
             or (extended and _block_type(c) == "table"))
         and str((getattr(c, "metadata", {}) or {}).get("zone") or "") != "references"
     ]
+    body = []
+    example_scope_blocks = 0
+    excluded_scope_blocks = 0
+    unresolved_scope_blocks = 0
+    for c in raw_body_candidates:
+        meta = getattr(c, "metadata", {}) or {}
+        cscope = meta.get("citation_scope")
+        if cscope is None:
+            # 无策略元数据的旧版切块保持兼容
+            body.append(c)
+        elif cscope == citation_scope:
+            body.append(c)
+        elif cscope == "example":
+            example_scope_blocks += 1
+        elif cscope == "unresolved":
+            unresolved_scope_blocks += 1
+        else:
+            excluded_scope_blocks += 1
 
     result = CitesResult()
     coverage = {
@@ -346,33 +397,73 @@ def build_cites(
 
     identities: list[ReferenceIdentity] = []
     failed: list[str] = []
-    # 编号按参考文献原始顺序，与解析成败无关
+    # 编号按参考文献原始顺序，与解析成败无关；若切块携带上游有效映射（reference_meta），
+    # 直接读取逻辑条目并跳过启发式续块合并，历史 K1 裁决仍按 anchor_raw_block 对齐。
     ordered: list[tuple[int, ReferenceIdentity | None, object]] = []
-    joined = {}
-    for position, chunk in enumerate(references, start=1):
-        if position in joined:
-            continue
-        text = getattr(chunk, "content", "")
-        if extended and position < len(references):
-            tail = references[position].content
-            # 上游按页截断的作者名单或年份，保留首块序号，两个原文片段分别定位。
-            if (text.endswith(",") or re.match(r"^\(?[12]\d{3}[.)]", tail)
-                    or re.search(r"\. (?:19|20)\d{2}\.$", text) and "arXiv preprint" in tail):
-                if not tail.startswith("[") and parse_reference(text + " " + tail, extended=True):
-                    joined[position + 1] = tail
-                    text += " " + tail
-        identity = (
-            parse_reference(text, position=position, extended=extended) if isinstance(text, str) else None
-        )
-        ordered.append((position, identity, chunk))
-        if identity is None:
-            failed.append(str(text)[:120])
-        else:
-            identities.append(identity)
+    joined: dict[int, str] = {}
+    mapped_parts: dict[int, list[str]] = {}
+    mapped_info: dict[int, dict] = {}
+    has_ref_map = any(
+        isinstance((getattr(c, "metadata", {}) or {}).get("reference_meta"), dict)
+        for c in references
+    )
+    if has_ref_map:
+        excluded_count = 0
+        joined_count = 0
+        for position, chunk in enumerate(references, start=1):
+            rmeta = (getattr(chunk, "metadata", {}) or {}).get("reference_meta") or {}
+            op = rmeta.get("operation")
+            if op == "excluded":
+                excluded_count += 1
+                continue
+            if op == "continuation_of":
+                continue
+            anchor = int(rmeta.get("anchor_raw_block") or position)
+            text = str(rmeta.get("joined_text") or getattr(chunk, "content", ""))
+            parts = list(rmeta.get("parts") or [getattr(chunk, "content", "")])
+            if op == "join":
+                joined_count += 1
+            mapped_parts[anchor] = parts
+            mapped_info[anchor] = rmeta
+            identity = (
+                parse_reference(text, position=anchor, extended=extended)
+                if isinstance(text, str)
+                else None
+            )
+            ordered.append((anchor, identity, chunk))
+            if identity is None:
+                failed.append(str(text)[:120])
+            else:
+                identities.append(identity)
+        coverage["reference_map_used"] = True
+        coverage["logical_entries"] = len(ordered)
+        coverage["excluded_blocks"] = excluded_count
+        coverage["continuations"] = joined_count
+    else:
+        for position, chunk in enumerate(references, start=1):
+            if position in joined:
+                continue
+            text = getattr(chunk, "content", "")
+            if extended and position < len(references):
+                tail = references[position].content
+                # 上游按页截断的作者名单或年份，保留首块序号，两个原文片段分别定位。
+                if (text.endswith(",") or re.match(r"^\(?[12]\d{3}[.)]", tail)
+                        or re.search(r"\. (?:19|20)\d{2}\.$", text) and "arXiv preprint" in tail):
+                    if not tail.startswith("[") and parse_reference(text + " " + tail, extended=True):
+                        joined[position + 1] = tail
+                        text += " " + tail
+            identity = (
+                parse_reference(text, position=position, extended=extended) if isinstance(text, str) else None
+            )
+            ordered.append((position, identity, chunk))
+            if identity is None:
+                failed.append(str(text)[:120])
+            else:
+                identities.append(identity)
+        if extended:
+            coverage["continuations"] = len(joined)
 
     coverage["unparseable"] = len(failed)
-    if extended:
-        coverage["continuations"] = len(joined)
     index = build_reference_index(identities)
 
     # ---- 正文引用 → References 位置 ---------------------------------------
@@ -485,9 +576,15 @@ def build_cites(
             "source_channel": CHANNEL_C,
         }
 
-        reference_parts = [reference_evidence]
-        if position + 1 in joined:
-            reference_parts.append({**reference_evidence, "evidence_text": joined[position + 1]})
+        if position in mapped_parts:
+            reference_parts = [
+                {**reference_evidence, "evidence_text": part}
+                for part in mapped_parts[position]
+            ]
+        else:
+            reference_parts = [reference_evidence]
+            if position + 1 in joined:
+                reference_parts.append({**reference_evidence, "evidence_text": joined[position + 1]})
         entity = {
             "entity_id": entity_id,
             "canonical_name": correction.get("resolved_target") or identity.title or f"{identity.surname} {identity.year_text}",
@@ -497,6 +594,15 @@ def build_cites(
             "evidence": reference_parts.copy(),
             "external": True,
         }
+        if position in mapped_info:
+            info = mapped_info[position]
+            entity["reference_mapping"] = {
+                "logical_index": info.get("logical_index"),
+                "raw_blocks": info.get("raw_blocks"),
+                "printed_number": info.get("printed_number"),
+                "source_lines": info.get("source_lines"),
+                "operation": info.get("operation"),
+            }
         if evidence_body is not None:
             entity["evidence"].insert(0, evidence_body)
 
@@ -626,6 +732,12 @@ def build_cites(
     coverage["numeric_marks"] = numeric_marks
     coverage["numeric_entries"] = len(number_map)
     coverage["number_problems"] = number_problems
+    if example_scope_blocks or excluded_scope_blocks or unresolved_scope_blocks:
+        example_events = query_example_citations(chunks, superscript=superscript)
+        coverage["example_scope_blocks"] = example_scope_blocks
+        coverage["example_citation_events"] = len(example_events)
+        coverage["excluded_scope_blocks"] = excluded_scope_blocks
+        coverage["unresolved_policy_blocks"] = unresolved_scope_blocks
 
     result.coverage = coverage
     return result

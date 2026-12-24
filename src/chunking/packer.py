@@ -219,9 +219,14 @@ class _ChildPacker:
                 min_chars=self.cfg["substantive_short_min_chars"],
             )
         )
-        indexable = block_type in INDEXABLE_TYPES and (
+        base_indexable = block_type in INDEXABLE_TYPES and (
             len(content.strip()) >= threshold or substantive_short
         )
+        retrieval_scope = block.get("retrieval_scope")
+        if retrieval_scope is not None:
+            indexable = base_indexable and (retrieval_scope == "default")
+        else:
+            indexable = base_indexable
         uid = _chunk_uid(
             self.paper_id,
             block.get("zone"),
@@ -230,6 +235,35 @@ class _ChildPacker:
             row_range,
             content,
         )
+        metadata = {
+            "level": LEVEL_CHILD,
+            "parent_id": None,
+            "content_hash": digest,
+            "chunk_uid": uid,
+            "row_range": row_range,
+            "section_path": list(block.get("section_path") or []),
+            "section_instance_id": block.get("section_instance_id"),
+            "paper_title": block.get("paper_title"),
+            "zone": block.get("zone"),
+            "order": block.get("order"),
+            "block_id": block.get("block_id"),
+            "overlap_prefix_chars": overlap_prefix_chars,
+            "hard_split": hard_split,
+            "indexable": indexable,
+        }
+        if retrieval_scope is not None:
+            metadata["purpose"] = block.get("purpose")
+            metadata["retrieval_scope"] = retrieval_scope
+            metadata["citation_scope"] = block.get("citation_scope")
+            metadata["policy_source"] = block.get("policy_source")
+            metadata["policy_unresolved"] = bool(block.get("policy_unresolved", False))
+            if block.get("policy_section_id"):
+                metadata["policy_section_id"] = block["policy_section_id"]
+            if block.get("unresolved_reason"):
+                metadata["unresolved_reason"] = block["unresolved_reason"]
+            if block.get("source_lines"):
+                metadata["source_lines"] = list(block["source_lines"])
+            metadata["separate_indexable"] = bool(base_indexable and retrieval_scope == "separate")
         chunk = Chunk(
             chunk_id=f"{self.paper_id}:c{self.seq:04d}",
             paper_id=self.paper_id,
@@ -237,22 +271,7 @@ class _ChildPacker:
             section=block.get("section"),
             page=block.get("page"),
             block_type=block_type,
-            metadata={
-                "level": LEVEL_CHILD,
-                "parent_id": None,
-                "content_hash": digest,
-                "chunk_uid": uid,
-                "row_range": row_range,
-                "section_path": list(block.get("section_path") or []),
-                "section_instance_id": block.get("section_instance_id"),
-                "paper_title": block.get("paper_title"),
-                "zone": block.get("zone"),
-                "order": block.get("order"),
-                "block_id": block.get("block_id"),
-                "overlap_prefix_chars": overlap_prefix_chars,
-                "hard_split": hard_split,
-                "indexable": indexable,
-            },
+            metadata=metadata,
         )
         self.children.append(chunk)
         self.blocks_by_id.setdefault(str(block.get("block_id")), []).append(chunk)
@@ -264,6 +283,30 @@ class _ChildPacker:
             return
         self.ref_seq += 1
         digest = _content_hash(content)
+        ref_metadata = {
+            "level": LEVEL_REFERENCE,
+            "parent_id": None,
+            "zone": block.get("zone", "references"),
+            "order": block.get("order"),
+            "block_id": block.get("block_id"),
+            "overlap_prefix_chars": 0,
+            "content_hash": digest,
+            "chunk_uid": _chunk_uid(
+                self.paper_id,
+                block.get("zone", "references"),
+                block.get("section_instance_id"),
+                block.get("block_id"),
+                "",
+                content,
+            ),
+            "row_range": "",
+            "indexable": False,
+            "section_path": list(block.get("section_path") or []),
+            "section_instance_id": block.get("section_instance_id"),
+            "paper_title": block.get("paper_title"),
+        }
+        if "reference_meta" in block:
+            ref_metadata["reference_meta"] = dict(block["reference_meta"])
         self.children.append(
             Chunk(
                 chunk_id=f"{self.paper_id}:r{self.ref_seq:04d}",
@@ -272,28 +315,7 @@ class _ChildPacker:
                 section=block.get("section"),
                 page=block.get("page"),
                 block_type=BlockType.REFERENCE_ENTRY,
-                metadata={
-                    "level": LEVEL_REFERENCE,
-                    "parent_id": None,
-                    "zone": block.get("zone", "references"),
-                    "order": block.get("order"),
-                    "block_id": block.get("block_id"),
-                    "overlap_prefix_chars": 0,
-                    "content_hash": digest,
-                    "chunk_uid": _chunk_uid(
-                        self.paper_id,
-                        block.get("zone", "references"),
-                        block.get("section_instance_id"),
-                        block.get("block_id"),
-                        "",
-                        content,
-                    ),
-                    "row_range": "",
-                    "indexable": False,
-                    "section_path": list(block.get("section_path") or []),
-                    "section_instance_id": block.get("section_instance_id"),
-                    "paper_title": block.get("paper_title"),
-                },
+                metadata=ref_metadata,
             )
         )
 
@@ -487,6 +509,8 @@ class _ChildPacker:
                 )
             ):
                 parts[0].metadata["indexable"] = False
+                if "separate_indexable" in parts[0].metadata:
+                    parts[0].metadata["separate_indexable"] = False
 
         child_seq = 0
         ref_seq = 0
@@ -648,6 +672,9 @@ def pack_parents(children: list[Chunk], config: dict | None = None) -> list[Chun
                 last.paper_id == child.paper_id
                 and last.metadata.get("zone") == meta.get("zone")
                 and last.metadata.get("section_instance_id") == meta.get("section_instance_id")
+                and last.metadata.get("retrieval_scope") == meta.get("retrieval_scope")
+                and last.metadata.get("citation_scope") == meta.get("citation_scope")
+                and last.metadata.get("purpose") == meta.get("purpose")
             )
             if (
                 not same_group
@@ -669,6 +696,9 @@ def pack_parents(children: list[Chunk], config: dict | None = None) -> list[Chun
                 and prev[-1].metadata.get("zone") == group[0].metadata.get("zone")
                 and prev[-1].metadata.get("section_instance_id")
                 == group[0].metadata.get("section_instance_id")
+                and prev[-1].metadata.get("retrieval_scope") == group[0].metadata.get("retrieval_scope")
+                and prev[-1].metadata.get("citation_scope") == group[0].metadata.get("citation_scope")
+                and prev[-1].metadata.get("purpose") == group[0].metadata.get("purpose")
             )
             if same_group and total(group) < floor and total(prev) + total(group) <= hard_max:
                 prev.extend(group)
@@ -684,6 +714,26 @@ def pack_parents(children: list[Chunk], config: dict | None = None) -> list[Chun
         parent_id = f"{paper_id}:p{counter[paper_id]:04d}"
         content = "\n".join(item.content for item in group)
         digest = _content_hash(content)
+        parent_meta = {
+            "level": LEVEL_PARENT,
+            "child_ids": [item.chunk_id for item in group],
+            "chunk_uid": f"{paper_id}:p{digest[:12]}",
+            "content_hash": digest,
+            "section_path": list(head.metadata.get("section_path") or []),
+            "section_instance_id": head.metadata.get("section_instance_id"),
+            "zone": head.metadata.get("zone"),
+            "paper_title": head.metadata.get("paper_title"),
+            "indexable": False,
+            "overlap_prefix_chars": 0,
+        }
+        if "retrieval_scope" in head.metadata:
+            parent_meta["purpose"] = head.metadata.get("purpose")
+            parent_meta["retrieval_scope"] = head.metadata.get("retrieval_scope")
+            parent_meta["citation_scope"] = head.metadata.get("citation_scope")
+            parent_meta["policy_source"] = head.metadata.get("policy_source")
+            parent_meta["policy_unresolved"] = bool(head.metadata.get("policy_unresolved", False))
+            if head.metadata.get("policy_section_id"):
+                parent_meta["policy_section_id"] = head.metadata["policy_section_id"]
         parents.append(
             Chunk(
                 chunk_id=parent_id,
@@ -691,18 +741,7 @@ def pack_parents(children: list[Chunk], config: dict | None = None) -> list[Chun
                 content=content,
                 section=head.section,
                 block_type=_parent_type(group),
-                metadata={
-                    "level": LEVEL_PARENT,
-                    "child_ids": [item.chunk_id for item in group],
-                    "chunk_uid": f"{paper_id}:p{digest[:12]}",
-                    "content_hash": digest,
-                    "section_path": list(head.metadata.get("section_path") or []),
-                    "section_instance_id": head.metadata.get("section_instance_id"),
-                    "zone": head.metadata.get("zone"),
-                    "paper_title": head.metadata.get("paper_title"),
-                    "indexable": False,
-                    "overlap_prefix_chars": 0,
-                },
+                metadata=parent_meta,
             )
         )
         locate_parent(parents[-1], group)

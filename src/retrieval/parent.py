@@ -13,6 +13,7 @@ from collections.abc import Iterable, Mapping, Sequence
 
 from src.config.settings import ParentContextConfig
 from src.logging_utils import get_logger
+from src.retrieval.index_text import matches_retrieval_scope
 from src.schemas.chunk import Chunk
 from src.schemas.retrieval import Matched, RetrievalResult
 
@@ -33,6 +34,8 @@ def expand_to_parents(
     matches: Sequence[RetrievalResult],
     parents: Iterable[Chunk] | Mapping[str, Chunk],
     config: ParentContextConfig | None = None,
+    *,
+    retrieval_scope: str | None = "default",
 ) -> list[Matched]:
     """给每条命中挂上父块。**条数与顺序不变**，只截断上下文份数。
 
@@ -51,7 +54,9 @@ def expand_to_parents(
         if cfg.enabled:
             parent_id = result.metadata.get(PARENT_ID_FIELD)
             if isinstance(parent_id, str) and parent_id:
-                parent = index.get(parent_id)
+                candidate = index.get(parent_id)
+                if candidate is not None and matches_retrieval_scope(candidate, retrieval_scope):
+                    parent = candidate
         if parent is not None:
             # 去重键：默认按父块；关闭去重时同父块也各自编号（会重复渲染，仅用于对照）
             key = parent.chunk_id if cfg.dedup_by_parent else f"{parent.chunk_id}#{len(expanded)}"

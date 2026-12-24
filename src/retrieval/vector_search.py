@@ -8,6 +8,7 @@ from src.chunking.pages import page_metadata
 from src.embedding.base import BaseEmbedding
 from src.embedding.vector_store import BaseVectorStore
 from src.exceptions import RetrievalError
+from src.retrieval.index_text import matches_retrieval_scope
 from src.schemas.retrieval import RetrievalResult, SourceType
 
 
@@ -26,6 +27,7 @@ class VectorSearcher:
         top_k: int = 5,
         *,
         paper_id: str | None = None,
+        retrieval_scope: str | None = "default",
     ) -> list[RetrievalResult]:
         if not query.strip():
             self.last_timings = {"embed": 0.0, "store_search": 0.0}
@@ -34,7 +36,11 @@ class VectorSearcher:
         vector = self.embedder.encode([query])[0]
         embed_seconds = time.perf_counter() - started
         return self.search_by_vector(
-            vector, top_k, paper_id=paper_id, embed_seconds=embed_seconds
+            vector,
+            top_k,
+            paper_id=paper_id,
+            embed_seconds=embed_seconds,
+            retrieval_scope=retrieval_scope,
         )
 
     def search_by_vector(
@@ -44,6 +50,7 @@ class VectorSearcher:
         *,
         paper_id: str | None = None,
         embed_seconds: float = 0.0,
+        retrieval_scope: str | None = "default",
     ) -> list[RetrievalResult]:
         """用已编码的查询向量检索，便于把查询编码与向量库检索分开计时。"""
 
@@ -51,13 +58,34 @@ class VectorSearcher:
             self.last_timings = {"embed": embed_seconds, "store_search": 0.0}
             return []
         started = time.perf_counter()
-        hits = self.store.search(vector, top_k, paper_id=paper_id)
+        fetch_k = top_k if retrieval_scope is None else max(top_k * 4, top_k + 20)
+        hits = self.store.search(vector, fetch_k, paper_id=paper_id)
+        if retrieval_scope is not None:
+            hits = [(c, s) for c, s in hits if matches_retrieval_scope(c, retrieval_scope)][:top_k]
+        else:
+            hits = hits[:top_k]
         self.last_timings = {
             "embed": embed_seconds,
             "store_search": time.perf_counter() - started,
         }
         results: list[RetrievalResult] = []
         for rank, (chunk, score) in enumerate(hits, start=1):
+            meta = {
+                "rank": rank,
+                "section": chunk.section,
+                "page": chunk.page,
+                **page_metadata(chunk.metadata),
+                "block_type": chunk.block_type.value,
+                "paper_title": chunk.metadata.get("paper_title"),
+                "caption_text": chunk.metadata.get("caption_text"),
+                "retrieval_path": "vector",
+                # FIX-4：父块关联必须随命中带上来，否则 expand_to_parents 拿不到上下文
+                "parent_id": chunk.metadata.get("parent_id"),
+                "section_path": list(chunk.metadata.get("section_path") or []),
+            }
+            if "retrieval_scope" in chunk.metadata:
+                meta["retrieval_scope"] = chunk.metadata.get("retrieval_scope")
+                meta["purpose"] = chunk.metadata.get("purpose")
             results.append(
                 RetrievalResult(
                     result_id=f"vector:{chunk.chunk_id}",
@@ -67,19 +95,7 @@ class VectorSearcher:
                     paper_id=chunk.paper_id,
                     chunk_id=chunk.chunk_id,
                     evidence=chunk.content,
-                    metadata={
-                        "rank": rank,
-                        "section": chunk.section,
-                        "page": chunk.page,
-                        **page_metadata(chunk.metadata),
-                        "block_type": chunk.block_type.value,
-                        "paper_title": chunk.metadata.get("paper_title"),
-                        "caption_text": chunk.metadata.get("caption_text"),
-                        "retrieval_path": "vector",
-                        # FIX-4：父块关联必须随命中带上来，否则 expand_to_parents 拿不到上下文
-                        "parent_id": chunk.metadata.get("parent_id"),
-                        "section_path": list(chunk.metadata.get("section_path") or []),
-                    },
+                    metadata=meta,
                 )
             )
         return results

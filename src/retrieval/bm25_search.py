@@ -7,6 +7,7 @@ from collections import Counter
 
 from src.chunking.pages import page_metadata
 from src.exceptions import RetrievalError
+from src.retrieval.index_text import matches_retrieval_scope
 from src.schemas.chunk import Chunk
 from src.schemas.retrieval import RetrievalResult, SourceType
 from src.text_utils import tokenize
@@ -42,6 +43,7 @@ class BM25Searcher:
         top_k: int = 5,
         *,
         paper_id: str | None = None,
+        retrieval_scope: str | None = "default",
     ) -> list[RetrievalResult]:
         tokens = tokenize(query)
         if not tokens or not self.chunks or top_k <= 0:
@@ -49,6 +51,10 @@ class BM25Searcher:
         total = len(self.chunks)
         scores: list[tuple[int, float]] = []
         for index, term_freq in enumerate(self._term_freqs):
+            if retrieval_scope is not None and not matches_retrieval_scope(
+                self.chunks[index], retrieval_scope
+            ):
+                continue
             length = len(self._docs[index]) or 1
             score = 0.0
             for token in tokens:
@@ -72,6 +78,22 @@ class BM25Searcher:
         results: list[RetrievalResult] = []
         for rank, (index, score) in enumerate(scores[:top_k], start=1):
             chunk = self.chunks[index]
+            meta = {
+                "rank": rank,
+                "section": chunk.section,
+                "page": chunk.page,
+                **page_metadata(chunk.metadata),
+                "block_type": chunk.block_type.value,
+                "paper_title": chunk.metadata.get("paper_title"),
+                "caption_text": chunk.metadata.get("caption_text"),
+                "retrieval_path": "bm25",
+                # FIX-4：父块关联必须随命中带上来，否则 expand_to_parents 拿不到上下文
+                "parent_id": chunk.metadata.get("parent_id"),
+                "section_path": list(chunk.metadata.get("section_path") or []),
+            }
+            if "retrieval_scope" in chunk.metadata:
+                meta["retrieval_scope"] = chunk.metadata.get("retrieval_scope")
+                meta["purpose"] = chunk.metadata.get("purpose")
             results.append(
                 RetrievalResult(
                     result_id=f"bm25:{chunk.chunk_id}",
@@ -81,19 +103,7 @@ class BM25Searcher:
                     paper_id=chunk.paper_id,
                     chunk_id=chunk.chunk_id,
                     evidence=chunk.content,
-                    metadata={
-                        "rank": rank,
-                        "section": chunk.section,
-                        "page": chunk.page,
-                        **page_metadata(chunk.metadata),
-                        "block_type": chunk.block_type.value,
-                        "paper_title": chunk.metadata.get("paper_title"),
-                        "caption_text": chunk.metadata.get("caption_text"),
-                        "retrieval_path": "bm25",
-                        # FIX-4：父块关联必须随命中带上来，否则 expand_to_parents 拿不到上下文
-                        "parent_id": chunk.metadata.get("parent_id"),
-                        "section_path": list(chunk.metadata.get("section_path") or []),
-                    },
+                    metadata=meta,
                 )
             )
         return results
