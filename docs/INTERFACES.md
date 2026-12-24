@@ -1,6 +1,6 @@
 # 模块接口
 
-下面是当前可调用的公开接口。系统已接入 19 篇复核文献。在线生成走 OpenAI 兼容接口，模型名以运行时配置为准。
+下面是当前可调用的公开接口。当前活动文本切块服务 19 篇复核文献（`v3_s30_pages`），图谱默认接入 20 篇全关系投影 `curated_v3`（含 `DEFINED_AS`）并启用定义与术语通道。在线生成走 OpenAI 兼容接口，模型名以运行时配置为准。
 
 ## 配置 `src/config/settings.py`
 
@@ -8,6 +8,15 @@
 - `get_embedding_config() -> dict`（无密钥）
 - `get_llm_config() -> dict`（只报告密钥是否配置）
 - `get_neo4j_config() -> dict`（不返回用户名和密码）
+
+`neo4j` 与 `retrieval.definition_channel` 线上默认项（[config.yaml](../config.yaml)）：
+
+| 键 | 当前默认 | 含义 |
+| --- | --- | --- |
+| `neo4j.dataset_id` | `curated_v3` | 图谱数据集命名空间；可用 `.env` 的 `NEO4J_DATASET_ID` 覆盖回退至 `curated_v2` / `curated_v1` |
+| `neo4j.curated_dir` | `data/graph/curated/v3` | Curated 图谱目录；可用 `NEO4J_CURATED_DIR` 覆盖 |
+| `retrieval.definition_channel.enabled` | `true` | 在 `hybrid` / `hybrid_kg` 中启用定义与术语专用通道（绕开 rerank 并保留原文原子块与页码） |
+| `retrieval.definition_channel.use_kg_defined_as` | `true` | `hybrid_kg` 且 `curated_v3` 就绪时优先复用图谱 `DEFINED_AS` 关系并回指原子块 |
 
 `retrieval.parent_context`（S19 新增，**不在** `chunking` 下，避免动切块指纹）：
 

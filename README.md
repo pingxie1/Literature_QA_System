@@ -1,7 +1,7 @@
 # 融合 RAG 与知识图谱的科研文献智能问答系统
 
-已接入 19 篇复核文献（P001–P019，全部 `PASS_WITH_REVIEW`）的问答原型。项目现状与评测口径见 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)。文档目录见 [docs/README.md](docs/README.md)。
-在线生成使用 OpenAI 兼容接口。以运行时配置为准，K1 实验使用 glm-4.7-flashx。最新验收与论文材料见 [K1 综合报告](docs/K1_K_FINAL_REPORT.md)。
+当前线上文本索引服务 19 篇复核文献（P001–P019，活动切块 `v3_s30_pages`），知识图谱默认接入 20 篇全关系投影 **`curated_v3`**（P001–P020，含 8 类关系与定义通道 `DEFINED_AS` 复用）。项目最新现状与评测口径见 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)，文档目录见 [docs/README.md](docs/README.md)。
+在线生成使用 OpenAI 兼容接口（以运行时配置为准，本机 `.env` 当前配置 `glm-4.7-flashx`）。K1 阶段历史验收与论文材料见 [K1 综合报告](docs/K1_K_FINAL_REPORT.md)，最新图谱与定义通道验收见 [图谱 V3 验收记录](docs/KG_EXTRACTION_V3_REPORT.md) 和 [定义通道验收记录](docs/DEFINITION_CHANNEL_REPORT.md)。
 
 ## 模型权重（仅本地）
 
@@ -18,18 +18,19 @@
 - 通过清理模块交付的同名 `.pages.json` 定位全文 PDF 物理页，引用支持多页和印刷页。[页码映射与复现](docs/PAGE_MAPPING.md)
 - 内存向量库、BM25、实体匹配和 Neo4j 内存客户端均可运行。
 - 用 RRF 融合多路结果，并保留每一路来源。
-- 可选启用[定义与术语通道](#定义与术语通道)，优先检索方法、组件和评价指标的原文定义，保留 PDF 页码。
+- 默认启用[定义与术语通道](#定义与术语通道)（`retrieval.definition_channel.enabled=true`），优先检索方法、组件和评价指标的原文定义，保留 PDF 页码，并在 `hybrid_kg` 下复用 `curated_v3` 的 `DEFINED_AS` 关系。
+- 知识图谱默认接入 `curated_v3`（20 篇、2,443 实体、2,456 关系、278 全局概念），支持 `CITES`、`AUTHORED_BY`、`PROPOSES`、`USES`、`USES_DATASET`、`EVALUATES_WITH`、`APPLIED_TO`、`DEFINED_AS` 八类关系检索与跨论文聚合；历史 `curated_v1` / `curated_v2` 隔离保留，可通过环境变量按需回退。
 - 调用配置的生成模型生成答案，再由程序按真实证据生成引用。伪造的文献编号和页码会被丢掉；证据不足时回答“无法确定”。
-- `vector`、`hybrid`、`hybrid_kg` 三种模式都能在 19 篇正式语料上走完。
+- `vector`、`hybrid`、`hybrid_kg` 三种模式均可在当前正式语料上走完。
 
 ## 当前不能做什么
 
 见 [docs/UNIMPLEMENTED.md](docs/UNIMPLEMENTED.md)。已知限制：
 
-- Curated v1 含 81 个 Paper、71 条已确认 CITES，只覆盖 10 篇来源论文。暂不支持 PROPOSES、USES 或入向查询。
-- 默认检索需要本地 BGE-M3 权重；权重保存在 `models/` 且不提交 Git。哈希向量仅用于显式测试。
-- 19 篇 shadow 产物与正式 Neo4j 数据集分开保存。154 条 FIX 未自动应用。
-- 早期 S29/S30 提供了小规模离线检索评测；`run_evaluation.py` 仍只是指标演示，详情见项目现状文档。
+- 文本活动切块 `ACTIVE` 仍为 `v3_s30_pages`（19 篇）；P020 已进入离线切块 `v3_s30_pages_p020` 与 `curated_v2`/`curated_v3` 图谱，但尚未切换 `ACTIVE` 与重建 20 篇向量索引；P021 仅完成离线回放，尚未纳入正式语料与图谱。
+- 图谱 V3 关系探针（36 题）验证的是开发集 BM25 基线候选证据覆盖率，尚缺独立留出集全量关系问答正确率评测与独立人工抽检；K1 遗留的 17 道待复核 Gold 题及引用校验边界项仍待收口。
+- 默认检索需要本地 BGE-M3 与 bge-reranker-v2-m3 权重；权重保存在 `models/` 且不提交 Git。哈希向量仅用于显式测试。
+- 早期 `run_evaluation.py` 仍只是指标演示；正式评测需使用 `evaluate_retrieval_modes.py`、`evaluate_kg_retrieval.py`、`evaluate_definition_channel.py` 等专项脚本，详情见项目现状文档。
 
 ## 目录
 
@@ -54,9 +55,9 @@ docs/                   现状、接口、接入说明与优化历史；目录�
 数据来源：`D:/毕设/Literature Question Answering System Integrating RAG and Knowledge Graph/data/literature`。
 整合脚本 `scripts/ingest_reviewed_corpus.py` 可重复执行，只复制不修改来源文件。
 
-## 使用现有 K1 数据
+## 运行与使用（当前默认 `curated_v3`）
 
-当前本机应从项目根目录运行。干净克隆还需准备正式语料、v3_s30 切块、匹配的向量索引、本地模型权重以及 Curated 文件。先检查就绪状态，不要覆盖已有数据。
+当前本机应从项目根目录运行。干净克隆还需准备正式语料、`v3_s30_pages` 切块、匹配的向量索引、本地模型权重、定义索引以及 Curated v3 文件。先检查就绪状态，不要覆盖已有数据。
 
 ```powershell
 $py = 'E:/anaconda/python.exe'
@@ -65,18 +66,17 @@ $py = 'E:/anaconda/python.exe'
 & $py -m streamlit run app.py
 ```
 
-基础依赖见 requirements.txt。真实环境另需 torch、FlagEmbedding、sentence-transformers、neo4j、streamlit。版本记录见本轮 thesis/environment.json。参考 .env.example 在本机设置 LLM_API_KEY、LLM_BASE_URL、LLM_MODEL_NAME 和 Neo4j 连接字段，勿提交凭据。已有 Curated v1 使用 [Neo4j 接入说明](docs/NEO4J_SETUP.md) 的连接检查即可。检查节点总数不能代替运行期对 dataset_id、计数和清单摘要的验证。
+基础依赖见 `requirements.txt`。真实环境另需 `torch`、`FlagEmbedding`、`sentence-transformers`、`neo4j`、`streamlit`。参考 `.env.example` 在本机设置 `LLM_API_KEY`、`LLM_BASE_URL`、`LLM_MODEL_NAME` 和 Neo4j 连接字段，勿提交凭据。`config.yaml` 默认指向 `neo4j.dataset_id=curated_v3` 与 `neo4j.curated_dir=data/graph/curated/v3`，如需回退到 `curated_v1` 或 `curated_v2`，可在 `.env` 中覆盖 `NEO4J_DATASET_ID` 和 `NEO4J_CURATED_DIR`（详见 [Neo4j 接入说明](docs/NEO4J_SETUP.md)）。检查节点总数不能代替运行期对 `dataset_id`、计数和清单摘要的验证。
 
-页面支持全库或单篇范围。选“默认”保留原模式选择，正式默认仍为 hybrid_kg、S0、配额 0、legacy。A 使用混合文本，B 使用原始图谱，S 和 S3 只对明确出向引用且唯一匹配的单篇访问出边，S3 在可用时至少保留 3 个图槽。结构化图提示词可独立切换。试用时选 P006、S3，提问“这篇论文引用了哪些工作？”。点击提交可能产生在线费用。按证据 ID 核对来源、目标及原文，缺失页码不推断。图服务断开时保留文本检索，页面展示状态。若连接参数不完整，请补齐配置或使用未配置真实 URI 的文本环境。
+页面支持全库或单篇范围。选“默认”保留原模式选择（默认 `hybrid_kg`、S0、配额 0、legacy，并默认启用定义与术语通道）。A 使用混合文本，B 使用原始图谱，S 和 S3 只对明确出向引用且唯一匹配的单篇访问出边，S3 在可用时至少保留 3 个图槽。结构化图提示词可独立切换。按证据 ID 核对来源、目标及原文，缺失页码不推断。图服务断开时保留文本检索与本地定义索引，页面展示降级状态。
 
 ```python
 from src.pipeline.qa_pipeline import build_runtime
 
 qa = build_runtime()
 try:
-    result = qa.answer_question("这篇论文引用了哪些工作？", paper_id="P006",
-                                strategy="S3", graph_candidate_k=30, top_k=5,
-                                prompt_style="structured_graph")
+    result = qa.answer_question("RAG 使用什么检索器和生成器？", paper_id="P002",
+                                mode="hybrid_kg", top_k=5)
     print(result.answer, result.citations, result.runtime)
 finally:
     qa.close()
@@ -84,28 +84,28 @@ finally:
 
 ## 定义与术语通道
 
-**默认关闭，适用于 `hybrid` 和 `hybrid_kg`。** 对“RAG 使用什么检索器和生成器？”这类问题，系统在常规重排后为不同组件分别补入原文证据。已在前列的原文块保留原编号，不重复占位。纯向量模式 `vector` 不受影响。
+**默认启用（`config.yaml` 中 `retrieval.definition_channel.enabled: true`），适用于 `hybrid` 和 `hybrid_kg`。** 对“RAG 使用什么检索器和生成器？”这类问题，系统在常规重排后为不同组件分别补入原文证据。已在前列的原文块保留原编号，不重复占位。纯向量模式 `vector` 不受影响。
 
-**首次启用**时，若当前切块版本还没有定义索引，在项目根目录运行以下命令。脚本读取 `data/chunks/ACTIVE`，离线构建索引，不调用在线模型。
+**切换切块版本或干净环境首次构建**时，若当前切块版本还没有定义索引，在项目根目录运行以下命令。脚本读取 `data/chunks/ACTIVE`，离线构建索引，不调用在线模型。
 
 ```powershell
 python -X utf8 scripts/build_definitions.py
 ```
 
-在 [config.yaml](config.yaml) 已有的 `retrieval.definition_channel` 下将 `enabled` 改为 `true`，然后重启应用或重新调用 `build_runtime()`。切换切块版本后需使用对应的索引，索引缺失或校验失败时会报错。
+可在 [config.yaml](config.yaml) 的 `retrieval.definition_channel` 下调整参数（设为 `enabled: false` 可关闭）。切换切块版本后需使用对应的索引，索引缺失或校验失败时会报错。
 
-| 选项 | 默认值 | 作用 |
+| 选项 | 当前默认 | 作用 |
 | --- | --- | --- |
-| `enabled` | `false` | 启用定义与术语检索 |
+| `enabled` | `true` | 启用定义与术语检索 |
 | `definitions_dir` | `data/definitions` | 定义索引根目录，按切块版本分目录存放 |
 | `max_slots` | `2` | 每次检索最多保留的定义位置数，可设为 0、1 或 2 |
 | `min_score` | `1.0` | 定义候选的最低匹配分数 |
 | `include_metrics` | `true` | 同时检索评价指标的定义与计算方式 |
 | `use_kg_defined_as` | `true` | 在 `hybrid_kg` 下优先复用就绪的 `curated_v3` 图谱中的 `DEFINED_AS` 关系 |
 
-**单次试用**可保留配置原值，在已有索引的情况下调用 `retrieve(..., definition_channel=True)`。例如选择论文 `P002`，可核对检索器和生成器的原文块 `P002:c0028`、`P002:c0032`，两者均在 PDF 第 3 页。
+**单次对照**可保留配置原值，通过 `retrieve(..., definition_channel=False)` 或 `definition_channel=True` 切换。例如选择论文 `P002`，可核对检索器和生成器的原文块 `P002:c0028`、`P002:c0032`，两者均在 PDF 第 3 页。
 
-本地定义索引可独立使用。如需图谱复用，先导入 `curated_v3`，再在 `.env` 中设置 `NEO4J_DATASET_ID=curated_v3` 和 `NEO4J_CURATED_DIR=data/graph/curated/v3`。图谱不可用时仍可检索本地定义。详见[构建步骤、Python 示例与验收结果](docs/DEFINITION_CHANNEL_REPORT.md)。
+本地定义索引可独立使用；当前默认图谱配置已指向 `curated_v3`（`data/graph/curated/v3`），图谱不可用时自动回退本地定义索引。详见[构建步骤、Python 示例与验收结果](docs/DEFINITION_CHANNEL_REPORT.md)。
 
 ## 数据准备与历史诊断命令（按需选用）
 
@@ -159,9 +159,9 @@ result = answer_question("DPR 在 Natural Questions 上如何评测？", mode="h
 
 与现有质量复核结论对齐：`unreviewed`、`FAIL`、`PASS_WITH_REVIEW`、`PASS`。
 
-19 篇正式语料保留 `PASS_WITH_REVIEW`。K1 已处置 552 条图谱复核记录，154 条 FIX 仍待实施。原始文献门禁、图谱处置和评测题确认分别记录。
-
-[Gold 确认表](eval/k1_gold_decisions.csv)中 31/48 题经双 Agent 对照原始 PDF 一致判定证据充分，按用户授权标为 `verified=true`。另有 16 题部分支持、1 题缺乏支持，均保留未确认。此处表示项目确认，未进行真人专家标注。详见[版本说明](docs/PROJECT_STATUS.md)。
+- 当前活动文本索引（`v3_s30_pages`）对应 19 篇正式语料（`PASS_WITH_REVIEW`）；P020 已进入离线切块 `v3_s30_pages_p020` 与 20 篇图谱（`curated_v2` / `curated_v3`）；P021 仅完成离线质量专项回放。
+- 图谱方面，V2/V3 核验体系已完成 20 篇全量 6 类实体与 8 类关系构建（其中 V3 抽查为同 Agent 自审，详见 [KG_EXTRACTION_V3_REPORT.md](docs/KG_EXTRACTION_V3_REPORT.md)）；早期 K1 的 552 条图谱复核记录仍归档于 [REVIEW_K1_REPORT.md](docs/REVIEW_K1_REPORT.md)。
+- [Gold 确认表](eval/k1_gold_decisions.csv)中 31/48 题经双 Agent 对照原始 PDF 一致判定证据充分，按用户授权标为 `verified=true`。另有 16 题部分支持、1 题缺乏支持，均保留未确认。此处表示项目确认，未进行真人专家标注。详见 [PROJECT_STATUS.md](docs/PROJECT_STATUS.md)。
 
 本系统按需求以该状态作为可进入正式流程的门禁依据；如需按原始质量规范收紧门禁，
 可将 `src/schemas/paper.py` 中的 `FORMAL_REVIEW_STATUSES` 改回仅 `(ReviewStatus.PASS,)`。

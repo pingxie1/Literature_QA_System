@@ -5,14 +5,15 @@
 
 ## 0. 现在的状态（开始前对照）
 
-K1 交付后，本机已使用命令行实例 `litqa-local`，并导入 Curated v1。下面第 1–7 节仍保留给新机器从零安装。已有环境先跑 `python scripts/check_neo4j_connection.py`，不要按“空库 count=0”判断 Curated 是否就绪。运行期还要核对 `dataset_id`、节点/关系计数和清单摘要。
+本机已使用命令行实例 `litqa-local`，并隔离导入 `curated_v1`、`curated_v2` 与 `curated_v3` 三套数据集。当前 [config.yaml](../config.yaml) 默认指向 **`curated_v3`**（可通过 `.env` 覆盖回退）。下面第 1–7 节仍保留给新机器从零安装。已有环境先跑 `python scripts/check_neo4j_connection.py`，不要按“空库 count=0”判断 Curated 是否就绪；运行期还要核对 `dataset_id`、节点/关系计数和清单摘要。
 
 | 项 | 现状 |
 |---|---|
 | 本机实例 | `E:\Neo4j\litqa-local`，Neo4j 2026.10.2 enterprise，Bolt `127.0.0.1:7687` |
-| 数据集 | `dataset_id=curated_v1`，81 个 Paper、71 条 CITES |
-| `.env` | 需配置 `NEO4J_URI` / `NEO4J_USER` / `NEO4J_PASSWORD` / `NEO4J_DATABASE`；`.env` 不入库 |
-| `config.yaml` | `neo4j.uri: null`、`neo4j.database: neo4j`（`src/config/settings.py` 会用 `.env` 覆盖） |
+| 默认数据集 | `dataset_id=curated_v3`（20 篇、2,443 逐篇实体、2,456 关系含 `DEFINED_AS`、278 全局概念、370 `INSTANCE_OF`，共 2,721 节点 / 2,826 边） |
+| 历史隔离数据集 | `curated_v2`（20 篇、2,441 实体 / 2,454 关系，7 类关系）；`curated_v1`（81 Paper / 71 CITES，K1 冻结基线） |
+| `.env` | 需配置 `NEO4J_URI` / `NEO4J_USER` / `NEO4J_PASSWORD` / `NEO4J_DATABASE`；可选 `NEO4J_DATASET_ID` / `NEO4J_CURATED_DIR` 覆盖默认版本；`.env` 不入库 |
+| `config.yaml` | `neo4j.uri: null`、`neo4j.database: neo4j`、`neo4j.dataset_id: curated_v3`、`neo4j.curated_dir: data/graph/curated/v3`（`src/config/settings.py` 会用 `.env` 覆盖） |
 | 驱动 | 项目环境已使用 neo4j 6.4.1；新环境仍需自行安装 |
 | 启停 | `E:\Neo4j\litqa-local-start.bat` / `litqa-local-stop.bat`，详见第 8 节 |
 
@@ -305,14 +306,20 @@ AIGC:
   ReservedCode2: ""
 ---
 
-## Curated v1 导入（K1-G）
+## Curated v1 / v2 / v3 导入与只读复验
 
-项目专用实例建议使用 E:\neo4j\litqa-local。导入命令：
+项目专用实例建议使用 `E:\Neo4j\litqa-local`。三套数据集以 `dataset_id` 命名空间隔离共存，互不覆盖：
 
-```bat
-E:\anaconda\python.exe -B scripts/import_curated_graph.py --dry-run
-E:\anaconda\python.exe -B scripts/import_curated_graph.py --execute
-E:\anaconda\python.exe -B scripts/import_curated_graph.py --verify-only
+```powershell
+# 只读复验（推荐优先运行）
+python -X utf8 scripts/import_curated_graph.py --version v3 --verify-only
+python -X utf8 scripts/import_curated_graph.py --version v2 --verify-only
+python -X utf8 scripts/import_curated_graph.py --version v1 --verify-only
+
+# 首次导入新版本时按 dry-run → execute → verify-only 顺序执行
+python -X utf8 scripts/import_curated_graph.py --version v3 --dry-run
+python -X utf8 scripts/import_curated_graph.py --version v3 --execute
+python -X utf8 scripts/import_curated_graph.py --version v3 --verify-only
 ```
 
-数据集命名空间：dataset_id=curated_v1。导入经过见 [OPTIMIZATION_HISTORY.md](OPTIMIZATION_HISTORY.md)。检查节点总数不能代替运行期对 dataset_id、计数和清单摘要的验证。
+当前线上默认指向 `dataset_id=curated_v3`（`data/graph/curated/v3`）。导入与验收经过见 [KG_EXTRACTION_V3_REPORT.md](KG_EXTRACTION_V3_REPORT.md)、[DEFINITION_CHANNEL_REPORT.md](DEFINITION_CHANNEL_REPORT.md) 与 [OPTIMIZATION_HISTORY.md](OPTIMIZATION_HISTORY.md)。检查节点总数不能代替运行期对 `dataset_id`、计数和清单摘要的验证。

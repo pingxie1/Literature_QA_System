@@ -67,6 +67,24 @@ K 阶段 10 道题、每题三组，共 30 次真实请求：17 份实答、7 �
 
 清理模块为每篇正文交付同名 `.pages.json`。活动切块版本推进到 `v3_s30_pages`：19 篇、462 页，6423 个子块和 1372 个父块都有 PDF 页码。引用支持多页和印刷页。可索引块的编号、索引文本和向量与 `v3_s30` 相同。说明见 [PAGE_MAPPING.md](PAGE_MAPPING.md)。
 
-## 8. 尚未并入本历史的进行中工作
+## 8. 图谱抽取 V2 与 V3（12-23）
 
-[KG_EXTRACTION_V2_PLAN.md](KG_EXTRACTION_V2_PLAN.md) 是 12-23 的图谱抽取 V2 计划，编写时尚未实施。目标包括纳入 P020、补齐 6 类实体和 7 类关系，并纠正 PROPOSES/USES 判定。该计划完成前，Curated v1 仍只是已确认的 CITES 子图。
+按 [KG_EXTRACTION_V2_PLAN.md](KG_EXTRACTION_V2_PLAN.md) 与 [KG_EXTRACTION_V3_PLAN.md](KG_EXTRACTION_V3_PLAN.md) 分两轮完成 20 篇语料（含安全增量切块 `v3_s30_pages_p020`）的全量图谱重建：
+
+- **V2 验收**（见 [KG_EXTRACTION_V2_REPORT.md](KG_EXTRACTION_V2_REPORT.md)）：建立 20 篇逐篇核验表，扩展 6 类实体与 7 类关系，回填 PDF 页码并逐条对照 73 条历史 K1 裁决。
+- **V3 质量收口、全局实体与 Curated v2**（见 [KG_EXTRACTION_V3_REPORT.md](KG_EXTRACTION_V3_REPORT.md)）：支持显式 `applied_to` 裁决、孤立节点清理（R14）、置信度分级与分层抽查回写；实现全局实体归并（R15）及被引论文题名出版年清洗，跨 ≥2 篇共享的方法/数据集/指标规范实体由 33/268 升至 38/247。隔离构建并同步导入 `curated_v2`（20 篇、2,441 实体、2,454 关系，实库回读 0 冲突），新增五类关系查询路由；36 道开发集关系探针（BM25 基线 + Neo4j RRF）Hit@5 为 35/36、Hit@10 为 36/36。测试通过 834 项。注：关系抽查 364 行为同 Agent 自审，独立留出集问答正确率与 `ACTIVE` 切换保留待验。
+
+## 9. 语料复核自动化 V2 与 P021 质量专项（12-23 至 12-24）
+
+按 [CORPUS_REVIEW_AUTOMATION_V2_PLAN.md](CORPUS_REVIEW_AUTOMATION_V2_PLAN.md) 与 [CORPUS_QUALITY_P021_PLAN.md](CORPUS_QUALITY_P021_PLAN.md) 推进跨仓治理与 P021 离线回放（见 [CORPUS_QUALITY_P021_REPORT.md](CORPUS_QUALITY_P021_REPORT.md)）：
+
+- 下游落地正式目录写保护（`isolation.py`）、复核元数据校验（`review_metadata.py`）、T1 书目逻辑映射消费、T3 附录用途检索/引用作用域隔离、T4 复合贡献多实体候选及 P021 显式论文清单隔离与围栏页码回归。
+- P021 离线回放中 4 张问题表全部在预审前检出，16 个未定位行完成处置（11 个内容行补定位、5 个纯围栏保留空值）；旧 19/20 篇回归零差异，全量测试通过 849 项。P021 仅隔离验证，待真实新论文试运行采样（Q8）。
+
+## 10. 定义与术语专用通道及 Curated v3 上线配置（12-24）
+
+针对 S26/S30 遗留的短定义句重排压制瓶颈，按 [DEFINITION_CHANNEL_PLAN.md](DEFINITION_CHANNEL_PLAN.md) 完成 M1–M4 并验收（见 [DEFINITION_CHANNEL_REPORT.md](DEFINITION_CHANNEL_REPORT.md)）：
+
+- 离线构建单一事实源定义索引（`v3_s30_pages` 121 条、`v3_s30_pages_p020` 132 条，100% 原文与页码核验通过）；在线落地严格意图门禁、轻量 `DefinitionSearcher` 与 Reranker 绕行插槽（`SourceType.DEFINITION`），不覆盖原子块正文。
+- 图谱扩展 `RelationType.DEFINED_AS` 与隔离投影 `curated_v3`（20 篇、2,443 实体、2,456 关系、278 全局概念、370 `INSTANCE_OF`，实库回读 0 冲突），支持 `hybrid_kg` 图证据回指原子块与断库回退。
+- 真实 BGE-M3 + bge-reranker-v2-m3 评测：开发集 34 题 `Recall@5` `0.7882 → 0.8544`、`nDCG@5` `0.6812 → 0.7303`（非定义题零退化）；留出集 14 题保持 `1.0000 / 0.7887` 无退化；3 题在线问答小样本复核全部通过且引用落点 PDF 第 3 页。全量测试通过 859 项。随后将 `config.yaml` 默认图谱与定义通道更新至 `curated_v3` + `definition_channel.enabled=true`（活动切块 `ACTIVE` 仍保持 `v3_s30_pages` 待 P020 向量索引重建与回归后切换）。
