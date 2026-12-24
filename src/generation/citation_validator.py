@@ -20,7 +20,7 @@ _REFUSAL = "根据当前检索证据，无法确定。"
 #: 答案正文里以引用形式出现的 id，不应被当成数字/指标内容。
 _INLINE_ID = re.compile(
     r"\[[^\[\]\n]*:[^\[\]\n]*\]"
-    r"|(?<![A-Za-z0-9_])(?:vector|bm25|graph):[^\s\[\],，;；。]+"
+    r"|(?<![A-Za-z0-9_])(?:vector|bm25|graph|def|definition):[^\s\[\],，;；。]+"
     r"|(?<![A-Za-z0-9_])[A-Za-z0-9_]+:(?:c|r)\d+(?![A-Za-z0-9_])"
 )
 # 中文紧贴数字是常态（「约11.8%」），所以边界只排除 ASCII 数字/字母/小数点，
@@ -41,7 +41,7 @@ _LEADING_INLINE_CITATIONS = re.compile(
 )
 _BARE_CHUNK_ID = re.compile(r"[A-Za-z0-9_]+:(?:c|r)\d+")
 _ID_TOKEN = re.compile(
-    r"(?:vector|bm25|graph):[^\s\[\],，;；。]+|[A-Za-z0-9_]+:(?:c|r)\d+"
+    r"(?:vector|bm25|graph|def|definition):[^\s\[\],，;；。]+|[A-Za-z0-9_]+:(?:c|r)\d+"
 )
 #: 多 id 并列引用时用于判断「直接支撑」的锚点：缩写/专名短语/数字与指标。
 #: 只取大写缩写（DPR/BART）、连字符专名（RAG-Sequence）与首字母大写短语（Dense Passage Retriever）。
@@ -349,6 +349,9 @@ def _resolve_id(
     normalized = _normalize_declared_id(raw)
     if normalized in by_id:
         return normalized
+    if normalized.startswith(("def:", "definition:")):
+        alternate = ("def:" if normalized.startswith("definition:") else "definition:") + normalized.split(":", 1)[1]
+        return alternate if alternate in by_id else None
     if not _BARE_CHUNK_ID.fullmatch(normalized):
         return None
     matches = {

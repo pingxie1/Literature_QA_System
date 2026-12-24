@@ -25,7 +25,7 @@ def graph_search(
     start_ids = [entity.entity_id for entity in entities]
     # 正式检索沿真实 CITES 出边；不把反向遍历伪装成反向引用事实。
     neighbor_kwargs = {"max_hops": max_hops, "limit": top_k}
-    v2 = getattr(client, "dataset_id", "") == "curated_v2"
+    v2 = getattr(client, "dataset_id", "") in {"curated_v2", "curated_v3"}
     if v2:
         from src.retrieval.relation_search import search_v2
         rows = search_v2(client, entities, query, top_k)
@@ -68,6 +68,37 @@ def graph_search(
             )
         )
     return results
+
+
+def bridge_definitions(client, candidates, chunks_by_id, intent):
+    """图中已确认的定义优先。同一个条目必须仍指向当前语料的同一原文。"""
+    from src.retrieval.relation_search import search_defined_as
+
+    pids = {hit.paper_id for hit in candidates}
+    ids = sorted({eid for hit in candidates for eid in hit.entity_ids})
+    roles = intent.roles if intent.intent == "component_identity" else ()
+    rows = search_defined_as(client, paper_id=next(iter(pids)) if len(pids) == 1 else None,
+                             ids=ids, roles=roles, limit=max(10, len(candidates)))
+    anchored = {}
+    for row in rows:
+        for cid in row.get("chunk_ids") or []:
+            c = chunks_by_id.get(cid)
+            if (c and c.paper_id == row["paper_id"] and row.get("evidence_text")
+                    and row["evidence_text"] in c.content and row["pdf_pages"] == c.metadata.get("pdf_pages")):
+                anchored[cid, row["definition_entry_id"]] = row
+    graph, local = [], []
+    for hit in candidates:
+        row = anchored.get((hit.chunk_id, hit.metadata["definition_entry_id"]))
+        if not row or row["source_id"] not in hit.entity_ids or row["role"] != hit.metadata["matched_role"]:
+            local.append(hit)
+            continue
+        c = chunks_by_id[hit.chunk_id]
+        metadata = dict(hit.metadata, graph_relation_id=row["relation_id"], relation_type="DEFINED_AS",
+                        source_name=row["source_name"], target_name=row["target_name"],
+                        definition_summary=row["definition_summary"], retrieval_paths=["graph", "definition"])
+        graph.append(hit.model_copy(update=dict(content=c.content, evidence=c.content, metadata=metadata,
+                                               entity_ids=[row["source_id"], row["target_id"]])))
+    return graph + local
 
 
 def _render_row(row: dict) -> str:

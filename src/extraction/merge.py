@@ -27,7 +27,7 @@ def _count(items: list[dict], key: str) -> dict[str, int]:
     return counted
 
 
-BASE_LEVEL = {"seed_structured": 2, "agent_judged": 1, "citation_matched": 1, "cooccurrence": 0}
+BASE_LEVEL = {"definition_channel": 2, "seed_structured": 2, "agent_judged": 1, "citation_matched": 1, "cooccurrence": 0}
 VERIFIERS = ("none", "agent", "human")
 
 

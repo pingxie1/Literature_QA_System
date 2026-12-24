@@ -364,7 +364,7 @@ def resolve_entities(
     raise ValueError(f"未知实体策略: {strategy}")
 
 
-def relation_intent(query: str) -> str | None:
+def relation_intent(query: str, *, include_definitions: bool = True) -> str | None:
     """v2 专属。引用问题仍由原有严格路由决定是否查询。"""
     citation = classify_citation_intent(query)
     if citation in {"none", "outbound"} and re.search(
@@ -372,6 +372,10 @@ def relation_intent(query: str) -> str | None:
         return "EVALUATES_WITH"
     if citation != "none":
         return None
+    if include_definitions:
+        from src.retrieval.definition_intent import classify_definition_intent
+        if classify_definition_intent(query).intent in {"component_identity", "term_definition"}:
+            return "DEFINED_AS"
     if re.search(r"哪些任务|什么任务|用于.*任务|应用于|用于哪些场景|what tasks?", query, re.I):
         return "APPLIED_TO"
     if re.search(r"指标|评测标准|metrics?", query, re.I):
@@ -389,7 +393,7 @@ def relation_entities(query, matcher, paper_id=None):
     """按编号或完整题名绑定论文。跨篇检索只在命中概念时开启。"""
     from src.retrieval.entity_matcher import _name_in_text
 
-    intent = relation_intent(query)
+    intent = relation_intent(query, include_definitions=False)
     if intent is None:
         return None
     papers = _source_paper_map(matcher.entities)

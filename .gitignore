@@ -38,6 +38,7 @@ data/graph/aliases/*
 data/graph/aliases/v2/*
 !data/graph/aliases/v2/P[0-9][0-9][0-9].json
 !data/graph/.gitkeep
+data/definitions/
 data/extraction/*
 !data/extraction/.gitkeep
 data/metadata/*

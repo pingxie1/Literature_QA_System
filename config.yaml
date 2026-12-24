@@ -45,6 +45,13 @@ neo4j:
   database: neo4j
 
 retrieval:
+  definition_channel:
+    enabled: false
+    definitions_dir: data/definitions
+    max_slots: 2
+    min_score: 1.0
+    include_metrics: true
+    use_kg_defined_as: true
   default_mode: hybrid_kg
   vector_top_k: 5
   bm25_top_k: 5

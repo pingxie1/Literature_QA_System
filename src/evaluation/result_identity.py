@@ -139,7 +139,11 @@ def classify_result(obj: Any) -> dict[str, Any]:
         }:
             text_votes += 2 if cid else 1
 
-    if graph_votes > 0 and graph_votes >= text_votes:
+    if evidence.get("chunk_id") and (str(evidence["result_id"]).startswith(("def:", "definition:"))
+                                     or evidence["source_type"] == "definition"):
+        kind = "TEXT"
+        evidence["retrieval_path"] = "definition"
+    elif graph_votes > 0 and graph_votes >= text_votes:
         kind = "GRAPH"
     elif text_votes > 0 and evidence.get("chunk_id"):
         kind = "TEXT"
@@ -202,7 +206,10 @@ def recover_identity_from_historical_row(row: Mapping[str, Any]) -> list[dict[st
         cid = chunk_ids[i - 1] if isinstance(chunk_ids, list) and i - 1 < len(chunk_ids) else None
         rid = result_ids[i - 1] if isinstance(result_ids, list) and i - 1 < len(result_ids) else None
         g = graph_by_rank.get(i)
-        if g:
+        definition = bool(cid and str(rid).startswith(("def:", "definition:")))
+        if definition:
+            kind, rel, review = "TEXT", None, None
+        elif g:
             kind = "GRAPH"
             rel = g.get("relation_id")
             rid = rid or g.get("result_id")
@@ -240,6 +247,7 @@ def recover_identity_from_historical_row(row: Mapping[str, Any]) -> list[dict[st
                 "result_id": rid,
                 "relation_id": rel,
                 "review_key": review,
+                **({"retrieval_path": "definition"} if definition else {}),
             }
         )
     return out

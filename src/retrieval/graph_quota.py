@@ -137,7 +137,7 @@ def apply_graph_min_slots(
         if len(extras) >= need:
             break
 
-    head_texts = [x for x in head if not _is_graph(x)]
+    head_texts = [x for x in head if not _is_graph(x) and not x.metadata.get("definition_entry_id")]
     n_replace = min(len(head_texts), len(extras))
     replaced = head_texts[len(head_texts) - n_replace :] if n_replace else []
     added = extras[:n_replace]
@@ -230,6 +230,8 @@ def snapshot_ranked(ranked: Sequence[RetrievalResult]) -> list[dict[str, Any]]:
             "source_type": source_value,
             "score": float(getattr(item, "score", 0.0) or 0.0),
             "is_graph": is_graph,
+            **({"rerank_score": meta["rerank_score"]} if "rerank_score" in meta else {}),
+            **({"definition_entry_id": meta["definition_entry_id"]} if meta.get("definition_entry_id") else {}),
         }
         if is_graph:
             entry.update(
@@ -262,12 +264,16 @@ def restore_ranked_from_snapshot(
         src_raw = str(entry.get("source_type") or "")
         is_graph = bool(entry.get("is_graph")) or src_raw == "graph" or rid.startswith("graph:")
         try:
-            source_type = SourceType(src_raw) if src_raw in {"vector", "bm25", "graph"} else (
+            source_type = SourceType(src_raw) if src_raw in {"vector", "bm25", "graph", "definition"} else (
                 SourceType.GRAPH if is_graph else SourceType.VECTOR
             )
         except ValueError:
             source_type = SourceType.GRAPH if is_graph else SourceType.VECTOR
         meta: dict[str, Any] = {"retrieval_path": "graph" if is_graph else "text"}
+        if source_type == SourceType.DEFINITION:
+            meta["retrieval_path"] = "definition"
+        if entry.get("definition_entry_id"):
+            meta["definition_entry_id"] = entry["definition_entry_id"]
         if is_graph:
             for key in (
                 "relation_id",

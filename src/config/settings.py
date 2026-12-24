@@ -96,7 +96,17 @@ class RerankConfig(BaseModel):
     batch_size: int = 8
 
 
+class DefinitionChannelConfig(BaseModel):
+    enabled: bool = False
+    definitions_dir: str = "data/definitions"
+    max_slots: int = Field(default=2, ge=0, le=2)
+    min_score: float = Field(default=1.0, ge=0)
+    include_metrics: bool = True
+    use_kg_defined_as: bool = True
+
+
 class RetrievalConfig(BaseModel):
+    definition_channel: DefinitionChannelConfig = Field(default_factory=DefinitionChannelConfig)
     default_mode: str = "hybrid_kg"
     vector_top_k: int = 5
     bm25_top_k: int = 5

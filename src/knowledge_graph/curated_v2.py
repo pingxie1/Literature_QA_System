@@ -1,4 +1,4 @@
-"""按白名单投影 Curated v2。KGInstance 是逐篇对象，KGGlobal 只表示规范概念。"""
+"""按白名单投影 Curated v2 / v3。KGInstance 是逐篇对象，KGGlobal 只表示规范概念。"""
 from collections import defaultdict
 
 from src.extraction.global_registry import CONCEPTS
@@ -7,7 +7,7 @@ from src.knowledge_graph.neo4j_client import _require_label, _require_relation
 
 
 def batches(bundle):
-    props = dict(dataset_id=bundle.dataset_id, dataset_version="v2",
+    props = dict(dataset_id=bundle.dataset_id, dataset_version=bundle.manifest["dataset_version"],
                  manifest_sha256=bundle.file_hashes["manifest.json"])
     nodes, edges = defaultdict(list), defaultdict(list)
     for e in bundle.entities:
@@ -21,6 +21,10 @@ def batches(bundle):
                                 verified_by=r.raw["verified_by"],
                                 pdf_pages=sorted({p for ev in r.evidence for p in ev.get("pdf_pages", [])}),
                                 evidence_text="\n".join(ev["evidence_text"] for ev in r.evidence)))
+        if kind == "DEFINED_AS":
+            edges[kind][-1].update(chunk_ids=sorted({cid for ev in r.evidence for cid in ev["chunk_ids"]}),
+                                   role=r.raw["role"], definition_summary=r.raw["definition_summary"],
+                                   definition_entry_id=r.raw["definition_entry_id"])
     return nodes, edges
 
 
@@ -83,7 +87,9 @@ def check_projection(client, bundle, *, partial=False):
             "CYPHER 25 MATCH (s:KGInstance)-[r {dataset_id: $ds}]->(t:KGInstance) "
             "RETURN r.relation_id AS relation_id, type(r) AS relation_type, "
             "s.entity_id AS source_id, t.entity_id AS target_id, r.evidence_json AS evidence_json, "
-            "r.manifest_sha256 AS manifest_sha256", ds)
+            "r.chunk_ids AS chunk_ids, r.role AS role, r.definition_summary AS definition_summary, "
+            "r.definition_entry_id AS definition_entry_id, r.pdf_pages AS pdf_pages, "
+            "r.evidence_text AS evidence_text, r.manifest_sha256 AS manifest_sha256", ds)
     expected_nodes = {e.entity_id: e for e in bundle.entities}
     expected_edges = {r.relation_id: r for r in bundle.relations}
     conflicts = []
@@ -100,6 +106,12 @@ def check_projection(client, bundle, *, partial=False):
                 or edge["source_id"] != r.source_entity_id or edge["target_id"] != r.target_entity_id
                 or edge["evidence_json"] != stable_json_dumps(r.evidence)):
             conflicts.append(edge["relation_id"])
+        elif r.relation_type == "DEFINED_AS" and (
+                any(edge.get(k) != r.raw[k] for k in ("role", "definition_summary", "definition_entry_id"))
+                or edge.get("chunk_ids") != sorted({cid for ev in r.evidence for cid in ev["chunk_ids"]})
+                or edge.get("pdf_pages") != sorted({p for ev in r.evidence for p in ev["pdf_pages"]})
+                or edge.get("evidence_text") != "\n".join(ev["evidence_text"] for ev in r.evidence)):
+            conflicts.append(r.relation_id)
     if not partial:
         if (len(nodes) != len(expected_nodes) or len(edges) != len(expected_edges)
                 or {n["entity_id"] for n in nodes} != expected_nodes.keys()

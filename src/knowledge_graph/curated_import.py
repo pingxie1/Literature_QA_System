@@ -24,8 +24,11 @@ FORBIDDEN_RELATION_IDS = frozenset({"P017_R026", "P017_R034"})
 from src.extraction.validators import RELATION_SIGNATURE
 from src.schemas.entity import ENTITY_TYPES
 
-ALLOWED_RELATION_TYPES = {"v1": frozenset({"CITES"}), "v2": frozenset(RELATION_SIGNATURE)}
-ALLOWED_ENTITY_TYPES = {"v1": frozenset({"Paper"}), "v2": frozenset(ENTITY_TYPES)}
+_V2_RELATIONS = frozenset({"CITES", "AUTHORED_BY", "PROPOSES", "USES", "USES_DATASET",
+                           "EVALUATES_WITH", "APPLIED_TO"})
+ALLOWED_RELATION_TYPES = {"v1": frozenset({"CITES"}), "v2": _V2_RELATIONS,
+                          "v3": _V2_RELATIONS | {"DEFINED_AS"}}
+ALLOWED_ENTITY_TYPES = {"v1": frozenset({"Paper"}), "v2": frozenset(ENTITY_TYPES), "v3": frozenset(ENTITY_TYPES)}
 
 FROZEN_HASHES = {
     "entities.json": "e6ec592d10c7efe2e63623ee2955fd69cb64ee2dc58bb865c05c789f165aa58b",
@@ -148,9 +151,10 @@ def load_curated_bundle(
 
     file_hashes = {name: sha256_file(input_dir / name) for name in required}
     version = manifest.get("dataset_version", "v1")
-    if version not in ALLOWED_ENTITY_TYPES or (version == "v2") != (dataset_id == "curated_v2"):
+    projected = version != "v1" or dataset_id in {"curated_v2", "curated_v3"}
+    if version not in ALLOWED_ENTITY_TYPES or (projected and dataset_id != f"curated_{version}"):
         raise CuratedImportError("数据集与版本不一致")
-    if version == "v2":
+    if version in {"v2", "v3"}:
         for name in required[:-1]:
             if manifest.get("output_files", {}).get(name, {}).get("sha256") != file_hashes[name]:
                 raise CuratedImportError(f"manifest 哈希不符 {name}")
@@ -172,7 +176,7 @@ def load_curated_bundle(
     entities = [_parse_entity(row, index, version) for index, row in enumerate(entities_raw)]
     relations = [_parse_relation(row, index, version) for index, row in enumerate(relations_raw)]
     _validate_graph(entities, relations)
-    if version == "v2":
+    if version in {"v2", "v3"}:
         types = {e.entity_id: e.entity_type for e in entities}
         for e in entities:
             if e.raw.get("unmatched_reference") or not str(e.raw.get("global_id", "")).startswith(
@@ -249,6 +253,14 @@ def _parse_relation(row: Any, index: int, version="v1") -> CuratedRelationRecord
     evidence = row.get("evidence")
     if not isinstance(evidence, list) or not evidence:
         raise CuratedImportError(f"{relation_id}: evidence 必须是非空数组")
+    if relation_type == "DEFINED_AS":
+        if (source_id == target_id or not row.get("role") or not row.get("definition_summary")
+                or not row.get("definition_entry_id") or row.get("origin") != "definition_channel"
+                or any(not isinstance(ev, dict) or not ev.get("pdf_pages") or not ev.get("chunk_ids")
+                       or not ev.get("evidence_text") or not ev.get("chunk_uid")
+                       or any(not cid.startswith(paper_id + ":") for cid in ev["chunk_ids"])
+                       for ev in evidence)):
+            raise CuratedImportError(f"{relation_id}: 定义关系缺少有效原文锚点或来源")
     selected = select_relation_evidence(evidence, relation_type)
     text = _evidence_text(selected)
     if not text:
@@ -319,7 +331,7 @@ def summarize_bundle(bundle: CuratedBundle) -> dict[str, Any]:
         "forbidden_present": sorted(
             rid
             for rid in FORBIDDEN_RELATION_IDS
-            if bundle.dataset_id != "curated_v2" and rid in {r.relation_id for r in bundle.relations}
+            if bundle.dataset_id not in {"curated_v2", "curated_v3"} and rid in {r.relation_id for r in bundle.relations}
         ),
     }
 
@@ -335,7 +347,7 @@ def to_matcher_entities(bundle: CuratedBundle) -> list[Entity]:
             aliases=(list(dict.fromkeys([*item.aliases, item.raw["global_name"],
                                          *item.raw.get("global_aliases", []),
                                          *(["WebQSP"] if item.raw.get("variant") == "WebQSP" else [])]))
-                     if bundle.dataset_id == "curated_v2" else list(item.aliases)),
+                     if bundle.dataset_id in {"curated_v2", "curated_v3"} else list(item.aliases)),
         )
         for item in bundle.entities
     ]

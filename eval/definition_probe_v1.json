@@ -1,0 +1,240 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "D1",
+      "paper_id": "P002",
+      "question": "RAG 使用什么检索器和生成器？",
+      "intent": "component_identity",
+      "gold_chunk_ids": [
+        "P002:c0028",
+        "P002:c0032"
+      ]
+    },
+    {
+      "id": "D2",
+      "paper_id": "P002",
+      "question": "RAG 的检索器基于什么？",
+      "intent": "component_identity",
+      "gold_chunk_ids": [
+        "P002:c0028"
+      ]
+    },
+    {
+      "id": "D3",
+      "paper_id": "P002",
+      "question": "RAG 的生成器用哪个模型？",
+      "intent": "component_identity",
+      "gold_chunk_ids": [
+        "P002:c0032"
+      ]
+    },
+    {
+      "id": "D4",
+      "paper_id": "P002",
+      "question": "What retriever does RAG use?",
+      "intent": "component_identity",
+      "gold_chunk_ids": [
+        "P002:c0028"
+      ]
+    },
+    {
+      "id": "D5",
+      "paper_id": "P002",
+      "question": "What generator does RAG use?",
+      "intent": "component_identity",
+      "gold_chunk_ids": [
+        "P002:c0032"
+      ]
+    },
+    {
+      "id": "D6",
+      "paper_id": "P002",
+      "question": "DPR 是什么架构？",
+      "intent": "term_definition",
+      "gold_chunk_ids": [
+        "P002:c0028"
+      ]
+    },
+    {
+      "id": "D7",
+      "paper_id": "P002",
+      "question": "What is the architecture of DPR?",
+      "intent": "term_definition",
+      "gold_chunk_ids": [
+        "P002:c0028"
+      ]
+    },
+    {
+      "id": "D8",
+      "paper_id": "P002",
+      "question": "什么是 BART-large？",
+      "intent": "term_definition",
+      "gold_chunk_ids": [
+        "P002:c0032"
+      ]
+    },
+    {
+      "id": "D9",
+      "paper_id": "P002",
+      "question": "什么是 RAG？",
+      "intent": "term_definition"
+    },
+    {
+      "id": "D10",
+      "paper_id": "P001",
+      "question": "Top-k retrieval accuracy 的定义是什么？",
+      "intent": "metric_definition",
+      "gold_chunk_ids": [
+        "P001:c0029"
+      ]
+    },
+    {
+      "id": "D11",
+      "paper_id": "P002",
+      "question": "FEVER 的 label accuracy 指标是什么？",
+      "intent": "metric_definition",
+      "gold_chunk_ids": [
+        "P002:c0055"
+      ]
+    },
+    {
+      "id": "D12",
+      "paper_id": "P002",
+      "question": "Exact Match (EM) 是什么意思？",
+      "intent": "metric_definition",
+      "gold_chunk_ids": [
+        "P002:c0045"
+      ]
+    },
+    {
+      "id": "D13",
+      "paper_id": "P004",
+      "question": "All-Recall@k 指标如何计算？",
+      "intent": "metric_definition",
+      "gold_chunk_ids": [
+        "P004:c0088"
+      ]
+    },
+    {
+      "id": "D14",
+      "paper_id": "P005",
+      "question": "Response F1 指标的定义是什么？",
+      "intent": "metric_definition",
+      "gold_chunk_ids": [
+        "P005:c0083"
+      ]
+    },
+    {
+      "id": "D15",
+      "paper_id": "P006",
+      "question": "What is exact match?",
+      "intent": "metric_definition",
+      "gold_chunk_ids": [
+        "P006:c0074"
+      ]
+    },
+    {
+      "id": "D16",
+      "paper_id": "P009",
+      "question": "Exact Match 指标是如何计算的？",
+      "intent": "metric_definition",
+      "gold_chunk_ids": [
+        "P009:c0040"
+      ]
+    },
+    {
+      "id": "D17",
+      "paper_id": "P010",
+      "question": "EM 评价指标的定义是什么？",
+      "intent": "metric_definition",
+      "gold_chunk_ids": [
+        "P010:c0147"
+      ]
+    },
+    {
+      "id": "D18",
+      "paper_id": "P002",
+      "question": "检索器准确率是多少？",
+      "intent": "none"
+    },
+    {
+      "id": "D19",
+      "paper_id": "P002",
+      "question": "RAG 比 BART 高出多少？",
+      "intent": "none"
+    },
+    {
+      "id": "D20",
+      "paper_id": "P002",
+      "question": "DPR 和 BM25 的 Recall 相差多少？",
+      "intent": "none"
+    },
+    {
+      "id": "D21",
+      "paper_id": "P002",
+      "question": "FEVER 的比例是多少？",
+      "intent": "none"
+    },
+    {
+      "id": "D22",
+      "paper_id": "P002",
+      "question": "准确率能达到多少？",
+      "intent": "none"
+    },
+    {
+      "id": "D23",
+      "paper_id": "P002",
+      "question": "检索器使 EM 提升了多少？",
+      "intent": "none"
+    },
+    {
+      "id": "D24",
+      "paper_id": "P002",
+      "question": "RAG 引用了哪些论文？",
+      "intent": "none"
+    },
+    {
+      "id": "D25",
+      "paper_id": "P002",
+      "question": "DPR 的生成器引用了哪些文献？",
+      "intent": "none"
+    },
+    {
+      "id": "D26",
+      "paper_id": "P002",
+      "question": "实验使用了哪些数据集？",
+      "intent": "none"
+    },
+    {
+      "id": "D27",
+      "paper_id": "P002",
+      "question": "RAG 如何把检索文档送入生成器？",
+      "intent": "none"
+    },
+    {
+      "id": "D28",
+      "paper_id": "P002",
+      "question": "What is the accuracy on NQ?",
+      "intent": "none"
+    },
+    {
+      "id": "D29",
+      "paper_id": "P002",
+      "question": "What is the difference between DPR and BM25?",
+      "intent": "none"
+    },
+    {
+      "id": "D30",
+      "paper_id": "P002",
+      "question": "RAG 使用什么数据集？",
+      "intent": "none"
+    },
+    {
+      "id": "D31",
+      "paper_id": "P002",
+      "question": "What datasets are used?",
+      "intent": "none"
+    }
+  ]
+}

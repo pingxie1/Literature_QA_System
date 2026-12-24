@@ -103,6 +103,14 @@ def build_prompt(
         "evidence_ids 只能从 EVIDENCE 的方括号 id 中选择。",
         "",
     ]
+    direct = [item.result_id for item in matched if item.child.metadata.get("definition_entry_id")]
+    if direct:
+        lines.append(
+            "本题要求简洁回答定义或组件身份。每个组件或术语单独写一句，句末只标一个最直接的证据 id。"
+            "优先核对以下原文块 " + "、".join(direct) + "。"
+            "如果这些块已完整回答问题，answer 和 evidence_ids 中都只引用这些块，"
+            "不要为同一个事实追加其他背景或重复引用。不要补充未问的性能、任务或训练细节。"
+        )
     if not matched:
         lines.append("没有检索到证据。")
     for item in matched:

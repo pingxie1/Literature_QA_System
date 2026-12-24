@@ -18,7 +18,7 @@ from src.knowledge_graph.curated_v2 import check_projection, write_projection
 def detect_conflicts(client: Neo4jClient, bundle: CuratedBundle) -> list[str]:
     """同一数据集同一 ID 若端点/标题与待导入不一致则报告冲突。"""
 
-    if bundle.dataset_id == "curated_v2":
+    if bundle.dataset_id in {"curated_v2", "curated_v3"}:
         return check_projection(client, bundle, partial=True)["conflicts"]
     conflicts: list[str] = []
     if client.is_mock:
@@ -66,7 +66,7 @@ def detect_conflicts(client: Neo4jClient, bundle: CuratedBundle) -> list[str]:
 def import_bundle(client: Neo4jClient, bundle: CuratedBundle) -> dict[str, Any]:
     """在单一写事务中 MERGE 全部节点与关系。"""
 
-    if bundle.dataset_id == "curated_v2":
+    if bundle.dataset_id in {"curated_v2", "curated_v3"}:
         return write_projection(client, bundle)
     dataset_id = bundle.dataset_id
     manifest_sha = bundle.file_hashes["manifest.json"]
@@ -125,7 +125,7 @@ def import_bundle(client: Neo4jClient, bundle: CuratedBundle) -> dict[str, Any]:
 def verify_against_bundle(client: Neo4jClient, bundle: CuratedBundle) -> dict[str, Any]:
     """按数据集逐对象交叉验证。"""
 
-    if bundle.dataset_id == "curated_v2":
+    if bundle.dataset_id in {"curated_v2", "curated_v3"}:
         return check_projection(client, bundle)
 
     dataset_id = bundle.dataset_id

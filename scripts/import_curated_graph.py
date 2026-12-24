@@ -54,7 +54,7 @@ def _print_json(payload: dict[str, Any]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", choices=("v1", "v2"), default="v1")
+    parser.add_argument("--version", choices=("v1", "v2", "v3"), default="v1")
     parser.add_argument("--input-dir")
     parser.add_argument("--dataset-id")
     parser.add_argument("--dry-run", action="store_true")
@@ -66,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     args.input_dir = args.input_dir or str(DEFAULT_INPUT_DIR.with_name(args.version))
-    args.dataset_id = args.dataset_id or ("curated_v2" if args.version == "v2" else DEFAULT_DATASET_ID)
+    args.dataset_id = args.dataset_id or (f"curated_{args.version}" if args.version != "v1" else DEFAULT_DATASET_ID)
     modes = [args.dry_run, args.validate_only, args.verify_only, args.execute]
     if sum(1 for m in modes if m) > 1:
         print("只能选择一种模式：--dry-run / --validate-only / --verify-only / --execute")
@@ -118,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.dry_run:
             counts = {"entities": len(bundle.entities), "relations": len(bundle.relations)}
-            if bundle.dataset_id == "curated_v2" and not client.is_mock:
+            if bundle.dataset_id in {"curated_v2", "curated_v3"} and not client.is_mock:
                 from src.knowledge_graph.curated_v2 import write_projection
                 counts = write_projection(client, bundle, explain=True)
             _print_json({

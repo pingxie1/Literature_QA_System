@@ -42,6 +42,9 @@ from src.knowledge_graph.neo4j_client import Neo4jClient
 from src.knowledge_graph.status import KGCapability, kg_capability
 from src.logging_utils import get_logger
 from src.paths import PAPERS_META_DIR, VECTOR_DB_DIR
+from src.retrieval.definition_intent import DefinitionIntentResult, classify_definition_intent
+from src.retrieval.definition_quota import apply_definition_slots
+from src.retrieval.definition_search import DefinitionSearcher
 from src.retrieval.bm25_search import BM25Searcher, bm25_search
 from src.retrieval.query_expand import expand_query_for_retrieval
 from src.retrieval.entity_matcher import EntityMatcher, match_entities
@@ -134,6 +137,8 @@ class QAPipeline:
         graph_client: Neo4jClient,
         llm: BaseLLM,
         *,
+        definition_searcher: DefinitionSearcher | None = None,
+        chunks_by_id: Mapping[str, Chunk] | None = None,
         parents: Mapping[str, Chunk] | None = None,
         llm_channel: LLMChannel | None = None,
         cache: LLMResponseCache | None = None,
@@ -141,6 +146,9 @@ class QAPipeline:
         reranker: BaseReranker | None = None,
     ) -> None:
         self.settings = settings
+        self.definition_searcher = definition_searcher
+        self.chunks_by_id = chunks_by_id or (definition_searcher.chunks_by_id if definition_searcher else {})
+        self.last_definition_decision = None
         self.vector_searcher = vector_searcher
         self.bm25_searcher = bm25_searcher
         self.entity_matcher = entity_matcher
@@ -359,6 +367,8 @@ class QAPipeline:
             "quota_decision": (
                 quota.model_dump(mode="json") if hasattr(quota, "model_dump") else None
             ),
+            "definition_decision": (self.last_definition_decision.model_dump(mode="json")
+                                    if self.last_definition_decision else None),
             "graph_degradation": self.last_graph_degradation,
             "retrieve_timings": dict(self.last_retrieve_timings or {}),
             "elapsed_seconds": round(time.perf_counter() - started, 4),
@@ -633,6 +643,8 @@ class QAPipeline:
         graph_min_slots: int = 0,
         graph_hops: int | None = None,
         record_stages: bool = False,
+        definition_channel: bool | None = None,
+        definition_max_slots: int | None = None,
     ) -> list[Matched]:
         # G3.2_ENTITY_STRATEGY_HOOKS：默认 S0，行为与优化前一致。
         """公开检索接口：返回 ``list[Matched]``（子块 + 父块上下文）。
@@ -647,6 +659,8 @@ class QAPipeline:
         # H5.1: reset per-call entity resolve so hybrid does not inherit prior hybrid_kg state
         self.last_entity_resolve = None
         self.last_quota_decision = None
+        self.last_definition_decision = None
+        self.last_graph_degradation = None
         self.last_retrieval_stages = None
         self.last_candidate_depth = None
         self.last_graph_use_k = None
@@ -656,6 +670,17 @@ class QAPipeline:
         paper_id = paper_id.strip() if paper_id is not None else None
         paper_id = paper_id or None
 
+        cfg = self.settings.retrieval.definition_channel
+        use_def = mode in {"hybrid", "hybrid_kg"} and (
+            cfg.enabled if definition_channel is None else definition_channel)
+        slots = cfg.max_slots if definition_max_slots is None else definition_max_slots
+        if use_def and self.definition_searcher is None:
+            self.definition_searcher = _load_definitions(self.settings, self.chunks_by_id)
+        intent = (classify_definition_intent(question, include_metrics=cfg.include_metrics)
+                  if use_def else DefinitionIntentResult("none", reason="disabled"))
+        via_graph = (use_def and slots > 0 and mode == "hybrid_kg" and cfg.use_kg_defined_as
+                     and intent.intent in {"component_identity", "term_definition"}
+                     and getattr(self.graph_client, "dataset_id", "") == "curated_v3")
         rerank_cfg = self.settings.retrieval.rerank
         rerank_enabled = rerank_cfg.enabled if rerank is None else bool(rerank)
         if rerank_enabled and self.reranker is None:
@@ -712,10 +737,10 @@ class QAPipeline:
                 )
                 lists.append(bm25_results)
                 timings["bm25"] = time.perf_counter() - t0
-            if mode == "hybrid_kg":
+            if mode == "hybrid_kg" and not via_graph:
                 t0 = time.perf_counter()
                 graph_results = self._graph_channel(
-                    question if getattr(self.graph_client, "dataset_id", "") == "curated_v2" else search_query,
+                    question if getattr(self.graph_client, "dataset_id", "") in {"curated_v2", "curated_v3"} else search_query,
                     top_k,
                     entity_strategy=entity_strategy,
                     require_citation_intent=require_citation_intent,
@@ -740,6 +765,19 @@ class QAPipeline:
             t0 = time.perf_counter()
             deduped = rerank_results(search_query, deduped, self.reranker)
             timings["rerank"] = time.perf_counter() - t0
+        after_rerank = deduped
+        t0 = time.perf_counter()
+        hits = []
+        if use_def and slots > 0 and intent.intent != "none":
+            if via_graph:
+                candidates = self.definition_searcher.candidates(question, paper_id, intent=intent, min_score=cfg.min_score)
+                hits = self.definition_searcher.select(self._graph_definitions(candidates, intent), intent)
+            else:
+                hits = self.definition_searcher.search(question, paper_id, intent=intent, min_score=cfg.min_score)
+        deduped, self.last_definition_decision = apply_definition_slots(
+            deduped, hits, top_k=top_k, max_slots=slots, enabled=use_def, intent=intent)
+        if use_def:
+            timings["definition"] = time.perf_counter() - t0
         # I1: 图最低配额在重排之后、top_k 截断与父块扩展之前。
         t0 = time.perf_counter()
         quota_slots = max(int(graph_min_slots or 0), 0)
@@ -826,7 +864,9 @@ class QAPipeline:
                 "after_rrf_ids": [x.result_id for x in fused_raw],
                 "after_paper_filter_ids": [x.result_id for x in fused],
                 "after_dedup_ids": [x.result_id for x in after_dedup],
-                "after_rerank_ids": [x.result_id for x in deduped],
+                "after_rerank_ids": [x.result_id for x in after_rerank],
+                "definition_decision": self.last_definition_decision.model_dump(mode="json"),
+                "after_definition_ids": [x.result_id for x in deduped],
                 "before_quota_topk_ids": [x.result_id for x in deduped[: max(int(top_k), 0)]],
                 "after_quota_ids": [x.result_id for x in top],
                 "replaced_text_ids": list(decision.replaced_text_ids),
@@ -851,6 +891,23 @@ class QAPipeline:
         self.kg_capability = kg_capability(self.graph_client)
         return self.kg_capability
 
+    def _graph_definitions(self, hits, intent):
+        """只提升有当前索引锚点的图定义。断库和缺边均保留本地命中。"""
+        from src.retrieval.graph_search import bridge_definitions
+
+        try:
+            if self._refresh_kg_capability() is not KGCapability.READY:
+                self.last_graph_degradation = f"{self.kg_capability.value}，已使用本地定义索引"
+                return hits
+            if not hits:
+                return []
+            self.last_graph_query_attempted = True
+            return bridge_definitions(self.graph_client, hits, self.chunks_by_id, intent)
+        except Exception as exc:
+            self.kg_capability = KGCapability.UNAVAILABLE
+            self.last_graph_degradation = f"定义查询失败，已使用本地索引：{type(exc).__name__}"
+            return hits
+
     def _graph_channel(
         self,
         search_query: str,
@@ -873,7 +930,7 @@ class QAPipeline:
             return []
         try:
             resolved = None
-            if getattr(self.graph_client, "dataset_id", "") == "curated_v2":
+            if getattr(self.graph_client, "dataset_id", "") in {"curated_v2", "curated_v3"}:
                 from src.retrieval.entity_strategy import relation_entities
                 resolved = relation_entities(search_query, self.entity_matcher, paper_id_for_entities)
             resolved = resolved or resolve_entities(
@@ -920,6 +977,8 @@ class QAPipeline:
             channels.append("bm25")
         if mode == "hybrid_kg":
             channels.append("graph")
+        if mode in {"hybrid", "hybrid_kg"} and self.settings.retrieval.definition_channel.enabled:
+            channels.append("definition")
         return channels
 
     def _cache_key(
@@ -1079,7 +1138,7 @@ def _bootstrap_graph(
             client.dataset_verified = False
             return entities, [], client
         try:
-            if dataset_id == "curated_v2":
+            if dataset_id in {"curated_v2", "curated_v3"}:
                 from src.knowledge_graph.curated_v2 import check_projection
                 client.dataset_verified = check_projection(client, bundle)["ok"]
                 client.partial_load = not client.dataset_verified
@@ -1138,6 +1197,18 @@ def _load_or_build_chunks(settings: Settings) -> tuple[list[Chunk], list[Chunk]]
     return children, parents
 
 
+def _load_definitions(settings, chunks_by_id):
+    from src.extraction.definition_channel import load_entries
+
+    version = active_version()
+    if not version or not chunks_by_id:
+        raise CorpusNotReadyError("定义通道需要激活的切块版本和原子块")
+    cfg = settings.retrieval.definition_channel
+    directory = Path(settings.project_root) / cfg.definitions_dir / version
+    entries = load_entries(directory, version, list(chunks_by_id.values()))
+    return DefinitionSearcher(entries, chunks_by_id, include_metrics=cfg.include_metrics)
+
+
 def build_runtime(
     settings: Settings | None = None,
     llm: BaseLLM | None = None,
@@ -1153,6 +1224,9 @@ def build_runtime(
 
     active = settings or load_config()
     children, parents = _load_or_build_chunks(active)
+    chunks_by_id = {c.chunk_id: c for c in children}
+    definitions = (_load_definitions(active, chunks_by_id)
+                   if active.retrieval.definition_channel.enabled else None)
     chunks = filter_indexable(children)
     index_texts = [render_index_text(chunk) for chunk in chunks]
     embedder = build_embedder(active.embedding)
@@ -1211,6 +1285,8 @@ def build_runtime(
         entity_matcher=EntityMatcher(entities),
         graph_client=client,
         llm=generator,
+        definition_searcher=definitions,
+        chunks_by_id=chunks_by_id,
         parents=parent_index(parents),
         cache=cache,
         notice="语料来源：19 篇已复核文献（PASS_WITH_REVIEW）。",

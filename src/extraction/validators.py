@@ -67,6 +67,7 @@ RELATION_SIGNATURE: dict[str, tuple[str, str | tuple[str, ...]]] = {
     "USES_DATASET": ("Paper", "Dataset"),
     "EVALUATES_WITH": ("Paper", "Metric"),
     "CITES": ("Paper", "Paper"),
+    "DEFINED_AS": ("Method", "Method"),
 }
 
 # ---------------------------------------------------------------------------
@@ -120,7 +121,7 @@ ENUM_FIELDS: dict[str, tuple[frozenset[str], str | None]] = {
 # R12：需要证据耦合的关系（起点为 Paper 时对 Paper 端豁免）
 # ---------------------------------------------------------------------------
 
-COUPLED_RELATIONS = frozenset({"APPLIED_TO", "USES_DATASET", "EVALUATES_WITH"})
+COUPLED_RELATIONS = frozenset({"DEFINED_AS", "APPLIED_TO", "USES_DATASET", "EVALUATES_WITH"})
 
 #: `Paper` 端点在本篇正文里**结构上不可见**（论文不会自称标题），要求其共现等于让
 #: `USES_DATASET` / `EVALUATES_WITH` 永远无法通过。故仅对非 Paper 端要求共现。
@@ -918,6 +919,10 @@ def _r12_coupling(
                 haystack, entity, [other for other in endpoints if other is not entity]
             )
         ]
+        if relation_type == "DEFINED_AS":
+            from src.extraction.definition_graph import same_sentence
+            if not any(same_sentence(text, source, target) for text in texts):
+                missing = [e["canonical_name"] for e in endpoints]
         if not missing:
             continue
         diagnosis = _diagnose_coupling(required, endpoints, blocks or [])
@@ -1043,6 +1048,8 @@ def _r5_enums(
         allowed_roles = (
             USES_ROLES
             if relation_type == "USES"
+            else {"retriever", "generator", "component", "method", "architecture"}
+            if relation_type == "DEFINED_AS"
             else PROPOSES_ROLES
             if relation_type == "PROPOSES"
             else None

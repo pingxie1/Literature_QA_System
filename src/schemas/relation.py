@@ -15,6 +15,7 @@ class RelationType(str, Enum):
     USES_DATASET = "USES_DATASET"
     EVALUATES_WITH = "EVALUATES_WITH"
     CITES = "CITES"
+    DEFINED_AS = "DEFINED_AS"
 
 
 RELATION_TYPES = tuple(item.value for item in RelationType)

@@ -13,6 +13,7 @@ class SourceType(str, Enum):
     VECTOR = "vector"
     BM25 = "bm25"
     GRAPH = "graph"
+    DEFINITION = "definition"
 
 
 SOURCE_TYPES = tuple(item.value for item in SourceType)
@@ -31,10 +32,12 @@ class RetrievalResult(BaseModel):
 
     @field_validator("result_id", "content", "paper_id")
     @classmethod
-    def _not_blank(cls, value: str) -> str:
+    def _not_blank(cls, value: str, info) -> str:
         text = value.strip()
         if not text:
             raise ValueError("字段不能为空")
+        if info.field_name == "content" and info.data.get("source_type") == SourceType.DEFINITION:
+            return value
         return text
 
 

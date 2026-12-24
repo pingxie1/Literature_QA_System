@@ -18,6 +18,7 @@
 - 通过清理模块交付的同名 `.pages.json` 定位全文 PDF 物理页，引用支持多页和印刷页。[页码映射与复现](docs/PAGE_MAPPING.md)
 - 内存向量库、BM25、实体匹配和 Neo4j 内存客户端均可运行。
 - 用 RRF 融合多路结果，并保留每一路来源。
+- 可选启用[定义与术语通道](#定义与术语通道)，优先检索方法、组件和评价指标的原文定义，保留 PDF 页码。
 - 调用配置的生成模型生成答案，再由程序按真实证据生成引用。伪造的文献编号和页码会被丢掉；证据不足时回答“无法确定”。
 - `vector`、`hybrid`、`hybrid_kg` 三种模式都能在 19 篇正式语料上走完。
 
@@ -43,6 +44,7 @@ data/extraction/        19 篇 v1.1 结构化抽取 JSON
 data/metadata/papers/   19 篇 Paper 元数据视图（load_corpus 读取）
 data/metadata/reviews/  19 篇原始复核结论（归档，不参与加载）
 data/chunks/            切块产物
+data/definitions/       按切块版本保存的本地定义索引和校验清单
 storage/vector_db/      本地向量索引（由本地 BGE-M3 配置构建）
 scripts/                数据处理与检查脚本
 tests/                  自动化测试
@@ -79,6 +81,31 @@ try:
 finally:
     qa.close()
 ```
+
+## 定义与术语通道
+
+**默认关闭，适用于 `hybrid` 和 `hybrid_kg`。** 对“RAG 使用什么检索器和生成器？”这类问题，系统在常规重排后为不同组件分别补入原文证据。已在前列的原文块保留原编号，不重复占位。纯向量模式 `vector` 不受影响。
+
+**首次启用**时，若当前切块版本还没有定义索引，在项目根目录运行以下命令。脚本读取 `data/chunks/ACTIVE`，离线构建索引，不调用在线模型。
+
+```powershell
+python -X utf8 scripts/build_definitions.py
+```
+
+在 [config.yaml](config.yaml) 已有的 `retrieval.definition_channel` 下将 `enabled` 改为 `true`，然后重启应用或重新调用 `build_runtime()`。切换切块版本后需使用对应的索引，索引缺失或校验失败时会报错。
+
+| 选项 | 默认值 | 作用 |
+| --- | --- | --- |
+| `enabled` | `false` | 启用定义与术语检索 |
+| `definitions_dir` | `data/definitions` | 定义索引根目录，按切块版本分目录存放 |
+| `max_slots` | `2` | 每次检索最多保留的定义位置数，可设为 0、1 或 2 |
+| `min_score` | `1.0` | 定义候选的最低匹配分数 |
+| `include_metrics` | `true` | 同时检索评价指标的定义与计算方式 |
+| `use_kg_defined_as` | `true` | 在 `hybrid_kg` 下优先复用就绪的 `curated_v3` 图谱中的 `DEFINED_AS` 关系 |
+
+**单次试用**可保留配置原值，在已有索引的情况下调用 `retrieve(..., definition_channel=True)`。例如选择论文 `P002`，可核对检索器和生成器的原文块 `P002:c0028`、`P002:c0032`，两者均在 PDF 第 3 页。
+
+本地定义索引可独立使用。如需图谱复用，先导入 `curated_v3`，再在 `.env` 中设置 `NEO4J_DATASET_ID=curated_v3` 和 `NEO4J_CURATED_DIR=data/graph/curated/v3`。图谱不可用时仍可检索本地定义。详见[构建步骤、Python 示例与验收结果](docs/DEFINITION_CHANNEL_REPORT.md)。
 
 ## 数据准备与历史诊断命令（按需选用）
 

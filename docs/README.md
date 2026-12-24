@@ -14,6 +14,7 @@
 | [CORPUS_INGEST.md](CORPUS_INGEST.md) | 正式语料接入与门禁 |
 | [PAGE_MAPPING.md](PAGE_MAPPING.md) | PDF 页码映射与复现 |
 | [NEO4J_SETUP.md](NEO4J_SETUP.md) | Neo4j 安装、连接检查与本机实例 |
+| [DEFINITION_CHANNEL_REPORT.md](DEFINITION_CHANNEL_REPORT.md) | 定义通道配置、索引构建、图谱回读与验收 |
 | [TEST_REPORT.md](TEST_REPORT.md) | 自动化测试能证明什么 |
 | [GIT_WORKFLOW.md](GIT_WORKFLOW.md) | 提交规范 |
 

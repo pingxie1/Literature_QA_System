@@ -2,12 +2,27 @@
 from src.retrieval.entity_strategy import relation_intent
 from src.retrieval.entity_matcher import _name_in_text
 
-KINDS = ("PROPOSES", "USES", "USES_DATASET", "EVALUATES_WITH", "APPLIED_TO", "CITES")
+KINDS = ("PROPOSES", "USES", "USES_DATASET", "EVALUATES_WITH", "APPLIED_TO", "CITES", "DEFINED_AS")
 
 
 def _template(kind):
     if kind not in KINDS:
         raise ValueError(kind)
+    if kind == "DEFINED_AS":
+        return (
+            "CYPHER 25 MATCH (s:KGInstance {dataset_id: $ds})-[r:DEFINED_AS {dataset_id: $ds}]->"
+            "(t:KGInstance {dataset_id: $ds}) "
+            "MATCH (s)-[:INSTANCE_OF {dataset_id: $ds}]->(gs:KGGlobal {dataset_id: $ds}) "
+            "WHERE ($pid IS NULL OR r.paper_id = $pid) "
+            "AND (size($ids)=0 OR s.entity_id IN $ids OR t.entity_id IN $ids OR gs.global_id IN $groups) "
+            "AND (size($roles)=0 OR r.role IN $roles) "
+            "RETURN s.canonical_name AS source_name, t.canonical_name AS target_name, "
+            "s.entity_id AS source_id, t.entity_id AS target_id, r.paper_id AS paper_id, "
+            "r.relation_id AS relation_id, type(r) AS relation_type, r.role AS role, "
+            "r.definition_summary AS definition_summary, r.definition_entry_id AS definition_entry_id, "
+            "r.chunk_ids AS chunk_ids, r.evidence_text AS evidence_text, r.pdf_pages AS pdf_pages, "
+            "r.page AS page, r.section AS section, r.evidence_json AS evidence_json "
+            "ORDER BY paper_id, relation_id LIMIT $limit")
     anchor = "s" if kind == "APPLIED_TO" else "t"
     join = "" if kind == "CITES" else (
         f"MATCH ({anchor})-[:INSTANCE_OF {{dataset_id: $ds}}]->(g:KGGlobal {{dataset_id: $ds}}) ")
@@ -35,7 +50,13 @@ def _mock_rows(client, kind, params):
         if edge["relation_type"] != kind or (params["pid"] and params["pid"] != edge["paper_id"]):
             continue
         src, dst = (client.v2_nodes[edge[key]] for key in ("source_id", "target_id"))
-        anchor = src if kind in {"APPLIED_TO", "CITES"} else dst
+        if kind == "DEFINED_AS":
+            if params["roles"] and edge["role"] not in params["roles"]:
+                continue
+            if dst["entity_id"] in ids:
+                yield dict(edge, source_name=src["canonical_name"], target_name=dst["canonical_name"])
+                continue
+        anchor = src if kind in {"APPLIED_TO", "CITES", "DEFINED_AS"} else dst
         if kind != "CITES" and not anchor["projected"]:
             continue
         if ids and anchor["entity_id"] not in ids and anchor["projected"] not in groups:
@@ -45,8 +66,16 @@ def _mock_rows(client, kind, params):
                    global_name=dst["global_name"])
 
 
+def search_defined_as(client, *, paper_id=None, ids=(), groups=(), roles=(), limit=10):
+    if client.dataset_id != "curated_v3" or not (paper_id or ids) or limit <= 0:
+        return []
+    params = dict(ds=client.dataset_id, pid=paper_id, ids=list(ids), groups=list(groups),
+                  roles=list(roles), limit=limit)
+    return client.execute_query(TEMPLATES["DEFINED_AS"], params)
+
+
 def search_v2(client, entities, query, limit):
-    intent = relation_intent(query) or "CITES"
+    intent = relation_intent(query, include_definitions=False) or "CITES"
     papers = [e.entity_id for e in entities if e.entity_id.endswith("_PAPER")]
     concepts = [e for e in entities if e.entity_type.value in {"Dataset", "Metric", "Method", "Task"}]
     if len(papers) > 1:

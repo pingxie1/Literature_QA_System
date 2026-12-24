@@ -459,7 +459,7 @@ def eligible_v2(edge, metrics):
             and metric.get("passed") is True and metric.get("wilson_lower", 0) >= .85)
 
 
-def build_v2(full, precision):
+def build_v2(full, precision, *, version="v2"):
     from src.extraction.global_registry import validate_global_index
 
     stats = load_json(precision)
@@ -480,7 +480,11 @@ def build_v2(full, precision):
         used = set()
         for r in doc["relations"]:
             ends = {r["source_entity_id"], r["target_entity_id"]}
-            if ends <= allowed.keys() and eligible_v2(r, stats["relations"]):
+            definition = r["relation_type"] == "DEFINED_AS"
+            eligible = (version == "v3" and r.get("origin") == "definition_channel"
+                        and r.get("confidence") == "high" and r.get("definition_entry_id")
+                        if definition else eligible_v2(r, stats["relations"]))
+            if ends <= allowed.keys() and eligible:
                 used.update(ends)
                 relations.append(dict(r, paper_id=pid))
         for eid, e in allowed.items():
@@ -504,17 +508,28 @@ def build_v2(full, precision):
 def write_v2(args):
     if args.output_dir.resolve() == DEFAULT_OUTPUT_DIR.resolve():
         raise CuratedBuildError("禁止覆盖 v1")
-    payload = build_v2(args.full_dir, args.precision)
+    if args.version == "v3":
+        from src.corpus.isolation import assert_isolated_target
+        if args.output_dir.resolve() != DEFAULT_OUTPUT_DIR.parent.resolve() / "v3":
+            assert_isolated_target(args.output_dir)
+        report = load_json(args.full_dir / "extraction_report.json")
+        if report["totals"]["errors"] or report["totals"]["warnings"] or not report.get("definitions_sha256"):
+            raise CuratedBuildError("v3 需要通过校验的定义图谱")
+    payload = build_v2(args.full_dir, args.precision, version=args.version)
+    if args.version == "v3":
+        payload["input_hashes"]["term_definitions.jsonl"] = report["definitions_sha256"]
+        if not payload["stats"]["types"].get("DEFINED_AS"):
+            raise CuratedBuildError("v3 缺少定义关系")
     if not args.dry_run:
         out = args.output_dir
         if not args.allow_overwrite and any((out / f).exists() for f in ALL_FILES):
-            raise CuratedBuildError("v2 输出目录已有文件")
+            raise CuratedBuildError(f"{args.version} 输出目录已有文件")
         out.mkdir(parents=True, exist_ok=True)
         outputs = {}
         for name in BUSINESS_FILES:
             values = payload[Path(name).stem]
             outputs[name] = dict(count=len(values), sha256=stable_write(out / name, values))
-        stable_write(out / "manifest.json", dict(schema_version="curated_graph_v2", dataset_version="v2",
+        stable_write(out / "manifest.json", dict(schema_version=f"curated_graph_{args.version}", dataset_version=args.version,
                                                  inputs=payload["input_hashes"], output_files=outputs,
                                                  stats=payload["stats"]))
     print(json.dumps(payload["stats"], ensure_ascii=False))
@@ -544,8 +559,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument('--manifest', type=Path, default=DEFAULT_MANIFEST)
     p.add_argument('--shadow-dir', type=Path, default=DEFAULT_SHADOW_DIR)
     p.add_argument('--review-report', type=Path, default=DEFAULT_REVIEW_REPORT)
-    p.add_argument('--version', choices=['v1', 'v2'], default='v1')
-    p.add_argument('--full-dir', type=Path, default=ROOT / 'data/graph/v2/full')
+    p.add_argument('--version', choices=['v1', 'v2', 'v3'], default='v1')
+    p.add_argument('--full-dir', type=Path)
     p.add_argument('--precision', type=Path, default=ROOT / 'storage/logs/kg_v3_precision.json')
     p.add_argument('--output-dir', type=Path)
     p.add_argument('--dry-run', action='store_true')
@@ -557,10 +572,11 @@ def main(argv: list[str] | None = None) -> int:
     args = build_arg_parser().parse_args(argv)
     args.output_dir = args.output_dir or DEFAULT_OUTPUT_DIR.with_name(args.version)
     try:
-        if args.version == "v2":
+        if args.version in {"v2", "v3"}:
+            args.full_dir = args.full_dir or ROOT / "data/graph" / args.version / "full"
             if args.validate_only:
                 from src.knowledge_graph.curated_import import load_curated_bundle, summarize_bundle
-                print(json.dumps(summarize_bundle(load_curated_bundle(args.output_dir, dataset_id="curated_v2"))))
+                print(json.dumps(summarize_bundle(load_curated_bundle(args.output_dir, dataset_id=f"curated_{args.version}"))))
                 return 0
             return write_v2(args)
         if args.validate_only:
