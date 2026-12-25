@@ -821,6 +821,31 @@ class QAPipeline:
                 kg_ready=kg_ready,
                 has_legal_outbound_graph_candidates=has_graph,
             )
+        elif (
+            quota_slots == 0
+            and mode == "hybrid_kg"
+            and entity_strategy == "S0"
+            and not require_citation_intent
+            and self.last_entity_resolve is not None
+            and self.last_entity_resolve.strategy == "v2"
+            and self.last_entity_resolve.reason
+            in {"PROPOSES", "USES", "USES_DATASET", "EVALUATES_WITH", "APPLIED_TO"}
+        ):
+            has_graph = any(
+                (getattr(x, "source_type", None) is not None and str(getattr(x.source_type, "value", x.source_type)) == "graph")
+                or str(x.result_id).startswith("graph:")
+                for x in deduped
+            )
+            if has_graph and self._refresh_kg_capability() is KGCapability.READY:
+                is_cross = self.last_entity_resolve.paper_scope_used is None
+                desired = max(top_k // 2, 4) if is_cross else (2 if top_k <= 5 else 4)
+                quota_slots = min(desired, max(top_k - 1, 1))
+                enable_quota = True
+                quota_reason = (
+                    f"curated_relation_cross_paper:{self.last_entity_resolve.reason}"
+                    if is_cross
+                    else f"curated_relation_single_paper:{self.last_entity_resolve.reason}"
+                )
         top, decision = apply_graph_min_slots(
             deduped,
             top_k=top_k,
@@ -1289,7 +1314,7 @@ def build_runtime(
         chunks_by_id=chunks_by_id,
         parents=parent_index(parents),
         cache=cache,
-        notice="语料来源：19 篇已复核文献（PASS_WITH_REVIEW）。",
+        notice=f"语料来源：{len({c.paper_id for c in children})} 篇已复核文献（PASS_WITH_REVIEW）。",
         reranker=reranker,
     )
 

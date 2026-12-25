@@ -132,11 +132,13 @@ def test_full_graphs_and_k1():
 
 
 def test_v2_preserves_active_chunks_and_runtime():
-    assert active_version() == "v3_s30_pages"
+    active = active_version()
+    assert active in {"v3_s30_pages", VERSION}
     old = load_artifacts("v3_s30_pages")
     new = load_artifacts(VERSION)
     assert new[2]["papers"] == 20
     for before, after in zip(old[:2], new[:2]):
         assert before == [c for c in after if c.paper_id != "P020"]
         assert all(c.page for c in after if c.paper_id == "P020")
-    assert _load_or_build_chunks(load_config()) == old[:2]
+    expected = new[:2] if active == VERSION else old[:2]
+    assert _load_or_build_chunks(load_config()) == expected

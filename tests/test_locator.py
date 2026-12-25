@@ -129,7 +129,8 @@ def test_evidence_spanning_two_children_covers_both():
 
 def test_artifacts_report_records_config_and_fingerprint():
     assert _REPORT["chunking_config"] == CFG
-    assert _REPORT["corpus_fingerprint"]["papers"] == 19
+    assert _REPORT["corpus_fingerprint"]["papers"] == _REPORT["papers"]
+    assert _REPORT["papers"] >= 19
     assert check_artifacts(_REPORT, CFG, _REPORT["corpus_fingerprint"]["sha1"]) is None
 
 

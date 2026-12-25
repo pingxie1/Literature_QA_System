@@ -44,6 +44,10 @@ def main() -> int:
     )
     parser.add_argument("--version", default="", help="切块版本，默认取 data/chunks/ACTIVE。")
     parser.add_argument("--reuse-vectors-from", help="只更新元数据时，复用指定版本的相同索引文本向量。")
+    parser.add_argument(
+        "--incremental-from",
+        help="增量构建：复用指定版本中模型与索引文本完全一致的已有向量，仅对新增或变更块编码。",
+    )
     args = parser.parse_args()
 
     try:
@@ -80,20 +84,53 @@ def main() -> int:
         store.persist_path.replace(target)
         print(f"已复用 {len(store)} 条向量，元数据已同步到 {target}")
         return 0
-    try:
-        embedder = build_embedder(config.embedding)
-    except DependencyError as exc:
-        print(f"向量模型不可用：{exc}")
-        return 2
+    reused_vectors: dict[str, list[float]] = {}
+    if args.incremental_from:
+        source_path = vector_index_path(args.incremental_from)
+        if not source_path or not source_path.is_file() or target == source_path:
+            parser.error("需指定另一版本的现有索引")
+        prev_store = InMemoryVectorStore(source_path)
+        prev_emb = (prev_store.manifest or {}).get("embedding")
+        if prev_emb != config.embedding.model_dump():
+            print(f"旧索引模型配置与当前不一致，拒绝增量复用（{args.incremental_from}）。")
+            return 3
+        for chunk, text in zip(indexed, index_texts):
+            entry = prev_store._items.get(chunk.chunk_id)
+            if entry is not None:
+                prev_chunk, prev_vec = entry
+                if prev_chunk.content == chunk.content and render_index_text(prev_chunk) == text:
+                    reused_vectors[chunk.chunk_id] = list(prev_vec)
+    to_encode_pairs = [
+        (chunk, text)
+        for chunk, text in zip(indexed, index_texts)
+        if chunk.chunk_id not in reused_vectors
+    ]
+    encoded_map: dict[str, list[float]] = {}
+    if to_encode_pairs:
+        try:
+            embedder = build_embedder(config.embedding)
+        except DependencyError as exc:
+            print(f"向量模型不可用：{exc}")
+            return 2
+        new_vecs = embedder.encode([text for _c, text in to_encode_pairs])
+        for (chunk, _text), vec in zip(to_encode_pairs, new_vecs):
+            encoded_map[chunk.chunk_id] = list(vec)
+    vectors = [
+        reused_vectors[chunk.chunk_id]
+        if chunk.chunk_id in reused_vectors
+        else encoded_map[chunk.chunk_id]
+        for chunk in indexed
+    ]
     target.parent.mkdir(parents=True, exist_ok=True)
-    store = InMemoryVectorStore(target)
+    tmp_target = target.with_suffix(".tmp")
+    store = InMemoryVectorStore(tmp_target)
     store.manifest = manifest
-    # 先按论文清退旧条目：切块规则一变，老的 chunk_id 可能已经不存在，
-    # add_documents 只覆盖不删除，会留下幽灵条目污染检索。
-    for paper_id in sorted({chunk.paper_id for chunk in chunks}):
-        store.delete_by_paper_id(paper_id)
-    vectors = embedder.encode(index_texts)
     created = store.add_documents(indexed, vectors)
+    tmp_target.replace(target)
+    if args.incremental_from:
+        print(
+            f"增量构建完成：复用 {len(reused_vectors)} 条，新编码 {len(to_encode_pairs)} 条。"
+        )
     print(
         f"切块版本 {version}：{len(chunks)} 块中 {len(indexed)} 块进索引，"
         f"跳过 {skipped}（标题 / 引用条目 / 公式 / 过短残渣）。"

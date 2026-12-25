@@ -222,3 +222,60 @@ def test_online_default_config_points_to_curated_v3_and_allows_env_override(monk
     overridden = load_config()
     assert overridden.neo4j.dataset_id == "curated_v1"
     assert overridden.neo4j.curated_dir == "data/graph/curated/v1"
+
+
+def test_curated_v3_cross_paper_relation_survives_two_channel_text_rrf():
+    from pathlib import Path
+    import pytest
+    from src.config.settings import Settings
+    from src.generation.llm_cache import LLMResponseCache
+    from src.generation.llm_client import MockLLM
+    from src.knowledge_graph.curated_import import load_curated_bundle, to_matcher_entities
+    from src.knowledge_graph.curated_neo4j import import_bundle
+    from src.pipeline.qa_pipeline import QAPipeline
+    from src.retrieval.entity_matcher import EntityMatcher
+    from src.schemas.retrieval import RetrievalResult
+
+    path = Path(__file__).resolve().parents[1] / "data/graph/curated/v3"
+    if not (path / "manifest.json").exists():
+        pytest.skip("需要本地 v3 构建产物")
+    client = _client("curated_v3")
+    bundle = load_curated_bundle(path, dataset_id="curated_v3")
+    import_bundle(client, bundle)
+    matcher = EntityMatcher(to_matcher_entities(bundle))
+
+    # 模拟 12 个同时命中 vector 与 bm25 的双路文本块（其 RRF 均高于单路图结果）
+    class _HeavyText:
+        def __init__(self, prefix: str):
+            self.prefix = prefix
+
+        def search(self, query, top_k, paper_id=None):
+            return [
+                RetrievalResult(
+                    result_id=f"{self.prefix}:P001:c{i:04d}",
+                    source_type=self.prefix,
+                    score=1.0 - i * 0.01,
+                    paper_id="P001",
+                    chunk_id=f"P001:c{i:04d}",
+                    content=f"Unrelated overlapping text {i}",
+                )
+                for i in range(1, 13)
+            ]
+
+    cfg = Settings()
+    cfg.retrieval.rerank.enabled = False
+    cfg.retrieval.definition_channel.enabled = False
+    pipe = QAPipeline(
+        cfg,
+        _HeavyText("vector"),
+        _HeavyText("bm25"),
+        matcher,
+        client,
+        MockLLM(),
+        cache=LLMResponseCache(enabled=False),
+    )
+    hits = pipe.retrieve("哪些论文用了 WebQSP？", mode="hybrid_kg", top_k=10)
+    graph_papers = {m.child.paper_id for m in hits if m.child.source_type is SourceType.GRAPH}
+    assert {"P011", "P014", "P015", "P016"} <= graph_papers
+    assert pipe.last_quota_decision.enabled is True
+    assert pipe.last_quota_decision.reason.startswith("curated_relation_cross_paper:")
