@@ -30,8 +30,9 @@ _METRIC = re.compile(
     r"(?<![A-Za-z0-9])(?:"
     r"exact\s+match|bleu(?:-\d+)?|meteor|cider|rouge(?:-[a-z0-9]+)?|"
     r"precision|recall|accuracy|"
-    r"b-\d+|r-\d+|r-l|r@\d+|p@\d+|map@\d+|mrr(?:@\d+)?|ndcg(?:@\d+)?|hit@\d+|"
-    r"em|f1(?:@\d+)?"
+    r"b-\d+|r-\d+|r-l|r@(?:\d+|k)|p@(?:\d+|k)|map@(?:\d+|k)|"
+    r"mrr(?:@(?:\d+|k))?|ndcg(?:@(?:\d+|k))?|hits?@(?:\d+|k)|"
+    r"em|f1(?:@(?:\d+|k))?"
     r")(?![A-Za-z0-9])",
     re.IGNORECASE,
 )
@@ -165,6 +166,8 @@ _METRIC_DEFINITION_CUE = re.compile(
     r"|\b(?:defined|calculated|computed|measured|evaluated|determined)\s+(?:as|by)\b"
     r"|\b(?:definition|formula|means|refers\s+to|denotes|stands\s+for|equals?)\b"
     r"|\b(?:measures?|computes?|calculates?)\b"
+    r"|\bassess(?:es|ed|ing)?\s+(?:whether|the\s+(?:accuracy|precision|recall|proportion|fraction|percentage|top|quality))\b"
+    r"|\bevaluat(?:es|ed|ing)\s+(?:whether|the\s+(?:accuracy|precision|recall|proportion|fraction|percentage))\b"
     r"|\b(?:is|are)\s+the\s+(?:percentage|fraction|proportion|ratio|number|count|average)\b"
     r"|\b(?:percentage|fraction|proportion|ratio|number|count)\s+of\b"
     r"|[=＝]|定义为|定义是|计算方法|计算方式|计算公式|指的是|是指|衡量|占比|比例|百分比|即"
@@ -298,6 +301,22 @@ def _metric_definition_terms(question: str) -> list[str] | None:
     return terms
 
 
+_AT_K_METRIC = re.compile(r"^([a-z]+?)s?@(\d+)$")
+
+
+def _metric_term_patterns(term: str) -> list[str]:
+    """为指标词生成精确匹配与参数化 @k 匹配模式（如 hit@1 -> hits?@1 / hits?@k）。"""
+
+    patterns = [r"(?<![a-z0-9_])" + re.escape(term) + r"(?![a-z0-9_])"]
+    matched = _AT_K_METRIC.match(term)
+    if matched:
+        base, num = matched.group(1), matched.group(2)
+        stem = re.escape(base) + ("s?" if base == "hit" else "")
+        patterns.append(rf"(?<![a-z0-9_]){stem}@{re.escape(num)}(?![a-z0-9_])")
+        patterns.append(rf"(?<![a-z0-9_]){stem}@k(?![a-z0-9_])")
+    return patterns
+
+
 def _evidence_defines_metric(evidence_text: str, metric_terms: Sequence[str]) -> bool:
     """所引证据是否在目标指标词附近给出定义、计算方式或公式。"""
 
@@ -307,12 +326,12 @@ def _evidence_defines_metric(evidence_text: str, metric_terms: Sequence[str]) ->
     if not metric_terms:
         return _METRIC_DEFINITION_CUE.search(folded) is not None
     for term in metric_terms:
-        pattern = r"(?<![a-z0-9_])" + re.escape(term) + r"(?![a-z0-9_])"
-        for match in re.finditer(pattern, folded):
-            start = max(0, match.start() - 180)
-            end = min(len(folded), match.end() + 220)
-            if _METRIC_DEFINITION_CUE.search(folded[start:end]):
-                return True
+        for pattern in _metric_term_patterns(term):
+            for match in re.finditer(pattern, folded):
+                start = max(0, match.start() - 180)
+                end = min(len(folded), match.end() + 220)
+                if _METRIC_DEFINITION_CUE.search(folded[start:end]):
+                    return True
     return False
 
 
@@ -362,11 +381,12 @@ def _resolve_id(
     return None
 
 
-#: 数字若落在这些标识片段内，不再单独当作裸数字（如 B-1、R@2、3-way）。
+#: 数字若落在这些标识片段内，不再单独当作裸数字（如 B-1、R@2、Hits@1、3-way）。
 _IDENTIFIER_SPAN = re.compile(
     r"(?<![A-Za-z0-9])(?:"
-    r"b-\d+|r-\d+|r-l|r@\d+|p@\d+|map@\d+|mrr(?:@\d+)?|ndcg(?:@\d+)?|hit@\d+|"
-    r"f1(?:@\d+)?|bleu(?:-\d+)?|rouge(?:-[a-z0-9]+)?|"
+    r"b-\d+|r-\d+|r-l|r@(?:\d+|k)|p@(?:\d+|k)|map@(?:\d+|k)|"
+    r"mrr(?:@(?:\d+|k))?|ndcg(?:@(?:\d+|k))?|hits?@(?:\d+|k)|"
+    r"f1(?:@(?:\d+|k))?|bleu(?:-\d+)?|rouge(?:-[a-z0-9]+)?|"
     r"\d+-way"
     r")(?![A-Za-z0-9])",
     re.IGNORECASE,
@@ -411,8 +431,9 @@ def _supported(atom: str, evidence_text: str, *, is_number: bool) -> bool:
         return True
     if not is_number:
         return needle in haystack
-    # 数字要按完整数词匹配：答案写 1 时，证据里的 10 / 21 / 1.5 都不算。
-    pattern = r"(?<![\d.,])" + re.escape(needle) + r"(?![\d.,])"
+    # 数字要按完整数词匹配：答案写 1 时，证据里的 10 / 21 / 1.5 / 1,000 都不算，
+    # 但英文句末句号或逗号后的年份（如 "Peters et al., 2018." / "2018, NAACL"）应视为合法边界。
+    pattern = r"(?<!\d)(?<!\d[.,])" + re.escape(needle) + r"(?!\d)(?![.,]\d)"
     return re.search(pattern, haystack) is not None
 
 

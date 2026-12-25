@@ -334,3 +334,106 @@ def test_answer_diagnostic_counts_metric_definition_warning_and_downgrade():
     assert summary["has_warning"] is True
     assert summary["warning_counts"]["metric_definition_missing"] == 1
     assert summary["downgraded_to_refusal"] is True
+
+
+# --- V4.1：K1 历史引用校验误拒回放（P012 Hit@1 定义 & P006 英文句末年份） ---
+
+
+def test_p012_hit_at_1_definition_via_parameterized_hit_at_k_is_accepted():
+    p012_c0076 = (
+        "• Hit@k assesses whether the correct item is among the top-k results from "
+        "the model. We used k = 1 and k = 5 for evaluation. At k = 1, it evaluates "
+        "the accuracy of the top recommendation; at k = 5, it examines the model's "
+        "precision in a wider recommendation set."
+    )
+    evidence = [_evidence("P012:c0076", p012_c0076)]
+    answer = (
+        "Hit@k 评估模型是否在 top-k 结果中找到正确项 [vector:P012:c0076]。"
+        "在 k=1 时，它评估 top 推荐的准确性 [vector:P012:c0076]。"
+    )
+    checked = _validate(
+        answer,
+        ["vector:P012:c0076"],
+        evidence,
+        question="该论文中 Hit@1 评价指标的定义是什么？",
+    )
+    grounded = checked.details["answer"]
+    assert checked.ok is True
+    assert grounded["status"] == AnswerStatus.ANSWERED
+    assert grounded["evidence_ids"] == ["vector:P012:c0076"]
+    assert not any(METRIC_DEFINITION_MISSING_WARNING in w for w in checked.warnings)
+
+
+def test_hit_at_1_mention_without_definition_is_still_rejected():
+    evidence = [_evidence("P016:c0068", "We evaluate models on MetaQA using Hit@k and report Hit@1 scores.")]
+    answer = "该论文使用 Hit@1 评估模型在 MetaQA 上的表现 [vector:P016:c0068]。"
+    checked = _validate(
+        answer,
+        ["vector:P016:c0068"],
+        evidence,
+        question="该论文中 Hit@1 评价指标的定义是什么？",
+    )
+    grounded = checked.details["answer"]
+    assert grounded["status"] == AnswerStatus.INSUFFICIENT
+    assert any(METRIC_DEFINITION_MISSING_WARNING in w for w in checked.warnings)
+
+
+def test_p006_english_sentence_ending_year_and_comma_year_are_accepted():
+    g_kiros = RetrievalResult(
+        result_id="graph:P006_R029",
+        source_type="graph",
+        content="Kiros, R., Zhu, Y., et al. Skip-thought vectors. NeurIPS, 2015.",
+        score=0.9,
+        paper_id="P006",
+        chunk_id=None,
+        evidence="Kiros, R., Zhu, Y., et al. Skip-thought vectors. NeurIPS, 2015.",
+        metadata={"source_id": "P006_PAPER", "target_id": "P006_CITED029", "relation_type": "CITES"},
+    )
+    g_peters18 = RetrievalResult(
+        result_id="graph:P006_R036",
+        source_type="graph",
+        content="Peters, M. E., Neumann, M., et al. Deep contextualized word representations. NAACL, 2018.",
+        score=0.9,
+        paper_id="P006",
+        chunk_id=None,
+        evidence="Peters, M. E., Neumann, M., et al. Deep contextualized word representations. NAACL, 2018.",
+        metadata={"source_id": "P006_PAPER", "target_id": "P006_CITED036", "relation_type": "CITES"},
+    )
+    g_peters19 = RetrievalResult(
+        result_id="graph:P006_R037",
+        source_type="graph",
+        content="Peters, M. E., Neumann, M., et al. Knowledge enhanced contextual word representations. EMNLP, 2019.",
+        score=0.9,
+        paper_id="P006",
+        chunk_id=None,
+        evidence="Peters, M. E., Neumann, M., et al. Knowledge enhanced contextual word representations. EMNLP, 2019.",
+        metadata={"source_id": "P006_PAPER", "target_id": "P006_CITED037", "relation_type": "CITES"},
+    )
+    answer = (
+        "此外，这篇论文还引用了 Skip-thought vectors (Kiros et al., 2015) [graph:P006_R029]、"
+        "Deep contextualized word representations (Peters et al., 2018) [graph:P006_R036] 和 "
+        "Knowledge enhanced contextual word representations (Peters et al., 2019) [graph:P006_R037]。"
+    )
+    checked = _validate(
+        answer,
+        ["graph:P006_R029", "graph:P006_R036", "graph:P006_R037"],
+        [g_kiros, g_peters18, g_peters19],
+        question="这篇论文引用了哪些工作？",
+    )
+    grounded = checked.details["answer"]
+    assert grounded["status"] == AnswerStatus.ANSWERED
+    assert grounded["evidence_ids"] == ["graph:P006_R029", "graph:P006_R036", "graph:P006_R037"]
+    assert not any("删除未在所引证据中出现的数字/指标" in w for w in checked.warnings)
+
+
+def test_fabricated_numbers_and_decimal_slices_remain_blocked():
+    evidence = [_evidence("P001:c0001", "The score is 1.5 on 1,000 samples in NAACL, 2018.")]
+    for bad_answer in (
+        "该实验发表于 2019 年 [vector:P001:c0001]。",
+        "该模型得分为 1 分 [vector:P001:c0001]。",
+        "该模型得分为 5 分 [vector:P001:c0001]。",
+        "该实验包含 000 条样本 [vector:P001:c0001]。",
+    ):
+        checked = _validate(bad_answer, ["vector:P001:c0001"], evidence, question="实验结果是什么？")
+        assert checked.details["answer"]["status"] == AnswerStatus.INSUFFICIENT
+        assert any("删除未在所引证据中出现的数字/指标" in w for w in checked.warnings)

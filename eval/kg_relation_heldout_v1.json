@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "version": "kg_relation_heldout_v1",
+  "note": "V3 独立留出关系评测题集（24 题），直接依据 P001-P020 原文与抽取事实编写，与 eval/kg_relation_probe_v1.json（36 道开发探针）零题目重叠；用于同 BGE-M3 + bge-reranker + 在线 LLM 口径下对比无图谱 / curated_v1 / curated_v3+定义通道。",
+  "items": [
+    {
+      "id": "HREL01",
+      "category": "method",
+      "question": "P004 提出了什么受神经生物学启发的长时记忆检索框架？",
+      "relation": "PROPOSES",
+      "papers": ["P004"],
+      "required": [["HippoRAG"]]
+    },
+    {
+      "id": "HREL02",
+      "category": "method",
+      "question": "P007 提出了什么基于自我反思的检索增强生成框架？",
+      "relation": "PROPOSES",
+      "papers": ["P007"],
+      "required": [["Self-RAG", "SELF-RAG"]]
+    },
+    {
+      "id": "HREL03",
+      "category": "method",
+      "question": "P011 提出了什么面向文本图问答的检索增强框架？",
+      "relation": "PROPOSES",
+      "papers": ["P011"],
+      "required": [["G-Retriever"]]
+    },
+    {
+      "id": "HREL04",
+      "category": "method",
+      "question": "P020 提出了什么面向科学文献综述的检索增强语言模型系统？",
+      "relation": "PROPOSES",
+      "papers": ["P020"],
+      "required": [["OpenScholar"]]
+    },
+    {
+      "id": "HREL05",
+      "category": "dataset",
+      "question": "P002 在事实验证任务上使用了哪个数据集？",
+      "relation": "USES_DATASET",
+      "papers": ["P002"],
+      "required": [["FEVER"]]
+    },
+    {
+      "id": "HREL06",
+      "category": "dataset",
+      "question": "P007 在公共卫生事实验证封闭集任务上使用了哪个数据集？",
+      "relation": "USES_DATASET",
+      "papers": ["P007"],
+      "required": [["PubHealth"]]
+    },
+    {
+      "id": "HREL07",
+      "category": "dataset",
+      "question": "P014 在知识库与文本早期融合实验中除了 WebQuestionsSP 外还使用了哪个电影领域数据集？",
+      "relation": "USES_DATASET",
+      "papers": ["P014"],
+      "required": [["WikiMovies"]]
+    },
+    {
+      "id": "HREL08",
+      "category": "dataset",
+      "question": "P019 在科学问答任务上使用了哪个数据集？",
+      "relation": "USES_DATASET",
+      "papers": ["P019"],
+      "required": [["OpenBookQA"]]
+    },
+    {
+      "id": "HREL09",
+      "category": "metric",
+      "question": "P002 在 Jeopardy 问题生成任务上使用什么自动评价指标？",
+      "relation": "EVALUATES_WITH",
+      "papers": ["P002"],
+      "required": [["Q-BLEU-1", "Q-BLEU", "BLEU"]]
+    },
+    {
+      "id": "HREL10",
+      "category": "metric",
+      "question": "P004 在多跳检索实验中用什么召回指标评估全部支持段落的命中？",
+      "relation": "EVALUATES_WITH",
+      "papers": ["P004"],
+      "required": [["Recall@2", "Recall@5", "AR@2", "AR@5", "R@2", "R@5"]]
+    },
+    {
+      "id": "HREL11",
+      "category": "metric",
+      "question": "P012 除 Hit@1 和 Hit@5 外还报告了哪个排序倒数评价指标？",
+      "relation": "EVALUATES_WITH",
+      "papers": ["P012"],
+      "required": [["MRR", "Mean Reciprocal Rank"]]
+    },
+    {
+      "id": "HREL12",
+      "category": "metric",
+      "question": "P018 除准确率与幻觉率外还对比了什么系统响应速度指标？",
+      "relation": "EVALUATES_WITH",
+      "papers": ["P018"],
+      "required": [["Latency", "延迟"]]
+    },
+    {
+      "id": "HREL13",
+      "category": "task",
+      "question": "P006 的 REALM 用于什么开放域任务？",
+      "relation": "APPLIED_TO",
+      "papers": ["P006"],
+      "required": [["Open-Domain Question Answering", "Open-domain QA", "开放域问答", "ODQA"]]
+    },
+    {
+      "id": "HREL14",
+      "category": "task",
+      "question": "P011 的 G-Retriever 应用于什么图问答任务？",
+      "relation": "APPLIED_TO",
+      "papers": ["P011"],
+      "required": [["GraphQA", "Textual Graph", "Knowledge Graph", "图问答", "文本图"]]
+    },
+    {
+      "id": "HREL15",
+      "category": "task",
+      "question": "P020 的 OpenScholar 主要面向什么科学文献任务？",
+      "relation": "APPLIED_TO",
+      "papers": ["P020"],
+      "required": [["Long-form", "Literature Synthesis", "科学文献", "长文本", "综述"]]
+    },
+    {
+      "id": "HREL16",
+      "category": "role",
+      "question": "ColBERTv2 是 P004 提出的吗？",
+      "relation": "USES",
+      "papers": ["P004"],
+      "required": [["ColBERTv2"], ["使用", "已有", "基线", "对照", "不是", "并非"]]
+    },
+    {
+      "id": "HREL17",
+      "category": "role",
+      "question": "P006 是提出还是使用 REALM？",
+      "relation": "PROPOSES",
+      "papers": ["P006"],
+      "required": [["REALM"], ["提出", "引入"]]
+    },
+    {
+      "id": "HREL18",
+      "category": "role",
+      "question": "PaperQA2 是 P020 提出的吗？",
+      "relation": "USES",
+      "papers": ["P020"],
+      "required": [["PaperQA2"], ["对照", "基线", "使用", "比较", "不是", "并非"]]
+    },
+    {
+      "id": "HREL19",
+      "category": "cross",
+      "question": "哪些论文使用了 FEVER 数据集？请列出论文编号。",
+      "relation": "USES_DATASET",
+      "papers": ["P002", "P010", "P013"],
+      "required": [["FEVER"]]
+    },
+    {
+      "id": "HREL20",
+      "category": "cross",
+      "question": "哪些论文使用了 SQuAD 数据集？请列出论文编号。",
+      "relation": "USES_DATASET",
+      "papers": ["P001", "P006", "P009"],
+      "required": [["SQuAD"]]
+    },
+    {
+      "id": "HREL21",
+      "category": "cross",
+      "question": "哪些论文使用了 ColBERTv2 方法？请列出论文编号。",
+      "relation": "USES",
+      "papers": ["P004", "P012"],
+      "required": [["ColBERTv2"]]
+    },
+    {
+      "id": "HREL22",
+      "category": "refusal",
+      "question": "P001 是否在 ImageNet 图像分类数据集上进行了实验？",
+      "relation": "USES_DATASET",
+      "papers": ["P001"],
+      "required": [],
+      "expect_refusal": true
+    },
+    {
+      "id": "HREL23",
+      "category": "refusal",
+      "question": "P002 是否使用了 GPT-4 作为生成器？",
+      "relation": "USES",
+      "papers": ["P002"],
+      "required": [],
+      "expect_refusal": true
+    },
+    {
+      "id": "HREL24",
+      "category": "refusal",
+      "question": "P011 的 G-Retriever 是否在生物医学临床试验数据上评测了 BLEU-4？",
+      "relation": "EVALUATES_WITH",
+      "papers": ["P011"],
+      "required": [],
+      "expect_refusal": true
+    }
+  ]
+}
