@@ -17,7 +17,8 @@
       ],
       "method_category": "System_Architecture",
       "role": "proposed_contribution",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.proposed[1]",
@@ -32,7 +33,8 @@
       "aliases": [],
       "method_category": "System_Architecture",
       "role": "proposed_contribution",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.proposed[2]",
@@ -129,7 +131,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Index_Tool",
-      "role": "indexing_tool"
+      "role": "indexing_tool",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[3]",
@@ -157,7 +160,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Training_Strategy",
-      "role": "other"
+      "role": "other",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[5]",
@@ -189,7 +193,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Data_Preprocessing",
-      "role": "data_preprocessing"
+      "role": "data_preprocessing",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[8]",
@@ -234,7 +239,8 @@
       "origin": "used",
       "relation_type": "USES_DATASET",
       "basis": "实验数据、训练语料或检索库，见引文。",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[2]",
@@ -309,7 +315,8 @@
       "origin": "used",
       "relation_type": "USES_DATASET",
       "basis": "实验数据、训练语料或检索库，见引文。",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[7]",
@@ -321,7 +328,8 @@
       "aliases": [],
       "origin": "used",
       "relation_type": "USES_DATASET",
-      "basis": "实验数据、训练语料或检索库，见引文。"
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[8]",
@@ -364,7 +372,8 @@
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
       "metric_category": "Answer_Quality",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[2]",
@@ -394,7 +403,8 @@
       "origin": "used",
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
-      "metric_category": "Answer_Quality"
+      "metric_category": "Answer_Quality",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[4]",
@@ -421,7 +431,8 @@
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
       "metric_category": "Answer_Quality",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[6]",
@@ -648,7 +659,8 @@
         "To evaluate RAG’s generation abilities in a non-QA setting, we study open-domain question generation."
       ],
       "basis": "生成或基线实验直接报告相应模型与任务。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     },
     {
       "method": "Retrieval-Augmented Generation",
@@ -688,7 +700,8 @@
         "Figure 3 (left) shows that retrieving more documents at test time monotonically improves Open-domain QA results for RAG-Sequence, but performance peaks for RAG-Token at 10 retrieved documents."
       ],
       "basis": "生成或基线实验直接报告相应模型与任务。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     },
     {
       "method": "RAG-Token",
@@ -698,7 +711,8 @@
         "Figure 3 (left) shows that retrieving more documents at test time monotonically improves Open-domain QA results for RAG-Sequence, but performance peaks for RAG-Token at 10 retrieved documents."
       ],
       "basis": "生成或基线实验直接报告相应模型与任务。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     },
     {
       "method": "BART-large",

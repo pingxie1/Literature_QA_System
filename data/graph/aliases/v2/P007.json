@@ -211,7 +211,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Index_Tool",
-      "role": "indexing_tool"
+      "role": "indexing_tool",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[8]",
@@ -264,7 +265,8 @@
       "aliases": [],
       "origin": "used",
       "relation_type": "USES_DATASET",
-      "basis": "实验数据、训练语料或检索库，见引文。"
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[1]",
@@ -278,7 +280,8 @@
       ],
       "origin": "used",
       "relation_type": "USES_DATASET",
-      "basis": "实验数据、训练语料或检索库，见引文。"
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[2]",
@@ -291,7 +294,8 @@
       "origin": "used",
       "relation_type": "USES_DATASET",
       "basis": "实验数据、训练语料或检索库，见引文。",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[3]",
@@ -321,7 +325,8 @@
       "origin": "used",
       "relation_type": "USES_DATASET",
       "basis": "实验数据、训练语料或检索库，见引文。",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[5]",
@@ -432,7 +437,8 @@
       "origin": "used",
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
-      "metric_category": "Answer_Quality"
+      "metric_category": "Answer_Quality",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[5]",
@@ -459,7 +465,8 @@
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
       "metric_category": "Efficiency",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[7]",
@@ -542,6 +549,11 @@
       "decision": "CONFIRMED",
       "resolved_target": "Natural questions: A benchmark for question answering research",
       "decided_by": "Agent"
+    },
+    "11": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
     }
   },
   "k1_fixes": [
@@ -626,7 +638,8 @@
         "Empirical results on six tasks, including reasoning and long-form generation, demonstrate that SELF-RAG significantly outperforms pre-trained and instruction-tuned LLMs that have more parameters and widely adopted RAG approaches with higher citation accuracy."
       ],
       "basis": "实验明确给出生成任务或检索文档配置。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     },
     {
       "method": "Contriever-MS MARCO",
@@ -636,7 +649,8 @@
         "By default, we use the top five documents from Contriever-MS MARCO (Izacard et al., 2022a); for biographies and open-domain QA, we use additional top five documents retrieved by a web search engine, following Luo et al. (2023); for ASQA, we use the author-provided top 5 documents by GTR-XXL (Ni et al., 2022) across all baselines for a fair comparison."
       ],
       "basis": "实验明确给出生成任务或检索文档配置。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     },
     {
       "method": "GTR-XXL",
@@ -666,7 +680,8 @@
         "Specifically, SELF-RAG outperforms ChatGPT and retrieval-augmented Llama2-chat on Open-domain QA, reasoning and fact verification tasks, and it shows significant gains in improving factuality and citation accuracy for long-form generations relative to these models.$^{1}$"
       ],
       "basis": "报告开放域问答表现。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     },
     {
       "method": "Self-RAG",

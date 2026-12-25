@@ -78,7 +78,8 @@
       "aliases": [],
       "method_category": "Data_Preprocessing",
       "role": "proposed_contribution",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.proposed[8]",
@@ -252,7 +253,8 @@
       "aliases": [],
       "origin": "used",
       "relation_type": "USES_DATASET",
-      "basis": "实验数据、训练语料或检索库，见引文。"
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[1]",
@@ -292,7 +294,8 @@
       "relation_type": "PROPOSES",
       "basis": "作者设计的全局意义理解评价标准之一，衡量覆盖度",
       "metric_category": "Answer_Quality",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[1]",
@@ -320,7 +323,8 @@
       "relation_type": "PROPOSES",
       "basis": "作者设计的全局意义理解评价标准之一，衡量决策支持",
       "metric_category": "Answer_Quality",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[3]",
@@ -349,7 +353,8 @@
       "origin": "used",
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
-      "metric_category": "Answer_Quality"
+      "metric_category": "Answer_Quality",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[5]",
@@ -450,6 +455,16 @@
       "decided_by": "Agent",
       "resolved_target": "In search of needles in a 11m haystack: Recurrent memory finds what llms miss",
       "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "10": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
+    },
+    "62": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
     }
   },
   "k1_fixes": [
@@ -516,7 +531,8 @@
         "For a class of global sensemaking questions over datasets in the 1 million token range, we show that GraphRAG leads to substantial improvements over a conventional RAG baseline for both the comprehensiveness and diversity of generated answers."
       ],
       "basis": "全局问题的比较实验明确给出相对表现。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     },
     {
       "method": "Vector RAG",
@@ -526,7 +542,8 @@
         "For a modest drop in performance compared with other global methods, root-level GraphRAG offers a highly efficient method for the iterative question answering that characterizes sensemaking activity, while retaining advantages in comprehensiveness (72% win rate) and diversity (62% win rate) over vector RAG."
       ],
       "basis": "全局问题的比较实验明确给出相对表现。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     }
   ]
 }

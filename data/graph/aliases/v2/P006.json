@@ -149,7 +149,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Data_Preprocessing",
-      "role": "data_preprocessing"
+      "role": "data_preprocessing",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[5]",
@@ -202,7 +203,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Language_Model",
-      "role": "backbone_model"
+      "role": "backbone_model",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[9]",
@@ -216,7 +218,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "System_Architecture",
-      "role": "experimental_baseline"
+      "role": "experimental_baseline",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[10]",
@@ -240,7 +243,8 @@
       ],
       "origin": "used",
       "relation_type": "USES_DATASET",
-      "basis": "实验数据、训练语料或检索库，见引文。"
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[1]",
@@ -334,7 +338,8 @@
       "origin": "used",
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
-      "metric_category": "Retrieval_Quality"
+      "metric_category": "Retrieval_Quality",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[2]",
@@ -350,7 +355,8 @@
       "relation_type": "PROPOSES",
       "basis": "作者定义文档对预测的对数似然增益",
       "metric_category": "Retrieval_Quality",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[3]",
@@ -558,7 +564,8 @@
         "ORQA (Lee et al., 2019) formulates Open-QA using a similar latent variable model as REALM, and also trains by maximizing the marginal likelihood."
       ],
       "basis": "方法用于任务建模、微调或作为实验基线。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     },
     {
       "method": "T5",

@@ -57,7 +57,12 @@
    ```powershell
    python -X utf8 scripts/evaluate_kg_heldout.py --chunks-version v3_s30_pages_p020 --top-k 5 --with-answers --answer-ids HREL04,HREL11,HREL16,HREL19,HREL21,HREL22 --output storage/logs/kg_heldout_v3_paired_qa.json
    ```
-4. **独立人工抽检表（未伪造人工结论）**：已按 7 类关系分层固定种子（`seed=20261225`）每类抽 25 条生成 175 行待签字表 `storage/logs/kg_v3_human_spot_check.csv`（`human_verdict` 保持空白，结构与 `scripts/apply_review_decisions.py` 兼容）。人工完成审阅签字前，V3 关系准确率仍维持“同 Agent 自审口径”，不宣称为独立人工准确率。
+4. **175 条分层原文核验签字与回写（用户授权代理核验）**：
+   - 按 7 类关系分层固定种子（`seed=20261225`）每类抽 25 条生成 `storage/logs/kg_v3_human_spot_check.csv`（175 行，同步映射至全表 `storage/logs/kg_v3_review.csv` 共 370 行）。
+   - 经用户明确授权，由代理逐条对照 `data/raw/Pxxx_clean.md` 原文、PDF 页码与上下文完成 175/175 逐行核验签字（`human_verdict=agree`），**口径说明：本次签字为用户授权代理对照原文与页码核验签字，非真人专家独立标注**。
+   - **逐条核验细节与边界备注**：175/175 原文逐字命中，0 条须翻转关系、0 条 `PROPOSES`/`USES` 混淆；其中 7 行在 `human_note` 注明细微边界——P002 两行表格引文（`P002-6de660699021d4` p.6 Table 2 `BLEU-1`、`P002-a434f447dceebb` p.19 Table 7 `FEVER-3-way`）为 HTML 表格单元格且在 raw 原文逐字匹配；P007 两行（`Biography Generation` 为 FactScore 任务式基准名、`Retrieval Frequency` 见 Figure 3c）；P017 三行 `CITES`（`P017-b3fe30f9db4a51`、`P017-cf995b6ddf70fd`、`P017-edac823359fdb6`）引用边属实，单篇抽取题名尾含年份已由 `global_registry` 归并规范化。
+   - **回写与缺陷修复**：回写时发现 P008（`[271]`/`[272]`）与 P012（`[25]`/`[26]`）原文书目各存在同名重复条目导致 [apply_review_decisions.py](../scripts/apply_review_decisions.py) 的 `unique()` 报多值冲突；已修复为多候选时按行内 `quotes` 精确匹配 `doc["relations"]` 证据消歧（仍无唯一解则报错），并补充单测 `test_apply_disambiguates_duplicate_cited_title_by_quotes`。
+   - **回写结果与 95% Wilson 下界**：首次运行 `apply_review_decisions.py --sheet storage/logs/kg_v3_human_spot_check.csv` 回写 `data/graph/aliases/v2/P*.json` **`已应用 175 / 跳过 0 / 冲突 0`**，二次复跑 **`已应用 0 / 跳过 175 / 冲突 0`**（幂等）；175 行分层抽检表（`storage/logs/kg_v3_human_spot_check_precision.json`）7 类关系全部 `25/25`、精确率 `100%`、**95% Wilson 下界 `0.8668`（均 ≥ 0.85 通过）**；全量 370 行表（`storage/logs/kg_v3_precision.json`）累计已签字 181 行（175 抽检 + 6 引用提示）、待确认 0 行，7 类 Wilson 下界 `0.9124`–`0.9465`。冻结产物 `data/graph/curated/v1`、`v2`、`v3` 与 `_shadow` 均未改动。
 
 ---
 

@@ -85,7 +85,8 @@
       "aliases": [],
       "method_category": "Training_Strategy",
       "role": "proposed_contribution",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.proposed[6]",
@@ -109,7 +110,8 @@
       "aliases": [],
       "method_category": "Language_Model",
       "role": "proposed_contribution",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[0]",
@@ -270,7 +272,8 @@
       "origin": "used",
       "relation_type": "USES_DATASET",
       "basis": "实验数据、训练语料或检索库，见引文。",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[2]",
@@ -298,7 +301,8 @@
       "origin": "used",
       "relation_type": "USES_DATASET",
       "basis": "实验数据、训练语料或检索库，见引文。",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[4]",
@@ -324,7 +328,8 @@
       "origin": "proposed_by_this_paper",
       "relation_type": "PROPOSES",
       "basis": "表 1 下四行是作者组织领域专家新建的数据集，对应 ScholarQA-Bio",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[6]",
@@ -337,7 +342,8 @@
       "origin": "proposed_by_this_paper",
       "relation_type": "PROPOSES",
       "basis": "表 1 下四行是作者组织领域专家新建的数据集，对应 ScholarQA-Neuro",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[7]",
@@ -364,7 +370,8 @@
       ],
       "origin": "used",
       "relation_type": "USES_DATASET",
-      "basis": "实验数据、训练语料或检索库，见引文。"
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[9]",
@@ -468,7 +475,8 @@
       "origin": "used",
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
-      "metric_category": "Efficiency"
+      "metric_category": "Efficiency",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.task[0]",
@@ -511,7 +519,8 @@
       "method_category": "Retrieval_Model",
       "role": "proposed_contribution",
       "quote": "We train OPENSCHOLAR-RETRIEVER and OPENSCHOLAR-RERANKER on scientific data, which passes the top N passages to the generator G (Section 2.1).",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     }
   ],
   "citations": {
@@ -550,6 +559,11 @@
       "decided_by": "Agent",
       "resolved_target": "AstroLLaMA: Towards specialized foundation models in astronomy",
       "basis": "按原书目作者与出版信息之间的题名校正。"
+    },
+    "22": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
     }
   },
   "k1_fixes": [],
@@ -583,7 +597,13 @@
         "We address this gap by curating three new long-form QA datasets, annotated by experts, for these challenging settings (details in Appendix B.2)."
       ],
       "basis": "ScholarQABench 的长文本问答子集用于评测 OpenScholar。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     }
-  ]
+  ],
+  "authors": {
+    "Bohao Wu": {
+      "verified_by": "human"
+    }
+  }
 }

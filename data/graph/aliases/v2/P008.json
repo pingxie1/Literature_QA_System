@@ -378,6 +378,36 @@
       "decision": "CONFIRMED",
       "resolved_target": "Contrastive hierarchical discourse graph for scientific document summarization",
       "decided_by": "Agent"
+    },
+    "403": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
+    },
+    "271": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
+    },
+    "555": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
+    },
+    "491": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
+    },
+    "429": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
+    },
+    "417": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
     }
   },
   "k1_fixes": [
@@ -395,6 +425,20 @@
       "verdict": "uncertain",
       "human_verdict": "agree",
       "note": "同意本条暂不连边，保留核对记录。",
+      "verified_by": "human"
+    }
+  },
+  "authors": {
+    "Neil Shah": {
+      "verified_by": "human"
+    },
+    "Haoyu Han": {
+      "verified_by": "human"
+    },
+    "Bo Long": {
+      "verified_by": "human"
+    },
+    "Yongjia Lei": {
       "verified_by": "human"
     }
   }

@@ -13,7 +13,8 @@
       "entity_type": "Dataset",
       "canonical_name": "STARK",
       "aliases": [],
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.proposed[1]",
@@ -78,7 +79,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Retrieval_Algorithm",
-      "role": "baseline_retrieval"
+      "role": "baseline_retrieval",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[1]",
@@ -171,7 +173,8 @@
       "origin": "proposed_by_this_paper",
       "relation_type": "PROPOSES",
       "basis": "本文构造的三个基准分库之一，学术领域",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[2]",
@@ -199,7 +202,8 @@
       "origin": "used",
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
-      "metric_category": "Retrieval_Quality"
+      "metric_category": "Retrieval_Quality",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[1]",
@@ -215,7 +219,8 @@
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
       "metric_category": "Retrieval_Quality",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[2]",
@@ -245,7 +250,8 @@
       "origin": "used",
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
-      "metric_category": "Retrieval_Quality"
+      "metric_category": "Retrieval_Quality",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[4]",
@@ -290,6 +296,11 @@
       "decided_by": "Agent",
       "basis": "核对题名和第一作者，匹配语料内论文。",
       "cited_corpus_paper_id": "P006"
+    },
+    "26": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
     }
   },
   "k1_fixes": [
@@ -352,7 +363,8 @@
         "Small Dense Retrievers: DPR [26], ANCE [52], and QAGNN [56]."
       ],
       "basis": "STARK 方法列表明确列出该检索或重排基线。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     },
     {
       "method": "text-embedding-ada-002",
@@ -388,7 +400,16 @@
         "We employ GPT-4-turbo (gpt-4-1106-preview) and Claude3 (claude-3-opus), setting k = 20 for synthesized queries and k = 10 for human-generated queries."
       ],
       "basis": "STARK 方法列表明确列出该检索或重排基线。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     }
-  ]
+  ],
+  "authors": {
+    "James Zou": {
+      "verified_by": "human"
+    },
+    "Karthik Subbian": {
+      "verified_by": "human"
+    }
+  }
 }

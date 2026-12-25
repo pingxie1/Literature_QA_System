@@ -78,7 +78,8 @@
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Retrieval_Algorithm",
       "role": "baseline_retrieval",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[1]",
@@ -153,7 +154,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Data_Preprocessing",
-      "role": "data_preprocessing"
+      "role": "data_preprocessing",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[6]",
@@ -169,7 +171,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Fusion_Method",
-      "role": "fusion_component"
+      "role": "fusion_component",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[7]",
@@ -208,7 +211,8 @@
       "origin": "used",
       "relation_type": "USES_DATASET",
       "basis": "实验数据、训练语料或检索库，见引文。",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[2]",
@@ -294,7 +298,8 @@
       "origin": "used",
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
-      "metric_category": "Answer_Quality"
+      "metric_category": "Answer_Quality",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[2]",
@@ -358,7 +363,8 @@
       "origin": "used",
       "relation_type": "EVALUATES_WITH",
       "basis": "效率实验报告单机建索引的实际用时，和问答吞吐量分开计量。",
-      "metric_category": "Efficiency"
+      "metric_category": "Efficiency",
+      "verified_by": "human"
     },
     {
       "source_field": "body",
@@ -399,7 +405,8 @@
         "Open-domain question answering relies on efficient passage retrieval to select candidate contexts, where traditional sparse vector space models, such as TF-IDF or BM25, are the de facto method."
       ],
       "basis": "检索器选择段落供问答使用，原句明确说明作用或实验结果。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     },
     {
       "method": "Dense Passage Retrieval",
@@ -430,7 +437,8 @@
         "Table 2: Top-20 & Top-100 retrieval accuracy on test sets, measured as the percentage of top 20/100 retrieved passages that contain the answer."
       ],
       "basis": "表 2 报告线性融合的检索准确率。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     },
     {
       "method": "DPR + BERT Reader",
@@ -444,5 +452,16 @@
       "basis": "阅读器输出答案，端到端问答实验验证整体系统。",
       "decided_by": "Agent"
     }
-  ]
+  ],
+  "authors": {
+    "Sewon Min": {
+      "verified_by": "human"
+    },
+    "Sergey Edunov": {
+      "verified_by": "human"
+    },
+    "Danqi Chen": {
+      "verified_by": "human"
+    }
+  }
 }

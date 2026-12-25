@@ -81,7 +81,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Retrieval_Model",
-      "role": "backbone_model"
+      "role": "backbone_model",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[2]",
@@ -237,7 +238,8 @@
       "origin": "proposed_by_this_paper",
       "relation_type": "PROPOSES",
       "basis": "作者打乱实体构造的基准变体",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[3]",
@@ -249,7 +251,8 @@
       "aliases": [],
       "origin": "used",
       "relation_type": "USES_DATASET",
-      "basis": "实验数据、训练语料或检索库，见引文。"
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[4]",
@@ -276,7 +279,8 @@
       "origin": "used",
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
-      "metric_category": "Answer_Quality"
+      "metric_category": "Answer_Quality",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[1]",
@@ -291,7 +295,8 @@
       "origin": "used",
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
-      "metric_category": "Retrieval_Quality"
+      "metric_category": "Retrieval_Quality",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[2]",
@@ -322,7 +327,8 @@
       "origin": "used",
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
-      "metric_category": "Efficiency"
+      "metric_category": "Efficiency",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[4]",
@@ -400,6 +406,11 @@
       "surface": "Li and Li, 2024",
       "basis": "两位作者的 AoE 嵌入工作",
       "decided_by": "Agent"
+    },
+    "11": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
     }
   },
   "k1_fixes": [
@@ -495,7 +506,8 @@
         "For KG$^{2}$RAG and all baseline methods, we use LLaMA3-8B (Dubey et al., 2024) as the LLM for KG construction and response generation, mxbaiembed-large (Li and Li, 2024) as the embedding model, and bge-reranker-large (Xiao et al., 2023) as the cross-encoder reranker for both Hybrid RAG and KG$^{2}$RAG."
       ],
       "basis": "作者明确指定 LLaMA3-8B 用于生成回答。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     },
     {
       "method": "mxbaiembed-large",
@@ -555,7 +567,8 @@
         "The results in Table 10 indicate that $KG^{2}RAG$ requires less time for both retrieval and response generation than LightRAG and GraphRAG, and is very close to Semantic RAG."
       ],
       "basis": "表 10 对比了该基线生成回答的耗时。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     }
   ]
 }

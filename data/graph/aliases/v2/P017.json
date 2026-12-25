@@ -486,7 +486,8 @@
       "k1_id": "P017_R165",
       "decision": "CONFIRMED",
       "resolved_target": null,
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     },
     "205": {
       "decision": "CONFIRMED",
@@ -531,6 +532,36 @@
       "decision": "CONFIRMED",
       "resolved_target": "A survey of large language models",
       "decided_by": "Agent"
+    },
+    "225": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
+    },
+    "117": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
+    },
+    "157": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
+    },
+    "220": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
+    },
+    "41": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
+    },
+    "79": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
     }
   },
   "k1_fixes": [

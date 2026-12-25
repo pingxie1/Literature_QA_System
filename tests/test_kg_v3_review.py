@@ -71,3 +71,26 @@ def test_apply_idempotent(op):
     else:
         assert table["citations"]["2"]["decision"] == {
             "reject_citation": "REJECTED", "cite_surface": "CONFIRMED", "not_cited": "NOT_CITED"}[op]
+
+
+def test_apply_disambiguates_duplicate_cited_title_by_quotes():
+    table = dict(entries=[], applied_to=[], citations={})
+    doc = dict(
+        entities=[
+            dict(entity_id="P012_CITED025", reference_position=25, canonical_name="DPR", external=True),
+            dict(entity_id="P012_CITED026", reference_position=26, canonical_name="DPR", external=True),
+        ],
+        relations=[
+            dict(relation_type="CITES", target_entity_id="P012_CITED025",
+                 evidence=[dict(evidence_text="[25]"), dict(evidence_text="[25] DPR")]),
+            dict(relation_type="CITES", target_entity_id="P012_CITED026",
+                 evidence=[dict(evidence_text="[26]"), dict(evidence_text="[26] DPR")]),
+        ],
+    )
+    r = sample_row(relation_type="CITES", target="DPR", quotes="[26]\n[26] DPR", human_verdict="agree")
+    apply_one(table, r, doc)
+    assert list(table["citations"]) == ["26"]
+    assert table["citations"]["26"]["verified_by"] == "human"
+    ambiguous = sample_row(relation_type="CITES", target="DPR", quotes="unrelated", human_verdict="agree")
+    with pytest.raises(ValueError):
+        apply_one(table, ambiguous, doc)

@@ -15,7 +15,7 @@
 ## 评测与质量边界
 
 - V3 独立留出关系集（[kg_relation_heldout_v1.json](../eval/kg_relation_heldout_v1.json)，24 题）已完成 BGE-M3 + 重排三组实测检索对比（均达 21/21 Hit@5），但在线配对 LLM 回答因 `glm-4.7-flashx` 时段连续 120s 超时已熔断暂缓，待低峰时段补跑。
-- 图谱 V3 的 364 行关系抽查及 35 行原文复查均由同一 Agent 完成；175 行分层人工抽检待签字表（`storage/logs/kg_v3_human_spot_check.csv`）已生成但尚未人工签字，当前仍不宣称为独立人工准确率；定义索引定位验证也不等同于语义人工复核。
+- 图谱 V3 的 175 行分层抽检表（`storage/logs/kg_v3_human_spot_check.csv`，7 类 × 25）已经用户授权由代理逐条对照原文与页码核验签字并回写至 `data/graph/aliases/v2/P*.json`（7 类 95% Wilson 下界均为 `0.8668`，全表 370 行累计签字 181 行），但仍属**用户授权代理原文核验签字、非真人专家独立标注**；定义索引定位验证也不等同于语义人工复核。
 - `eval/gold_v2.json` 已按双 Agent PDF 复核证据修订 17 道 K1 PENDING 题（1 replace / 13 supplement / 3 mark_abstain_expected，原 `eval/gold.json` 不变），仍无真人专家标注。引用校验器对 P012 `Hit@1` 定义与 P006 英文句末年份的误拒已在 V4.1 修复并通过离线回放测试。
 - 语料质量 P021 专项尚缺真实新论文试运行样本（Q8），当前不报告通用误报率、漏报率或人工工时节省比例。
 - `scripts/run_evaluation.py` 仍是纯函数演示样例，不是检索对比实验。

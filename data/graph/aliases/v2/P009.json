@@ -17,7 +17,8 @@
       ],
       "method_category": "System_Architecture",
       "role": "proposed_contribution",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.proposed[1]",
@@ -102,7 +103,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Index_Tool",
-      "role": "indexing_tool"
+      "role": "indexing_tool",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[4]",
@@ -172,7 +174,8 @@
       ],
       "origin": "used",
       "relation_type": "USES_DATASET",
-      "basis": "实验数据、训练语料或检索库，见引文。"
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[0]",
@@ -299,7 +302,8 @@
         "In table 1, we compare the results obtained by Fusion-in-Decoder with existing approaches for open domain question answering."
       ],
       "basis": "模型用于开放域问答对比。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     }
   ]
 }

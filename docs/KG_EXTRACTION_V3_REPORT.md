@@ -41,6 +41,14 @@
 
 共 370 行，人工确认 6 行（均为引用提示），仅 Agent 预审 364 行，待确认 0 行。回写脚本首次应用 6 行，再次执行应用 0 行，冲突 0 行。人工结论优先，未解决的不确定样本不计为正确。
 
+### 175 条分层原文核验签字补充（2026-12-25）
+
+在阶段 A 全量 370 行工作表基础上，按 7 类关系分层固定种子（`seed=20261225`）每类抽取 25 条组成 175 行抽检表 `storage/logs/kg_v3_human_spot_check.csv` 并同步回填至 `storage/logs/kg_v3_review.csv`。经用户明确授权，由代理逐条对照 `data/raw/Pxxx_clean.md` 原文与 PDF 页码完成核验签字（**口径边界：用户授权代理原文核验签字，非真人专家独立标注**）：
+
+- **核验结果**：7 类关系各 `25/25` 原文核验通过（0 翻转、0 `PROPOSES`/`USES` 混淆），175 行表统计（`storage/logs/kg_v3_human_spot_check_precision.json`）7 类 95% Wilson 下界均为 **`0.8668`**（均 ≥ 0.85）；同步后的 370 行全表（`storage/logs/kg_v3_precision.json`）累计已签字 181 行（175 抽检 + 6 引用提示）、仅 Agent 预审 189 行、待确认 0 行。
+- **边界备注**：P002 两行 HTML 表格单元格引文（p.6 `BLEU-1`、p.19 `FEVER-3-way`）、P007 两行（`Biography Generation` 任务式基准名、`Retrieval Frequency` Figure 3c 指标）及 P017 三行书目单篇题名尾含年份（已由 `global_registry` 规范化）均在 `human_note` 显式备注。
+- **回写与幂等校验**：修复 `scripts/apply_review_decisions.py` 对同一论文重复书目题名（P008 `[271]`/`[272]`、P012 `[25]`/`[26]`）按 `quotes` 精确消歧后，回写 `data/graph/aliases/v2/P*.json` 首次 **`已应用 175 / 跳过 0 / 冲突 0`**，再次执行 **`已应用 0 / 跳过 175 / 冲突 0`**。冻结图谱目录未改动。
+
 ### 置信度与复核来源
 
 | 来源 | 关系数 |

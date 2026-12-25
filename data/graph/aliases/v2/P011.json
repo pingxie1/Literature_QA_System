@@ -90,7 +90,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "System_Architecture",
-      "role": "experimental_baseline"
+      "role": "experimental_baseline",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[3]",
@@ -146,7 +147,8 @@
       "aliases": [],
       "origin": "used",
       "relation_type": "USES_DATASET",
-      "basis": "实验数据、训练语料或检索库，见引文。"
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[1]",
@@ -170,7 +172,8 @@
       "aliases": [],
       "origin": "used",
       "relation_type": "USES_DATASET",
-      "basis": "实验数据、训练语料或检索库，见引文。"
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[0]",
@@ -198,7 +201,8 @@
       "origin": "used",
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
-      "metric_category": "Retrieval_Quality"
+      "metric_category": "Retrieval_Quality",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[2]",
@@ -229,7 +233,8 @@
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
       "metric_category": "Efficiency",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.task[0]",
@@ -256,7 +261,13 @@
       "basis": "重复设置、背景对比或非独立评测任务，排除。"
     }
   ],
-  "citations": {},
+  "citations": {
+    "55": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
+    }
+  },
   "k1_fixes": [
     {
       "k1_id": "P011_REV001",
@@ -317,5 +328,10 @@
       "basis": "为图问答设计检索生成框架。",
       "decided_by": "Agent"
     }
-  ]
+  ],
+  "authors": {
+    "Xavier Bresson": {
+      "verified_by": "human"
+    }
+  }
 }

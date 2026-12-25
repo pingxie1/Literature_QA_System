@@ -15,7 +15,8 @@
       "aliases": [],
       "method_category": "System_Architecture",
       "role": "proposed_contribution",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.proposed[1]",
@@ -32,7 +33,8 @@
       ],
       "method_category": "Loss_Function",
       "role": "proposed_contribution",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.proposed[2]",
@@ -131,7 +133,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Data_Preprocessing",
-      "role": "data_preprocessing"
+      "role": "data_preprocessing",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[5]",
@@ -170,7 +173,8 @@
       "origin": "used",
       "relation_type": "USES_DATASET",
       "basis": "实验数据、训练语料或检索库，见引文。",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[2]",
@@ -223,7 +227,8 @@
       "origin": "used",
       "relation_type": "USES_DATASET",
       "basis": "实验数据、训练语料或检索库，见引文。",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[0]",
@@ -252,7 +257,8 @@
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
       "metric_category": "Answer_Quality",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[2]",
@@ -351,6 +357,11 @@
       "decision": "CONFIRMED",
       "resolved_target": "Matching networks for one shot learning",
       "decided_by": "Agent"
+    },
+    "14": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
     }
   },
   "k1_fixes": [
@@ -457,5 +468,13 @@
       "basis": "正文明确给出任务表现或对照分数。",
       "decided_by": "Agent"
     }
-  ]
+  ],
+  "authors": {
+    "Armand Joulin": {
+      "verified_by": "human"
+    },
+    "Patrick Lewis": {
+      "verified_by": "human"
+    }
+  }
 }

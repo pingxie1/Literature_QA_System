@@ -15,7 +15,8 @@
       "aliases": [],
       "method_category": "System_Architecture",
       "role": "proposed_contribution",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.proposed[1]",
@@ -30,7 +31,8 @@
       "aliases": [],
       "method_category": "Retrieval_Algorithm",
       "role": "proposed_contribution",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.proposed[2]",
@@ -45,7 +47,8 @@
       "aliases": [],
       "method_category": "System_Architecture",
       "role": "proposed_contribution",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.proposed[3]",
@@ -95,7 +98,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Language_Model",
-      "role": "backbone_model"
+      "role": "backbone_model",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[1]",
@@ -196,7 +200,8 @@
       "aliases": [],
       "origin": "used",
       "relation_type": "USES_DATASET",
-      "basis": "实验数据、训练语料或检索库，见引文。"
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[3]",
@@ -318,7 +323,8 @@
       "decision": "CONFIRMED",
       "surface": "Mihaylov and Frank, 2018",
       "basis": "两位作者的 Knowledgeable Reader",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     },
     "33": {
       "decision": "CONFIRMED",
@@ -386,5 +392,10 @@
       "basis": "OpenBookQA 科学问答上的相对提升以 RoBERTa 的成绩为参照。",
       "decided_by": "Agent"
     }
-  ]
+  ],
+  "authors": {
+    "Antoine Bosselut": {
+      "verified_by": "human"
+    }
+  }
 }

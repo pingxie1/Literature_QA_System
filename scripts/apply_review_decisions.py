@@ -34,8 +34,22 @@ def apply_one(table, row, doc):
     if op in {"reject_citation", "cite_surface", "not_cited"} or kind == "CITES":
         position = fix.get("position")
         if position is None:
-            position = unique(e["reference_position"] for e in doc["entities"]
-                              if e.get("external") and e["canonical_name"] == dst)
+            candidates = [e for e in doc["entities"]
+                          if e.get("external") and e["canonical_name"] == dst]
+            if len(candidates) > 1:
+                row_quotes = row.get("quotes", "")
+                matched = [
+                    e for e in candidates
+                    if any(
+                        r.get("relation_type") == "CITES"
+                        and r.get("target_entity_id") == e.get("entity_id")
+                        and "\n".join(ev["evidence_text"] for ev in r.get("evidence", [])) == row_quotes
+                        for r in doc.get("relations", [])
+                    )
+                ]
+                if matched:
+                    candidates = matched
+            position = unique(e["reference_position"] for e in candidates)
         if not any(e.get("reference_position") == position and (kind != "CITES" or
                    e["canonical_name"] == dst) for e in doc["entities"]):
             raise ValueError("引用位置或题名已漂移")

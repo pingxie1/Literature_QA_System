@@ -102,7 +102,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Language_Model",
-      "role": "backbone_model"
+      "role": "backbone_model",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[3]",
@@ -362,7 +363,8 @@
         "The web-only RAG solutions we evaluated (Task 1) used a fixed-length web context window (1K tokens for Falcon and FLAN-T5, 2K for Llama 2 Chat, and 4K for Llama 3 Instruct and GPT-4 Turbo); we concatenated webpage snippets using the original order from the data as the reference text, until filling up the window (similar to [17, 23, 36])."
       ],
       "basis": "正文按任务说明 Llama 2 Chat 使用的上下文窗口。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     },
     {
       "method": "Llama 2 Chat",
@@ -384,7 +386,19 @@
         "Our KG-based solutions (Tasks 2, 3) additionally used a fixed-length KG context window (0.5K tokens for Falcon and FLAN-T5, 1K for Llama 2 Chat, and 2K for Llama 3 Instruct and GPT-4 Turbo) to include the results from the mock APIs; we extracted the relevant query entities using llama-3-8B-instruct with in-context learning (similar to [28]) detailed in Appendix A.3.1 and concatenated the results returned from all applicable mock APIs (based on the extracted entities), until filling up the window."
       ],
       "basis": "正文按任务说明 Llama 2 Chat 使用的上下文窗口。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     }
-  ]
+  ],
+  "authors": {
+    "Hanwen Zha": {
+      "verified_by": "human"
+    },
+    "Wen-tau Yih": {
+      "verified_by": "human"
+    },
+    "Eting Yuan": {
+      "verified_by": "human"
+    }
+  }
 }

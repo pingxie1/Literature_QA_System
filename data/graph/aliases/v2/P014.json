@@ -63,7 +63,8 @@
       "aliases": [],
       "method_category": "Retrieval_Algorithm",
       "role": "proposed_contribution",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.proposed[5]",
@@ -177,7 +178,8 @@
       "aliases": [],
       "origin": "used",
       "relation_type": "USES_DATASET",
-      "basis": "实验数据、训练语料或检索库，见引文。"
+      "basis": "实验数据、训练语料或检索库，见引文。",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[2]",
@@ -212,7 +214,8 @@
       "origin": "used",
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
-      "metric_category": "Answer_Quality"
+      "metric_category": "Answer_Quality",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[2]",
@@ -258,6 +261,11 @@
       "surface": "Baudiş, 2015",
       "basis": "作者姓名附加符号差异",
       "decided_by": "Agent"
+    },
+    "18": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
     }
   },
   "k1_fixes": [
@@ -327,5 +335,10 @@
       "basis": "文章将开放域问答建模为从问题子图抽取答案。",
       "decided_by": "Agent"
     }
-  ]
+  ],
+  "authors": {
+    "Ruslan Salakhutdinov": {
+      "verified_by": "human"
+    }
+  }
 }

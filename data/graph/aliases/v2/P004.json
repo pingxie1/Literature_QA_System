@@ -116,7 +116,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Language_Model",
-      "role": "backbone_model"
+      "role": "backbone_model",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[2]",
@@ -172,7 +173,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Data_Preprocessing",
-      "role": "data_preprocessing"
+      "role": "data_preprocessing",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[6]",
@@ -230,7 +232,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Retrieval_Algorithm",
-      "role": "other"
+      "role": "other",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[10]",
@@ -272,7 +275,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Data_Preprocessing",
-      "role": "data_preprocessing"
+      "role": "data_preprocessing",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[13]",
@@ -286,7 +290,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "System_Architecture",
-      "role": "experimental_baseline"
+      "role": "experimental_baseline",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[14]",
@@ -390,7 +395,8 @@
       "origin": "used",
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
-      "metric_category": "Retrieval_Quality"
+      "metric_category": "Retrieval_Quality",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[2]",
@@ -719,7 +725,8 @@
         "Furthermore, our approach can be combined with IRCoT to provide complementary gains of up to 4% and 20% on the same datasets and even obtain improvements on HotpotQA, a less challenging multi-hop QA dataset."
       ],
       "basis": "多跳检索实验或路径发现对比明确涉及该方法。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     },
     {
       "method": "IRCoT",
@@ -769,7 +776,8 @@
         "As discussed above, path-finding multi-hop questions across passages are exceedingly challenging for single-step and multi-step RAG methods such as ColBERTv2 and IRCoT."
       ],
       "basis": "多跳检索实验或路径发现对比明确涉及该方法。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     },
     {
       "method": "IRCoT",
@@ -779,7 +787,13 @@
         "As discussed above, path-finding multi-hop questions across passages are exceedingly challenging for single-step and multi-step RAG methods such as ColBERTv2 and IRCoT."
       ],
       "basis": "多跳检索实验或路径发现对比明确涉及该方法。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     }
-  ]
+  ],
+  "authors": {
+    "Michihiro Yasunaga": {
+      "verified_by": "human"
+    }
+  }
 }

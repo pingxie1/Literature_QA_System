@@ -82,7 +82,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Index_Tool",
-      "role": "indexing_tool"
+      "role": "indexing_tool",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[2]",
@@ -107,7 +108,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Retrieval_Algorithm",
-      "role": "data_preprocessing"
+      "role": "data_preprocessing",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.method.used_not_proposed[4]",
@@ -135,7 +137,8 @@
       "relation_type": "USES",
       "basis": "原文明确列为采用的组件、实现或对照方法。",
       "method_category": "Training_Strategy",
-      "role": "other"
+      "role": "other",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.datasets[0]",
@@ -186,7 +189,8 @@
       "origin": "used",
       "relation_type": "EVALUATES_WITH",
       "basis": "实际报告或计算的评价量，见引文。",
-      "metric_category": "Answer_Quality"
+      "metric_category": "Answer_Quality",
+      "verified_by": "human"
     },
     {
       "source_field": "paper.metrics[1]",
@@ -254,10 +258,17 @@
       "method_category": "System_Architecture",
       "role": "proposed_contribution",
       "quote": "We describe PullNet, an integrated framework for (1) learning what to retrieve and (2) reasoning with this heterogeneous information to find the best answer.",
-      "evidence_source": "body"
+      "evidence_source": "body",
+      "verified_by": "human"
     }
   ],
-  "citations": {},
+  "citations": {
+    "37": {
+      "decision": "CONFIRMED",
+      "decided_by": "human",
+      "verified_by": "human"
+    }
+  },
   "k1_fixes": [
     {
       "k1_id": "P015_REV001",
@@ -328,7 +339,8 @@
         "We choose Key-Value Memory Networks (Miller et al., 2016) and GRAFT-Net (Sun et al., 2018) as our baseline models: to the best of our knowledge, these are the only ones that can use both text and KBs for question answering."
       ],
       "basis": "问答实验选用该方法为基线。",
-      "decided_by": "Agent"
+      "decided_by": "Agent",
+      "verified_by": "human"
     },
     {
       "method": "PullNet",
