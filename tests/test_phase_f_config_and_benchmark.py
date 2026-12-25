@@ -215,9 +215,28 @@ def test_observed_reranker_records_input_stats_without_changing_scores():
     }
 
 
-def test_config_files_do_not_expose_secrets_or_modify_models():
-    settings = load_config()
+def test_config_files_do_not_expose_secrets_or_modify_models(monkeypatch, tmp_path):
+    for name in ("LLM_MODEL_NAME", "LLM_BASE_URL", "LLM_THINKING"):
+        monkeypatch.delenv(name, raising=False)
+    settings = load_config(env_path=tmp_path / "missing.env")
     dumped = json.dumps(settings.redacted(), ensure_ascii=False)
     assert "sk-" not in dumped
     assert "Authorization" not in dumped
-    assert settings.llm.model_name in {"glm-4.7-flash", "glm-4.7-flashx"}
+    assert settings.llm.model_name == "glm-5.3-flash"
+    assert settings.llm.base_url == "https://open.bigmodel.cn/api/paas/v4"
+    assert settings.llm.temperature == 0.0
+    assert settings.llm.thinking is None
+
+
+def test_thinking_env_overrides_yaml(monkeypatch, tmp_path):
+    config = tmp_path / "config.yaml"
+    config.write_text("llm: {thinking: enabled}", encoding="utf-8")
+    monkeypatch.delenv("LLM_THINKING", raising=False)
+    assert load_config(config, tmp_path / "absent").llm.thinking == "enabled"
+    monkeypatch.setenv("LLM_THINKING", "disabled")
+    assert load_config(config, tmp_path / "absent").llm.thinking == "disabled"
+    monkeypatch.setenv("LLM_THINKING", "invalid")
+    with pytest.raises(ConfigError, match="thinking"):
+        load_config(config, tmp_path / "absent")
+    with pytest.raises(ConfigError, match="thinking"):
+        LLMConfig(thinking="invalid")

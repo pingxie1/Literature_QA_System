@@ -27,18 +27,21 @@ class EntityMatcher:
         return matched
 
 
-def _name_in_text(names: list[str], haystack: str) -> bool:
+def name_spans(names: list[str], haystack: str):
+    """返回规范名和别名在小写文本中的匹配区间，统一英文单词边界。"""
     for name in names:
         cleaned = name.strip().lower()
         if len(cleaned) < 2:
             continue
+        pattern = re.escape(cleaned)
         if re.search(r"[a-z0-9]", cleaned):
-            pattern = r"(?<![a-z0-9])" + re.escape(cleaned) + r"(?![a-z0-9])"
-            if re.search(pattern, haystack):
-                return True
-        elif cleaned in haystack:
-            return True
-    return False
+            pattern = r"(?<![a-z0-9])" + pattern + r"(?![a-z0-9])"
+        for match in re.finditer(pattern, haystack):
+            yield match.span()
+
+
+def _name_in_text(names: list[str], haystack: str) -> bool:
+    return next(name_spans(names, haystack), None) is not None
 
 
 _default_matcher: EntityMatcher | None = None

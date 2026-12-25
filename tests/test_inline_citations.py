@@ -6,7 +6,7 @@ import json
 
 from src.generation.answer_parser import parse_answer
 from src.generation.citation_validator import validate_citations
-from src.generation.prompt_builder import PROMPT_VERSION, build_prompt
+from src.generation.prompt_builder import PROMPT_VERSION, PROMPT_VERSION_STRUCTURED_GRAPH, build_prompt
 from src.schemas.answer import AnswerStatus
 from src.schemas.retrieval import RetrievalResult
 
@@ -110,9 +110,13 @@ def test_legacy_answer_without_inline_citations_keeps_global_union_behavior():
 
 
 def test_prompt_requires_per_sentence_inline_citations():
-    assert PROMPT_VERSION == "qa-answer-v9-pdf-pages"
+    assert PROMPT_VERSION == "qa-answer-v11-pdf-pages"
+    assert PROMPT_VERSION_STRUCTURED_GRAPH == "qa-answer-v12-structured-graph-pdf-pages"
     prompt = build_prompt("问", [_evidence("P001:c0001", "内容。")])[1]["content"]
     assert "每句事实性表述末尾" in prompt
     assert "内联" in prompt
     assert "[vector:P002:c0045]" in prompt
     assert "直接包含该句的关键事实" in prompt
+    assert "自行计数、加减或做数值换算" in prompt
+    assert "共 4 个数据集" in prompt
+    assert "每句只引用直接包含该句事实的 evidence id" in prompt

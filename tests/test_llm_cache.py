@@ -11,7 +11,7 @@ from src.schemas.chunk import Chunk
 from src.schemas.retrieval import RetrievalResult
 
 BASE = {
-    "model_name": "glm-4.7-flash",
+    "model_name": "glm-5.3-flash",
     "endpoint": "https://example.invalid/v4",
     "temperature": 0.2,
     "max_tokens": 2000,
@@ -95,6 +95,8 @@ def test_parent_toggle_changes_key():
 
 def test_model_params_and_version_change_the_key():
     base = _key()
+    assert base == _key(thinking=None)
+    assert len({base, _key(thinking="enabled"), _key(thinking="disabled")}) == 3
     assert base != _key(model_name="other-model")
     assert base != _key(temperature=0.7)
     assert base != _key(max_tokens=1024)

@@ -27,12 +27,14 @@ class Neo4jClient:
         password: str | None = None,
         database: str = "neo4j",
         dataset_id: str | None = None,
+        connection_timeout: float | None = None,
     ) -> None:
         self.uri = uri
         self.user = user
         self.password = password
         self.database = database
         self.dataset_id = dataset_id
+        self.connection_timeout = connection_timeout
         self._driver: Any = None
         self._mock = not uri or str(uri).startswith("mock:")
         self.v2_nodes = {}
@@ -68,7 +70,11 @@ class Neo4jClient:
         except ImportError as exc:
             raise DependencyError("未安装 neo4j 驱动。当前阶段不连接正式数据库。") from exc
         try:
-            self._driver = GraphDatabase.driver(self.uri, auth=(self.user, self.password))
+            options = {}
+            if self.connection_timeout is not None:
+                options.update(connection_timeout=self.connection_timeout,
+                               connection_acquisition_timeout=self.connection_timeout)
+            self._driver = GraphDatabase.driver(self.uri, auth=(self.user, self.password), **options)
             self._driver.verify_connectivity()
             self._connected = True
         except Exception as exc:  # noqa: BLE001
@@ -83,11 +89,23 @@ class Neo4jClient:
             raise GraphQueryError(self.last_error) from exc
 
     def close(self) -> None:
-        if self._driver is not None:
-            self._driver.close()
-            self._driver = None
+        driver, self._driver = self._driver, None
         self._connected = False
         self.dataset_verified = False
+        if driver is not None:
+            driver.close()
+
+    def reconnect(self) -> None:
+        """丢弃失效连接池。调用方必须重新验证数据集后才能恢复检索。"""
+        if self.is_mock:
+            raise GraphQueryError("离线图谱不支持自动重连。")
+        try:
+            self.close()
+        except Exception:
+            # 旧驱动已从客户端分离，关闭错误不阻止重建连接。
+            pass
+        self.partial_load = False
+        self.connect()
 
     def execute_query(self, query: str, parameters: dict | None = None) -> list[dict]:
         """执行查询。Mock 模式只接受本模块生成的白名单语句。"""

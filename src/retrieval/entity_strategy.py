@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Iterable, Literal
 
 from src.schemas.entity import Entity
-from src.retrieval.entity_matcher import EntityMatcher, match_entities
+from src.retrieval.entity_matcher import EntityMatcher, match_entities, name_spans
 
 
 # 实验性别名与 Curated 原始数据分离。故意不把通用词 RAG 绑到单篇论文。
@@ -391,8 +391,6 @@ def relation_intent(query: str, *, include_definitions: bool = True) -> str | No
 
 def relation_entities(query, matcher, paper_id=None):
     """按编号或完整题名绑定论文。跨篇检索只在命中概念时开启。"""
-    from src.retrieval.entity_matcher import _name_in_text
-
     intent = relation_intent(query, include_definitions=False)
     if intent is None:
         return None
@@ -408,14 +406,18 @@ def relation_entities(query, matcher, paper_id=None):
     if len(scopes) > 1 or scopes - papers.keys():
         return EntityResolveResult([], "v2", "conflicting_paper_scope")
     selected = [papers[p] for p in scopes]
-    # 只保留最具体的名称，避免 GPT-4 与 GPT-4 Turbo、BERT 与 BERT NER 同时命中。
+    # 只消去被更长名称完整覆盖的那次命中，短名称单独出现时仍然保留。
     matches = []
     for e in matcher.entities:
         if e.entity_type.value not in {"Dataset", "Metric", "Method", "Task"}:
             continue
-        for name in [e.canonical_name, *e.aliases]:
-            if _name_in_text([name], low):
-                matches.append((len(name), e))
-    longest = max((size for size, _ in matches), default=0)
-    selected.extend({e.entity_id: e for size, e in matches if size == longest}.values())
+        for span in name_spans([e.canonical_name, *e.aliases], low):
+            matches.append((span, e))
+    spans = {span for span, _ in matches}
+    kept = {}
+    for (start, end), entity in matches:
+        if any(a <= start and end <= b and (a, b) != (start, end) for a, b in spans):
+            continue
+        kept[entity.entity_id] = entity
+    selected.extend(kept.values())
     return EntityResolveResult(selected, "v2", intent, paper_scope_used=next(iter(scopes), None))

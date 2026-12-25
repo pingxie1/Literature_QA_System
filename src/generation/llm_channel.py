@@ -17,6 +17,7 @@ from enum import Enum
 
 from pydantic import BaseModel
 
+from src.config.settings import validate_thinking
 from src.exceptions import (
     LLMAuthError,
     LLMEmptyResponseError,
@@ -118,6 +119,7 @@ class LLMChannel:
         client: BaseLLM,
         *,
         model_name: str | None = None,
+        thinking: str | None = None,
         temperature: float = 0.2,
         max_tokens: int = 2000,
         max_retries: int = 2,
@@ -128,6 +130,9 @@ class LLMChannel:
     ) -> None:
         self.client = client
         self.model_name = model_name or getattr(client, "name", None)
+        self.thinking = validate_thinking(
+            thinking if thinking is not None else getattr(client, "thinking", None)
+        )
         self.temperature = temperature
         self.max_tokens = max_tokens
         self.max_retries = max(0, max_retries)
@@ -150,13 +155,16 @@ class LLMChannel:
         normal_retries = 0
         truncation_retry_used = False
         current_max_tokens = self.max_tokens
+        options: dict[str, object] = {"temperature": self.temperature}
+        if self.thinking is not None or getattr(self.client, "thinking", None) is not None:
+            options["thinking"] = self.thinking
         while True:
             attempts += 1
             try:
                 text = self.client.generate(
                     list(messages),
-                    temperature=self.temperature,
                     max_tokens=current_max_tokens,
+                    **options,
                 )
                 if not isinstance(text, str) or not text.strip():
                     raise LLMEmptyResponseError("模型返回空内容。")

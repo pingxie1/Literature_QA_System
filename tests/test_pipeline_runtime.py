@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from src.config.settings import load_config
-from src.exceptions import LLMAuthError, LLMTimeoutError
+from src.exceptions import LLMAuthError, LLMTimeoutError, LLMTruncatedError
 from src.generation.llm_cache import LLMResponseCache
 from src.generation.llm_channel import LLMChannel
 from src.generation.llm_client import BaseLLM
@@ -162,17 +164,81 @@ def test_second_identical_question_hits_cache_and_skips_model(tmp_path):
     assert first.citations == second.citations
 
 
-def test_cache_hit_still_runs_citation_validation(tmp_path):
-    """缓存只省模型调用：编造的引用照样要被丢掉。"""
-
+def test_validator_downgrade_never_cached(tmp_path):
     pipeline = _runtime(tmp_path, llm=_FabricatingLLM())
     first = pipeline.answer_question(QUESTION, mode="hybrid", top_k=5)
     second = pipeline.answer_question(QUESTION, mode="hybrid", top_k=5)
-    assert second.runtime.cache_hit is True
+    assert not second.runtime.cache_hit and second.runtime.llm_called
+    assert len(pipeline.cache) == 0
+    assert pipeline.last_answer_trace["draft_status"] == AnswerStatus.ANSWERED
     for answer in (first, second):
         assert answer.citations == []
         assert answer.status == AnswerStatus.INSUFFICIENT
         assert "P999" not in answer.answer
+
+
+def test_dropped_sentence_does_not_replace_good_cache(tmp_path, monkeypatch):
+    pipeline = _runtime(tmp_path)
+    first = pipeline.answer_question(QUESTION)
+    raw = json.dumps(dict(answer="共 987654321 个数据集。", evidence_ids=first.evidence_ids, status="answered"))
+    monkeypatch.setattr(pipeline.llm, "generate", lambda *a, **kw: raw)
+    result = pipeline.answer_question(QUESTION, bypass_cache=True)
+    assert result.status == AnswerStatus.INSUFFICIENT
+    assert pipeline.last_answer_trace["validation"]["dropped_sentences"] == 1
+    assert pipeline.last_answer_trace["validation"]["warnings"]
+    cached = pipeline.answer_question(QUESTION)
+    assert cached.runtime.cache_hit and cached.answer == first.answer
+
+
+def test_cache_hit_still_runs_citation_validation(tmp_path, monkeypatch):
+    pipeline = _runtime(tmp_path)
+    bad = _FabricatingLLM().generate([])
+    monkeypatch.setattr(pipeline.cache, "get", lambda key: bad)
+    answer = pipeline.answer_question(QUESTION)
+    assert answer.runtime.cache_hit and not answer.runtime.llm_called
+    assert answer.status == AnswerStatus.INSUFFICIENT and not answer.citations
+
+
+def test_bypass_refreshes_even_after_truncation_retry(tmp_path, monkeypatch):
+    pipeline = _runtime(tmp_path)
+    first = pipeline.answer_question(QUESTION)
+    assert first.evidence_ids
+    responses = iter([LLMTruncatedError("empty", empty=True),
+                      json.dumps(dict(answer="刷新后", evidence_ids=first.evidence_ids, status="answered"))])
+
+    def generate(messages, **kwargs):
+        response = next(responses)
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+    monkeypatch.setattr(pipeline.llm, "generate", generate)
+    with monkeypatch.context() as patch:
+        patch.setattr(pipeline.cache, "get", lambda key: pytest.fail("强制重跑不能读缓存"))
+        fresh = pipeline.answer_question(QUESTION, bypass_cache=True)
+    assert fresh.runtime.llm_attempts == 2 and not fresh.runtime.cache_hit
+    assert fresh.answer == "刷新后"
+    cached = pipeline.answer_question(QUESTION)
+    assert cached.runtime.cache_hit and cached.answer == fresh.answer
+
+
+def test_pipeline_thinking_separates_calls(tmp_path, monkeypatch):
+    settings = load_config()
+    settings.llm.thinking = "enabled"
+    pipeline = _runtime(tmp_path, settings=settings)
+    seen = []
+    original = pipeline.llm.generate
+
+    def generate(messages, **kwargs):
+        seen.append(kwargs.get("thinking"))
+        return original(messages, **kwargs)
+
+    monkeypatch.setattr(pipeline.llm, "generate", generate)
+    pipeline.answer_question(QUESTION)
+    pipeline.llm_channel.thinking = "disabled"
+    pipeline.answer_question(QUESTION)
+    assert pipeline.answer_question(QUESTION).runtime.cache_hit
+    assert seen == ["enabled", "disabled"]
 
 
 def test_question_change_misses_cache(tmp_path):
@@ -241,6 +307,8 @@ def test_insufficient_evidence_is_reported_as_such(tmp_path):
     answer = pipeline.answer_question("完全无关的问题：如何做红烧肉？", mode="vector", top_k=3)
     assert answer.status == AnswerStatus.INSUFFICIENT
     assert answer.citations == []
+    assert len(pipeline.cache) == 0
+    assert pipeline.last_answer_trace["draft_status"] == AnswerStatus.INSUFFICIENT
 
 
 # --- 序列化兼容 ---------------------------------------------------------

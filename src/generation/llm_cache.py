@@ -48,6 +48,7 @@ def cache_key(
     max_tokens: int,
     prompt_version: str,
     messages: list[dict],
+    thinking: str | None = None,
     strategy: str | None = None,
     prompt_style: str | None = None,
 ) -> str:
@@ -66,6 +67,8 @@ def cache_key(
         "prompt_version": prompt_version,
         "prompt_sha256": prompt_digest(messages),
     }
+    if thinking is not None:
+        payload["thinking"] = thinking
     if strategy is not None:
         payload["strategy"] = str(strategy)
     if prompt_style is not None:
@@ -119,12 +122,15 @@ class LLMResponseCache:
         temperature: float = 0.0,
         max_tokens: int = 0,
         prompt_sha256: str = "",
+        superseded_keys: tuple[str, ...] = (),
     ) -> bool:
         """写入成功返回 ``True``。空文本与未启用一律拒绝写入（返回 ``False``）。"""
 
         if not self.enabled or not text.strip():
             return False
         self._load()
+        for old_key in superseded_keys:
+            self._entries.pop(old_key, None)
         self._entries[key] = CacheEntry(
             text=text,
             model_name=model_name,

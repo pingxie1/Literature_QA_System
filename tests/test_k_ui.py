@@ -19,7 +19,7 @@ def test_paper_scope_and_graph_ui(monkeypatch):
                                                target_name="Target", relation_type="CITES")])
 
     monkeypatch.setattr(qa_pipeline, "build_runtime",
-                        lambda settings: SimpleNamespace(answer_question=answer))
+                        lambda settings: SimpleNamespace(answer_question=answer, last_answer_trace=None))
     ui = testing.AppTest.from_file(str(Path(__file__).parents[1]/"app.py")).run(timeout=20)
     assert not ui.exception
     assert ui.radio[0].value == "hybrid_kg"
@@ -32,5 +32,48 @@ def test_paper_scope_and_graph_ui(monkeypatch):
     ui.button[0].click().run()
     assert not ui.exception
     assert calls == [dict(strategy="S3", mode="hybrid_kg", top_k=5, paper_id="P005",
-                          graph_candidate_k=30, prompt_style="structured_graph")]
+                          graph_candidate_k=30, prompt_style="structured_graph", bypass_cache=False)]
     assert any("Source → CITES → Target" in t.value for t in ui.text)
+
+
+@pytest.mark.parametrize("count,draft,dropped,final,expected", [
+    (0, "insufficient_evidence", 0, "insufficient_evidence", "未检到证据"),
+    (2, "insufficient_evidence", 0, "insufficient_evidence", "模型主动拒答"),
+    (2, "answered", 1, "insufficient_evidence", "引用校验器裁剪降级"),
+    (2, "answered", 1, "answered", "已删除 1 句"),
+])
+def test_bypass_and_run_diagnostics(monkeypatch, count, draft, dropped, final, expected):
+    testing = pytest.importorskip("streamlit.testing.v1")
+    from src.pipeline import qa_pipeline
+    from src.schemas.answer import AnswerResult
+    from src.schemas.runtime import RuntimeStatus
+
+    calls = []
+    trace = dict(evidence_count=count, draft_status=draft, elapsed_seconds=1.23,
+                 validation=dict(dropped_sentences=dropped, warnings=["原文没有该数字"] if dropped else []))
+
+    def answer(question, **params):
+        calls.append(params["bypass_cache"])
+        runtime = RuntimeStatus(requested_mode=params["mode"], llm_status="ok",
+                                kg_capability="KG_READY" if count else "KG_UNAVAILABLE",
+                                degraded=not count, cache_hit=not calls[-1],
+                                llm_called=calls[-1], llm_latency_ms=125 if calls[-1] else 0)
+        return AnswerResult(question=question, answer="fixture", status=final, mode=params["mode"],
+                            runtime=runtime)
+
+    monkeypatch.setattr(qa_pipeline, "build_runtime",
+                        lambda settings: SimpleNamespace(answer_question=answer, last_answer_trace=trace))
+    ui = testing.AppTest.from_file(str(Path(__file__).parents[1] / "app.py")).run(timeout=20)
+    ui.checkbox(key="bypass_cache").check()
+    ui.button[0].click().run()
+    assert not ui.exception and calls == [True]
+    summary = " ".join(c.value for c in ui.caption)
+    assert ("图谱就绪（KG_READY）" if count else "图谱降级（KG_UNAVAILABLE）") in summary
+    assert all(x in summary for x in ("实时调用", "LLM ok", "125 ms", "1.23 s"))
+    assert any(expected in w.value for w in ui.warning)
+    if dropped:
+        assert any("原文没有该数字" in t.value for t in ui.text)
+    if final == "answered":
+        ui.checkbox(key="bypass_cache").uncheck()
+        ui.button[0].click().run()
+        assert calls == [True, False] and any("缓存命中" in c.value for c in ui.caption)

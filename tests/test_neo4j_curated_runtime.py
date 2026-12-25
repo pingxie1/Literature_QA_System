@@ -2,12 +2,23 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+
+from src.config.settings import Settings
+from src.exceptions import GraphQueryError
+from src.generation.llm_client import MockLLM
 from src.knowledge_graph.neo4j_client import Neo4jClient
 from src.knowledge_graph.status import KGCapability, kg_capability
+from src.pipeline.qa_pipeline import QAPipeline
+from src.retrieval.entity_matcher import EntityMatcher
+from src.retrieval.entity_strategy import relation_entities
 from src.retrieval.graph_search import graph_search
 from src.schemas.entity import Entity
 from src.schemas.relation import Relation
-from src.schemas.retrieval import SourceType
+from src.schemas.retrieval import RetrievalResult, SourceType
 from src.fusion.deduplicator import deduplicate_results
 
 
@@ -119,6 +130,114 @@ def test_close_releases_connection_flag():
     client = _client()
     client.close()
     assert client.connected is False
+
+
+def test_relation_entities_keep_distinct_mentions_and_longest_overlaps():
+    names = ["DPR", "Natural Questions", "GPT-4", "GPT-4 Turbo", "BERT", "BERT NER"]
+    matcher = EntityMatcher([
+        Entity(entity_id=name, canonical_name=name,
+               entity_type="Dataset" if name == "Natural Questions" else "Method",
+               aliases=["NQ"] if name == "Natural Questions" else [])
+        for name in names
+    ])
+
+    def selected(query):
+        return [e.entity_id for e in relation_entities(query, matcher).entities]
+
+    assert selected("DPR 在 Natural Questions 上使用什么指标？") == names[:2]
+    assert selected("DPR 是否使用 NQ 和 Natural Questions？") == names[:2]
+    assert selected("使用了 GPT-4 Turbo 和 BERT NER 吗？") == ["GPT-4 Turbo", "BERT NER"]
+    assert selected("使用了 BERT 和 BERT NER 吗？") == ["BERT", "BERT NER"]
+
+
+@pytest.fixture
+def real_backend(monkeypatch):
+    """真实 URI 路由，所有数据库 I/O 均由离线替身承担。"""
+    client = Neo4jClient(uri="bolt://example.invalid", dataset_id="curated_v3")
+    client.connect = Mock(side_effect=lambda: setattr(client, "_connected", True))
+    client.relation_count = Mock(return_value=1)
+    verify = Mock(return_value={"ok": True})
+    monkeypatch.setattr("src.knowledge_graph.curated_v2.check_projection", verify)
+    bundle = SimpleNamespace(dataset_id=client.dataset_id, file_hashes={"manifest.json": "fixture"})
+    monkeypatch.setattr("src.pipeline.qa_pipeline.load_curated_bundle", lambda *a, **kw: bundle)
+    paper = Entity(entity_id="P002_PAPER", entity_type="Paper", canonical_name="Paper title")
+    text = Mock(last_timings={})
+    text.search.return_value = [RetrievalResult(
+        result_id="vector:P002:c0001", source_type="vector", paper_id="P002",
+        score=1.0, chunk_id="P002:c0001", content="Relevant text.")]
+    query = Mock(return_value=[])
+    monkeypatch.setattr("src.pipeline.qa_pipeline.graph_search", query)
+    pipe = QAPipeline(Settings(), text, text, EntityMatcher([paper]), client, MockLLM())
+    return pipe, client, verify, query
+
+
+@pytest.mark.parametrize("failure", ["startup", "count_none", "count_exception", "query"])
+def test_single_reconnect_and_reverify_before_read(real_backend, failure):
+    pipe, client, verify, query = real_backend
+    if failure != "startup":
+        client._connected = client.dataset_verified = True
+    if failure == "count_none":
+        client.relation_count.side_effect = [None, 1]
+    if failure == "count_exception":
+        client.relation_count.side_effect = [ConnectionError(), 1]
+    if failure == "query":
+        query.side_effect = [GraphQueryError("offline"), []]
+    answer = pipe.answer_question("P002 提出了什么？", "hybrid_kg")
+    assert answer.runtime.kg_capability == "KG_READY" and not answer.runtime.degraded
+    assert client.dataset_verified and not client.is_mock
+    client.connect.assert_called_once()
+    verify.assert_called_once()
+    assert query.call_count == (2 if failure == "query" else 1)
+    assert not pipe.last_graph_degradation
+
+
+@pytest.mark.parametrize("failure", ["connect", "projection", "query_after_reconnect"])
+def test_reconnect_failure_stays_unavailable_during_cooldown(real_backend, failure, monkeypatch):
+    pipe, client, verify, query = real_backend
+    now = [10.0]
+    monkeypatch.setattr("src.pipeline.qa_pipeline.time.monotonic", lambda: now[0])
+    if failure == "connect":
+        client.connect.side_effect = ConnectionError()
+    elif failure == "projection":
+        verify.return_value = {"ok": False}
+    else:
+        query.side_effect = GraphQueryError("offline")
+    for _ in range(2):
+        answer = pipe.answer_question("P002 提出了什么？", "hybrid_kg")
+        assert answer.runtime.kg_capability == "KG_UNAVAILABLE" and answer.runtime.degraded
+        assert answer.retrieval_results and not answer.runtime.graph_results
+        assert not client.is_mock and not client.connected and not client.dataset_verified
+    client.connect.assert_called_once()
+    assert query.call_count == (1 if failure == "query_after_reconnect" else 0)
+    now[0] += 6
+    client.connect.side_effect = lambda: setattr(client, "_connected", True)
+    verify.return_value = {"ok": True}
+    query.side_effect = None
+    pipe.retrieve("P002 提出了什么？", "hybrid_kg")
+    assert client.connect.call_count == 2 and pipe.kg_capability is KGCapability.READY
+
+
+def test_v1_reconnect_verifies_manifest(real_backend):
+    pipe, client, verify, _ = real_backend
+    client.dataset_id = "curated_v1"
+    client.verify_dataset_integrity = Mock(return_value={"ok": True})
+    assert pipe._refresh_kg_capability() is KGCapability.READY
+    assert client.verify_dataset_integrity.call_args.kwargs["expected_manifest_sha256"] == "fixture"
+    verify.assert_not_called()
+
+
+def test_definition_query_reconnect_failure_keeps_local_hits(real_backend, monkeypatch):
+    pipe, client, verify, _ = real_backend
+    client._connected = client.dataset_verified = True
+    bridge = Mock(side_effect=ConnectionError())
+    monkeypatch.setattr("src.retrieval.graph_search.bridge_definitions", bridge)
+    hits = [object()]
+    assert pipe._graph_definitions(hits, None) == hits
+    client.connect.assert_called_once()
+    verify.assert_called_once()
+    assert bridge.call_count == 2
+    assert pipe.kg_capability == KGCapability.UNAVAILABLE and not client.is_mock
+
 
 def test_hybrid_kg_disconnect_keeps_text_retrieval(tmp_path):
     from src.config.settings import load_config

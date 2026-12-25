@@ -11,7 +11,7 @@ from typing import Any
 
 import yaml
 from dotenv import load_dotenv
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from src.exceptions import ConfigError
 from src.paths import PROJECT_ROOT
@@ -37,9 +37,17 @@ class EmbeddingConfig(BaseModel):
     hash_dimension: int = 64
 
 
+def validate_thinking(value: str | None) -> str | None:
+    if value not in (None, "enabled", "disabled"):
+        raise ConfigError("llm.thinking 只能为 null、enabled 或 disabled")
+    return value
+
+
 class LLMConfig(BaseModel):
     provider: str = "openai_compatible"
     model_name: str | None = None
+    thinking: str | None = None
+    _check_thinking = field_validator("thinking")(validate_thinking)
     base_url: str | None = None
     temperature: float = 0.2
     #: 推理模型需要给 reasoning 留额度：2000 会被吃光导致正文为空（S22 实测）
@@ -277,6 +285,8 @@ def load_config(config_path: Path | None = None, env_path: Path | None = None) -
 
     if model_name := _env("LLM_MODEL_NAME"):
         settings.llm.model_name = model_name
+    if thinking := _env("LLM_THINKING"):
+        settings.llm.thinking = validate_thinking(thinking)
     if base_url := _env("LLM_BASE_URL"):
         settings.llm.base_url = base_url
     if api_key := _env("LLM_API_KEY"):

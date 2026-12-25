@@ -8,6 +8,7 @@ import socket
 from abc import ABC, abstractmethod
 from urllib import error, request
 
+from src.config.settings import validate_thinking
 from src.exceptions import (
     LLMAuthError,
     LLMEmptyResponseError,
@@ -98,6 +99,7 @@ class OpenAICompatibleLLM(BaseLLM):
         temperature: float = 0.2,
         max_tokens: int = 8000,
         timeout_seconds: float = 120.0,
+        thinking: str | None = None,
     ) -> None:
         self.api_key = api_key
         self.base_url = (base_url or "").rstrip("/")
@@ -105,6 +107,7 @@ class OpenAICompatibleLLM(BaseLLM):
         self.temperature = temperature
         self.max_tokens = max_tokens
         self.timeout_seconds = timeout_seconds
+        self.thinking = validate_thinking(thinking)
         self.before_request = None
         self.last_usage = {}
         self.last_http_status = None
@@ -128,6 +131,9 @@ class OpenAICompatibleLLM(BaseLLM):
             "temperature": kwargs.get("temperature", self.temperature),
             "max_tokens": kwargs.get("max_tokens", self.max_tokens),
         }
+        thinking = validate_thinking(kwargs.get("thinking", self.thinking))
+        if thinking is not None:
+            payload["thinking"] = {"type": thinking}
         url = f"{self.base_url}/chat/completions"
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         req = request.Request(

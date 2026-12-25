@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import io
+import json
+
 import pytest
 
 from src.exceptions import (
@@ -27,6 +30,31 @@ from src.generation.llm_client import (
 )
 
 MESSAGES = [{"role": "user", "content": "问题：DPR 用了什么数据集？"}]
+
+
+@pytest.mark.parametrize("thinking", [None, "enabled", "disabled"])
+def test_thinking_in_request_and_channel_override(monkeypatch, thinking):
+    bodies = []
+
+    def send(req, timeout):
+        bodies.append(json.loads(req.data))
+        return io.BytesIO(b'{"choices":[{"message":{"content":"ok"}}]}')
+
+    monkeypatch.setattr("src.generation.llm_client.request.urlopen", send)
+    client = OpenAICompatibleLLM(api_key="fixture", base_url="https://example.invalid",
+                                 model_name="glm-5.3-flash", thinking=thinking)
+    assert LLMChannel(client).complete(MESSAGES).ok
+    if thinking is None:
+        assert "thinking" not in bodies[0]
+    else:
+        assert bodies[0]["thinking"] == {"type": thinking}
+    override = "enabled" if thinking != "enabled" else "disabled"
+    channel = LLMChannel(client, thinking=override)
+    assert channel.complete(MESSAGES).ok
+    assert bodies[1]["thinking"] == {"type": override}
+    channel.thinking = None
+    assert channel.complete(MESSAGES).ok
+    assert "thinking" not in bodies[2]
 
 
 class _Static(BaseLLM):

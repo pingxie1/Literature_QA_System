@@ -807,5 +807,5 @@ def validate_citations(
         ok=True,
         errors=errors,
         warnings=warnings,
-        details={"answer": grounded.model_dump(mode="json")},
+        details={"answer": grounded.model_dump(mode="json"), "dropped_sentences": len(dropped)},
     )

@@ -32,7 +32,9 @@ def test_assert_isolated_target_blocks_formal_paths(tmp_path):
     assert allowed == (tmp_path / "isolated_out").resolve()
 
 
-def test_scripts_reject_formal_dirs_before_writing():
+def test_scripts_reject_formal_dirs_before_writing(monkeypatch):
+    # -X utf8 只对父进程生效，在 Windows 上让子进程按相同编码输出中文错误。
+    monkeypatch.setenv("PYTHONUTF8", str(sys.flags.utf8_mode))
     # extract_graph 默认指向 data/graph/v2/full，不传 --output-dir 或故意传正式目录必须在写前拒绝
     proc = subprocess.run(
         [sys.executable, "scripts/extract_graph.py", "--paper", "P001"],

@@ -20,8 +20,8 @@ from src.retrieval.parent import collect_contexts, section_path_text
 from src.schemas.retrieval import Matched, RetrievalResult
 
 #: 提示词模板版本（缓存键组成项）。改渲染格式必须同步 +1。
-PROMPT_VERSION = "qa-answer-v9-pdf-pages"
-PROMPT_VERSION_STRUCTURED_GRAPH = "qa-answer-v10-structured-graph-pdf-pages"
+PROMPT_VERSION = "qa-answer-v11-pdf-pages"
+PROMPT_VERSION_STRUCTURED_GRAPH = "qa-answer-v12-structured-graph-pdf-pages"
 
 
 def _as_matched(item: Matched | RetrievalResult) -> Matched:
@@ -91,6 +91,8 @@ def build_prompt(
         # S22 实测：模型会用参数记忆补出证据里没有的数字（11.8%），引用却指向不含该数字的块；
         # 也会在证据已给出直接依据时拒答。两条约束分别收口这两种失败模式。
         "回答中的每个数字、指标名和实验结论，都必须能在你所引用的那条 EVIDENCE 原文里逐字找到；找不到就不要写。",
+        "不要对证据中的条目自行计数、加减或做数值换算。原文未写阿拉伯数字“4”时，不要写“共 4 个数据集”。",
+        "每句只引用直接包含该句事实的 evidence id。事实分属不同证据时，拆成多句分别引用。",
         "answer 中每句事实性表述末尾用方括号内联标注所依据的 evidence id，例如 [vector:P002:c0045]；"
         "一句依据多个子块时并列标注多个 id。不要用纯数字编号或章节路径的 C 编号代替 evidence id。",
         "一句话并列引用多个 id 时，每个 id 的 EVIDENCE 原文都必须直接包含该句的关键事实（数字、指标或专有名词）；"

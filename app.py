@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 
+from src.schemas.answer import AnswerStatus
+
 
 def page_label(item: dict) -> str:
     pages = item.get("pdf_pages")
@@ -12,6 +14,46 @@ def page_label(item: dict) -> str:
     if item.get("printed_pages") and item["printed_pages"] != pages:
         label += "（印刷页 " + "、".join(map(str, item["printed_pages"])) + "）"
     return label
+
+
+def show_diagnostics(st, result, trace: dict) -> None:
+    runtime = result.runtime
+    if runtime:
+        kg = "图谱就绪" if runtime.kg_capability == "KG_READY" else "图谱降级"
+        if result.mode != "hybrid_kg":
+            kg = "未请求图谱"
+        source = "实时调用" if runtime.llm_called else "未调用"
+        if runtime.cache_hit:
+            source = "缓存命中"
+        st.caption(
+            f"{kg}（{runtime.kg_capability}） · 图证据 {runtime.graph_results} 条 · {source} · "
+            f"LLM {runtime.llm_status or '未调用'} · 模型耗时 {runtime.llm_latency_ms} ms · "
+            f"总耗时 {trace.get('elapsed_seconds', 0):.2f} s"
+        )
+        if runtime.degraded:
+            st.warning(trace.get("graph_degradation") or "本次服务降级，请核对可用证据与生成状态。")
+
+    validation = trace.get("validation") or {}
+    warnings = validation.get("warnings", [])
+    dropped = validation.get("dropped_sentences", 0)
+    if trace.get("evidence_count") == 0:
+        st.warning("未检到证据，请检查论文范围和检索条件。")
+    elif result.status == AnswerStatus.INSUFFICIENT:
+        if trace.get("draft_status") == AnswerStatus.INSUFFICIENT:
+            st.warning("模型主动拒答，认为检索证据不足。")
+        elif trace.get("draft_status") == AnswerStatus.ANSWERED:
+            reason = "模型未提供引用" if trace.get("draft_evidence_count") == 0 else "校验后无可用回答"
+            st.warning(f"引用校验器裁剪降级为 insufficient_evidence（{reason}）。")
+    if dropped:
+        st.warning(f"引用校验器已删除 {dropped} 句缺少证据支持的内容。")
+    for reason in [*validation.get("errors", []), *warnings]:
+        st.text(f"引用校验 · {reason}")
+    # notice 末尾已包含同一组校验警告，避免重复展示。
+    notice = (result.notice or "").removesuffix("；".join(warnings)).rstrip("；")
+    if runtime and runtime.degraded and trace.get("graph_degradation"):
+        notice = notice.removesuffix(trace["graph_degradation"]).rstrip("；")
+    if notice:
+        st.info(notice)
 
 
 def main() -> None:
@@ -50,6 +92,7 @@ def main() -> None:
     if strategy in {"S", "S3"} and not paper:
         st.info("请选定一篇论文以查询其引用的工作。全库范围下严格策略只检索文本。")
     structured = st.checkbox("在提示词中展示图关系的来源、方向和目标")
+    bypass_cache = st.checkbox("跳过缓存强制重跑", key="bypass_cache")
     top_k = st.slider("返回证据数", 1, 8, 5)
     question = st.text_area("问题", value="DPR 在 Natural Questions 上如何评测？")
     if not st.button("提交问题", type="primary", disabled=not question.strip()):
@@ -61,17 +104,12 @@ def main() -> None:
         result = pipeline.answer_question(
             question.strip(), mode=mode, top_k=top_k, paper_id=paper, strategy=strategy,
             graph_candidate_k=30 if strategy else None,
+            bypass_cache=bypass_cache,
             prompt_style="structured_graph" if structured else "legacy")
     st.subheader("回答")
     st.text(result.answer)
     st.caption(f"状态 {result.status} · 模式 {result.mode}")
-    runtime = result.runtime
-    if runtime:
-        st.caption(f"{runtime.kg_capability} · 图证据 {runtime.graph_results} 条 · 生成 {runtime.llm_status}")
-        if runtime.degraded:
-            st.warning("本次服务降级，请核对可用证据与生成状态。")
-    if result.notice:
-        st.info(result.notice)
+    show_diagnostics(st, result, pipeline.last_answer_trace or {})
     st.subheader("引用追溯")
     if not result.citations:
         st.write("没有可落地的引用。")

@@ -13,20 +13,19 @@ embedding:
 
 llm:
   provider: openai_compatible
-  # GLM-4.7-Flash（智谱开放平台，OpenAI 兼容接口）
-  model_name: glm-4.7-flash
+  # GLM-5.3-Flash（智谱开放平台，OpenAI 兼容接口）
+  model_name: glm-5.3-flash
+  # 不指定时沿用服务端默认值，可用 LLM_THINKING=enabled 或 disabled 覆盖
+  thinking: null
   base_url: https://open.bigmodel.cn/api/paas/v4
   # API key 不写入配置文件，在 .env 中填写 LLM_API_KEY
   # 评测温度固定为 0，降低采样波动对拒答/引用结论的干扰
   temperature: 0.0
-  # 推理模型：reasoning 会吃掉额度。实测同一提示词 1455 / 1717 / 1994 个 reasoning token，
-  # 且出现过 4000 仍被截断（finish_reason=length、正文 0 字符）。取 8000 留余量。
-  # 早期实测：推理 token 会占满较小额度，正文可能为空。
+  # 推理 token 也会占用额度，沿用既有预算为正文留出余量。
   max_tokens: 8000
   # 截断且正文为空：只再请求一次，额度提高一档后停止
   truncation_retry_max_tokens: 12000
-  # 默认 120s：阶段 F 基于 P002 12 题真实调用观察（平均约 65s，成功响应曾接近/超过 60s）；
-  # 这是当前观察值，不构成所有模型/所有时刻的通用 SLA。
+  # 沿用阶段 F 的超时设置，历史观测不代表新模型的响应时间。
   timeout_seconds: 120
   # 限流 / 超时 / 网络 / 5xx 的最大重试次数（认证与响应格式错误不重试）
   # 实测 429 为服务端拥塞（code 1305），无 Retry-After，1s/2s/3s 退避全部失败；
@@ -132,7 +131,7 @@ extraction:
 
 cache:
   # 运行时 LLM 响应缓存：键 = 模型 + 生成参数 + Prompt 版本 + 完整提示词哈希
-  # 只缓存成功且有内容的响应；命中后仍重新解析并做引用校验
+  # 只缓存引用校验后仍有有效引用的 answered 响应，命中后重新校验
   llm_responses_enabled: true
   llm_responses_path: storage/cache/llm_responses.json
   llm_responses_max_entries: 500

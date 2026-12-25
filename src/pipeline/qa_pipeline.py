@@ -1,7 +1,7 @@
 """把检索、融合、生成和引用校验串成一次问答。
 
 运行时使用已落位的正式复核语料（data/metadata/papers + data/raw）。
-生成器默认取配置中的在线模型（GLM-4.7-Flash），也可注入替身用于测试。
+生成器默认取配置中的在线模型（GLM-5.3-Flash），也可注入替身用于测试。
 """
 
 from __future__ import annotations
@@ -13,11 +13,11 @@ from collections.abc import Mapping
 
 from src.chunking.builder import build_chunks_with_parents
 from src.chunking.store import active_version, load_artifacts, page_sources
-from src.config.settings import Settings, load_config
+from src.config.settings import Settings, load_config, validate_thinking
 from src.corpus.loader import load_corpus
 from src.embedding.factory import build_embedder
 from src.embedding.vector_store import InMemoryVectorStore, build_index_manifest
-from src.exceptions import CorpusNotReadyError, DependencyError
+from src.exceptions import CorpusNotReadyError, DependencyError, GraphQueryError
 from src.fusion.deduplicator import deduplicate_results
 from src.fusion.rank_fusion import rrf_fusion
 from src.generation.answer_parser import is_json_payload, parse_answer
@@ -31,6 +31,7 @@ from src.generation.prompt_builder import (
     build_prompt,
 )
 from src.knowledge_graph.curated_import import (
+    CuratedBundle,
     DEFAULT_DATASET_ID,
     EXPECTED_ENTITY_COUNT,
     EXPECTED_RELATION_COUNT,
@@ -119,9 +120,9 @@ def resolve_prompt_style(prompt_style: str) -> tuple[str, str, bool]:
     return key, PROMPT_STYLE_VERSIONS[key], key == "structured_graph"
 
 _KG_NOTE = {
-    KGCapability.EMPTY: "图谱已装载 0 条关系（KG_EMPTY），本次实际只有向量 + BM25 两路。",
-    KGCapability.UNAVAILABLE: "图谱不可用（KG_UNAVAILABLE），本次实际只有向量 + BM25 两路。",
-    KGCapability.PARTIAL: "图谱仅部分装载（KG_PARTIAL），关系检索可能不完整。",
+    KGCapability.EMPTY: "图谱已装载 0 条关系（KG_EMPTY），本次使用文本检索。",
+    KGCapability.UNAVAILABLE: "图谱不可用（KG_UNAVAILABLE），本次使用文本检索。",
+    KGCapability.PARTIAL: "图谱仅部分装载（KG_PARTIAL），本次使用文本检索。",
 }
 
 
@@ -159,6 +160,7 @@ class QAPipeline:
         self.llm_channel = llm_channel or LLMChannel(
             llm,
             model_name=settings.llm.model_name,
+            thinking=settings.llm.thinking,
             temperature=settings.llm.temperature,
             max_tokens=settings.llm.max_tokens,
             max_retries=settings.llm.max_retries,
@@ -174,7 +176,9 @@ class QAPipeline:
             max_entries=settings.cache.llm_responses_max_entries,
         )
         #: 图谱能力按实际装载量判定，不按请求模式判定
-        self.kg_capability = kg_capability(graph_client)
+        self.kg_capability = self._probe_kg()
+        self._kg_reconnect_attempted = False
+        self._kg_retry_after = 0.0
         self.notice = notice
         if settings.retrieval.rerank.enabled and reranker is None:
             raise DependencyError(
@@ -208,12 +212,14 @@ class QAPipeline:
         graph_hops: int | None = None,
         record_stages: bool = False,
         rerank: bool | None = None,
+        bypass_cache: bool = False,
     ) -> AnswerResult:
         """按模式检索、融合，再生成带引用校验的答案。
 
         默认调用与历史行为完全一致。实验性调用可通过 ``strategy`` 选择
         ``A/B/S/S3``（覆盖 mode/实体策略/意图门禁/最低图配额），并通过
         ``prompt_style`` 独立选择 ``legacy`` 或 ``structured_graph``。
+        ``bypass_cache=True`` 跳过读取，成功且引用有效后刷新缓存。
         最近一次完整追溯保存在 ``self.last_answer_trace``。
         """
 
@@ -268,6 +274,7 @@ class QAPipeline:
                 prompt_style=prompt_style_key,
                 prompt_version=prompt_version,
                 structured_prompt=structured_prompt,
+                bypass_cache=bypass_cache,
                 retrieval_kwargs=retrieval_kwargs,
                 started=started,
             )
@@ -386,6 +393,7 @@ class QAPipeline:
         prompt_style: str = "legacy",
         prompt_version: str = PROMPT_VERSION,
         structured_prompt: bool = False,
+        bypass_cache: bool = False,
         retrieval_kwargs: dict | None = None,
         started: float | None = None,
     ) -> AnswerResult:
@@ -474,26 +482,18 @@ class QAPipeline:
             if strategy is not None
             else {}
         )
+        trace["bypass_cache"] = bypass_cache
+        trace["thinking"] = self.llm_channel.thinking
+        keys = {
+            tokens: self._cache_key(messages, max_tokens=tokens, prompt_version=prompt_version, **cache_extra)
+            for tokens in cache_tokens
+        }
         cached = None
-        key = self._cache_key(
-            messages,
-            max_tokens=configured_max_tokens,
-            prompt_version=prompt_version,
-            **cache_extra,
-        )
-        cache_hit_tokens = configured_max_tokens
-        for token_candidate in cache_tokens:
-            candidate_key = self._cache_key(
-                messages,
-                max_tokens=token_candidate,
-                prompt_version=prompt_version,
-                **cache_extra,
-            )
-            cached = self.cache.get(candidate_key)
-            if cached is not None:
-                key = candidate_key
-                cache_hit_tokens = token_candidate
-                break
+        if not bypass_cache:
+            for cache_hit_tokens, key in keys.items():
+                cached = self.cache.get(key)
+                if cached is not None:
+                    break
         if cached is not None:
             raw = cached
             call = LLMCallResult(
@@ -536,17 +536,17 @@ class QAPipeline:
         # 引用校验每次都跑：缓存只省模型调用，不省证据检查
         checked = validate_citations(draft, evidence)
         answer = AnswerResult.model_validate(checked.details["answer"])
-        if call.ok and not cache_hit and is_json_payload(raw):
+        if (
+            call.ok and not cache_hit and is_json_payload(raw)
+            and draft.status == AnswerStatus.ANSWERED
+            and answer.status == AnswerStatus.ANSWERED and answer.evidence_ids
+        ):
             used_max_tokens = call.max_tokens or configured_max_tokens
-            store_key = self._cache_key(
-                messages,
-                max_tokens=used_max_tokens,
-                prompt_version=prompt_version,
-                **cache_extra,
-            )
             self.cache.put(
-                store_key,
+                keys[used_max_tokens],
                 raw,
+                # 强制重跑若在更高额度下才成功，旧的低额度响应也应失效。
+                superseded_keys=tuple(keys.values()) if bypass_cache else (),
                 model_name=(
                     self.llm_channel.model_name or self.settings.llm.model_name
                 ),
@@ -560,11 +560,14 @@ class QAPipeline:
         trace.update(
             {
                 "status": answer.status,
+                "draft_status": draft.status,
+                "draft_evidence_count": len(draft.evidence_ids),
                 "answer": answer.answer,
                 "evidence_ids": list(answer.evidence_ids),
                 "citations": list(answer.citations),
                 "validation": {
                     "ok": checked.ok,
+                    "dropped_sentences": checked.details.get("dropped_sentences", 0),
                     "errors": list(checked.errors),
                     "warnings": list(checked.warnings),
                 },
@@ -657,6 +660,7 @@ class QAPipeline:
         if mode not in {"bm25", "vector", "hybrid", "hybrid_kg"}:
             raise ValueError(f"不支持的检索模式: {mode}")
         # H5.1: reset per-call entity resolve so hybrid does not inherit prior hybrid_kg state
+        self._kg_reconnect_attempted = False
         self.last_entity_resolve = None
         self.last_quota_decision = None
         self.last_definition_decision = None
@@ -788,8 +792,7 @@ class QAPipeline:
             intent_class = getattr(resolved, "citation_intent_class", None)
             if intent_class is None:
                 intent_class = classify_citation_intent(search_query)
-            capability = self._refresh_kg_capability()
-            kg_ready = capability is KGCapability.READY
+            kg_ready = self.kg_capability is KGCapability.READY
             has_graph = any(
                 (getattr(x, "source_type", None) is not None and str(getattr(x.source_type, "value", x.source_type)) == "graph")
                 or str(x.result_id).startswith("graph:")
@@ -836,7 +839,7 @@ class QAPipeline:
                 or str(x.result_id).startswith("graph:")
                 for x in deduped
             )
-            if has_graph and self._refresh_kg_capability() is KGCapability.READY:
+            if has_graph and self.kg_capability is KGCapability.READY:
                 is_cross = self.last_entity_resolve.paper_scope_used is None
                 desired = max(top_k // 2, 4) if is_cross else (2 if top_k <= 5 else 4)
                 quota_slots = min(desired, max(top_k - 1, 1))
@@ -910,11 +913,64 @@ class QAPipeline:
 
         return self.retrieve(question, mode, top_k, paper_id)
 
-    def _refresh_kg_capability(self) -> KGCapability:
-        """按客户端当前连接和数据集状态重算，避免启动时的 READY 过期。"""
+    def _probe_kg(self) -> KGCapability:
+        try:
+            return kg_capability(self.graph_client)
+        except Exception:
+            # 计数失败与 relation_count 返回 None 等价。
+            return KGCapability.UNAVAILABLE
 
-        self.kg_capability = kg_capability(self.graph_client)
+    def _refresh_kg_capability(self) -> KGCapability:
+        """每次图检索前探测一次。配额、通知和诊断沿用检索时的实际状态。"""
+        self.kg_capability = self._probe_kg()
+        if self.kg_capability is KGCapability.UNAVAILABLE:
+            self._try_reconnect()
         return self.kg_capability
+
+    def _try_reconnect(self) -> bool:
+        client = self.graph_client
+        if (not getattr(client, "uri", None) or client.is_mock
+                or self._kg_reconnect_attempted or time.monotonic() < self._kg_retry_after):
+            return False
+        self._kg_reconnect_attempted = True
+        try:
+            client.reconnect()
+            bundle = _load_graph_bundle(self.settings, client.dataset_id)
+            _verify_graph_projection(client, bundle)
+            if not client.dataset_verified or self._probe_kg() is not KGCapability.READY:
+                raise GraphQueryError("重连后图谱投影未通过校验")
+            if not self.entity_matcher.entities:
+                self.entity_matcher = EntityMatcher(to_matcher_entities(bundle))
+        except Exception as exc:
+            self._disconnect_graph(exc)
+            return False
+        self.kg_capability = KGCapability.READY
+        self.last_graph_degradation = None
+        return True
+
+    def _disconnect_graph(self, exc: Exception) -> None:
+        self.kg_capability = KGCapability.UNAVAILABLE
+        self._kg_retry_after = time.monotonic() + 5.0
+        self.graph_client.last_error = f"graph_unavailable:{type(exc).__name__}"
+        try:
+            self.graph_client.close()
+        except Exception:
+            pass
+
+    def _graph_read(self, query, *args, **kwargs):
+        """只重试只读检索，和检索前的探测共享一次重连机会。"""
+        try:
+            return query(*args, **kwargs)
+        except (GraphQueryError, OSError) as exc:
+            if not self._try_reconnect():
+                if self.graph_client.connected and not self.graph_client.is_mock:
+                    self._disconnect_graph(exc)
+                raise
+        try:
+            return query(*args, **kwargs)
+        except (GraphQueryError, OSError) as exc:
+            self._disconnect_graph(exc)
+            raise
 
     def _graph_definitions(self, hits, intent):
         """只提升有当前索引锚点的图定义。断库和缺边均保留本地命中。"""
@@ -927,7 +983,7 @@ class QAPipeline:
             if not hits:
                 return []
             self.last_graph_query_attempted = True
-            return bridge_definitions(self.graph_client, hits, self.chunks_by_id, intent)
+            return self._graph_read(bridge_definitions, self.graph_client, hits, self.chunks_by_id, intent)
         except Exception as exc:
             self.kg_capability = KGCapability.UNAVAILABLE
             self.last_graph_degradation = f"定义查询失败，已使用本地索引：{type(exc).__name__}"
@@ -948,9 +1004,7 @@ class QAPipeline:
 
         capability = self._refresh_kg_capability()
         if capability is not KGCapability.READY:
-            self.last_graph_degradation = (
-                f"图谱不可用（{capability.value}），本次实际只有向量 + BM25。"
-            )
+            self.last_graph_degradation = _KG_NOTE[capability]
             self.last_entity_resolve = None
             return []
         try:
@@ -977,7 +1031,8 @@ class QAPipeline:
                 # 严格路由或无实体：图查询之前即返回，不触达 Neo4j。
                 return []
             self.last_graph_query_attempted = True
-            rows = graph_search(
+            rows = self._graph_read(
+                graph_search,
                 entities,
                 search_query,
                 client=self.graph_client,
@@ -1023,6 +1078,7 @@ class QAPipeline:
             ),
             endpoint=self.settings.llm.base_url,
             temperature=self.llm_channel.temperature,
+            thinking=self.llm_channel.thinking,
             max_tokens=(
                 self.llm_channel.max_tokens if max_tokens is None else max_tokens
             ),
@@ -1034,8 +1090,6 @@ class QAPipeline:
 
     def _notice(self, mode: str, warnings: list[str]) -> str | None:
         notes = [self.notice] if self.notice else []
-        if mode == "hybrid_kg":
-            self._refresh_kg_capability()
         if mode == "hybrid_kg" and self.kg_capability is not KGCapability.READY:
             notes.append(_KG_NOTE.get(self.kg_capability, ""))
         notes.extend(warnings)
@@ -1050,8 +1104,6 @@ class QAPipeline:
         cache_hit: bool,
     ) -> RuntimeStatus:
         graph_results = sum(1 for item in evidence if item.child.source_type is SourceType.GRAPH)
-        if mode == "hybrid_kg":
-            self._refresh_kg_capability()
         kg_degraded = mode == "hybrid_kg" and (
             self.kg_capability is not KGCapability.READY or bool(self.last_graph_degradation)
         )
@@ -1096,6 +1148,26 @@ class QAPipeline:
         )
 
 
+def _load_graph_bundle(settings: Settings, dataset_id: str) -> CuratedBundle:
+    path = Path(settings.project_root) / settings.neo4j.curated_dir
+    return load_curated_bundle(path, dataset_id=dataset_id, require_frozen_hashes=True)
+
+
+def _verify_graph_projection(client: Neo4jClient, bundle: CuratedBundle) -> None:
+    """启动和重连共用同一套只读校验。"""
+    if client.dataset_id in {"curated_v2", "curated_v3"}:
+        from src.knowledge_graph.curated_v2 import check_projection
+        client.dataset_verified = check_projection(client, bundle)["ok"]
+        client.partial_load = not client.dataset_verified
+    else:
+        report = client.verify_dataset_integrity(
+            expected_entities=EXPECTED_ENTITY_COUNT,
+            expected_relations=EXPECTED_RELATION_COUNT,
+            expected_manifest_sha256=bundle.file_hashes.get("manifest.json"),
+        )
+        client.dataset_verified = report["ok"]
+
+
 def _bootstrap_graph(
     chunks,
     settings: Settings | None = None,
@@ -1126,14 +1198,12 @@ def _bootstrap_graph(
             password=neo.password,
             database=neo.database or "neo4j",
             dataset_id=dataset_id,
+            connection_timeout=3.0,
         )
-        curated_dir = Path(neo.curated_dir)
-        if not curated_dir.is_absolute():
-            curated_dir = Path(active.project_root) / curated_dir
         entities: list[Entity] = []
         bundle_error: str | None = None
         try:
-            bundle = load_curated_bundle(curated_dir, dataset_id=dataset_id, require_frozen_hashes=True)
+            bundle = _load_graph_bundle(active, dataset_id)
             entities = to_matcher_entities(bundle)
         except Exception as exc:  # noqa: BLE001
             bundle_error = f"{type(exc).__name__}: {exc}"
@@ -1163,20 +1233,13 @@ def _bootstrap_graph(
             client.dataset_verified = False
             return entities, [], client
         try:
-            if dataset_id in {"curated_v2", "curated_v3"}:
-                from src.knowledge_graph.curated_v2 import check_projection
-                client.dataset_verified = check_projection(client, bundle)["ok"]
-                client.partial_load = not client.dataset_verified
-                return entities, [], client
-            client.verify_dataset_integrity(
-                expected_entities=EXPECTED_ENTITY_COUNT,
-                expected_relations=EXPECTED_RELATION_COUNT,
-                expected_manifest_sha256=bundle.file_hashes.get("manifest.json"),
-            )
+            _verify_graph_projection(client, bundle)
         except Exception as exc:  # noqa: BLE001
-            client.last_error = f"integrity_check_failed:{type(exc).__name__}: {exc}"
-            client.dataset_verified = False
-            # 仍返回已连接客户端；kg_capability 会按计数/verified 给出 EMPTY/PARTIAL/UNAVAILABLE
+            client.last_error = f"integrity_check_failed:{type(exc).__name__}"
+            try:
+                client.close()
+            except Exception:
+                pass
         return entities, [], client
 
     # mock / 未配置：最小内存图谱
@@ -1238,6 +1301,7 @@ def build_runtime(
     settings: Settings | None = None,
     llm: BaseLLM | None = None,
     *,
+    thinking: str | None = None,
     cache: LLMResponseCache | None = None,
     reranker: BaseReranker | None = None,
 ) -> QAPipeline:
@@ -1248,6 +1312,9 @@ def build_runtime(
     """
 
     active = settings or load_config()
+    if thinking is not None:
+        active = active.model_copy(deep=True)
+        active.llm.thinking = validate_thinking(thinking)
     children, parents = _load_or_build_chunks(active)
     chunks_by_id = {c.chunk_id: c for c in children}
     definitions = (_load_definitions(active, chunks_by_id)
@@ -1299,6 +1366,7 @@ def build_runtime(
         api_key=active.llm.api_key,
         base_url=active.llm.base_url,
         model_name=active.llm.model_name,
+        thinking=active.llm.thinking,
         temperature=active.llm.temperature,
         max_tokens=active.llm.max_tokens,
         timeout_seconds=active.llm.timeout_seconds,
@@ -1324,6 +1392,8 @@ def answer_question(
     mode: str = "hybrid",
     top_k: int = 5,
     paper_id: str | None = None,
+    *,
+    bypass_cache: bool = False,
 ) -> AnswerResult:
     """默认入口：正式复核语料 + 配置中的在线模型。"""
 
@@ -1332,4 +1402,5 @@ def answer_question(
         mode=mode,
         top_k=top_k,
         paper_id=paper_id,
+        bypass_cache=bypass_cache,
     )
