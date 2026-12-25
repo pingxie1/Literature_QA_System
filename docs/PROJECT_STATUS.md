@@ -1,11 +1,11 @@
 # 项目现状
 
-## 2026-12-24 当前状态（Curated v3 + 定义通道默认启用）
+## 2026-12-25 当前状态（20 篇 P020 上线 + Curated v3 + 定义通道默认启用 + V1–V4 验证）
 
-各轮演进见 [优化历史](OPTIMIZATION_HISTORY.md)，当前限制与未验证边界见 [未实现清单](UNIMPLEMENTED.md)，Neo4j 多版本投影与连接检查见 [Neo4j 部署说明](NEO4J_SETUP.md)。
+各轮演进见 [优化历史](OPTIMIZATION_HISTORY.md)，V1–V4 综合验证细节见 [V1–V4 验收记录](V1_V4_VERIFICATION_REPORT.md)，当前限制与未验证边界见 [未实现清单](UNIMPLEMENTED.md)，Neo4j 多版本投影与连接检查见 [Neo4j 部署说明](NEO4J_SETUP.md)。
 
-- **线上默认配置**　[config.yaml](../config.yaml) 默认指向 `neo4j.dataset_id=curated_v3`、`neo4j.curated_dir=data/graph/curated/v3`，并启用定义与术语专用通道（`retrieval.definition_channel.enabled=true`、`use_kg_defined_as=true`）。可通过 `.env` 覆盖 `NEO4J_DATASET_ID` / `NEO4J_CURATED_DIR` 回退至 `curated_v2` 或 `curated_v1`。
-- **文本语料与活动切块**　当前活动切块 `ACTIVE` 仍为 **`v3_s30_pages`**（19 篇 P001–P019，6,423 子块、1,372 父块、3,622 可索引，全部带 PDF 物理页码）及配套 BGE-M3 向量索引。P020 已进入离线切块 `v3_s30_pages_p020` 与 20 篇图谱/定义索引，但尚未构建 20 篇向量索引与切换 `ACTIVE`；P021 仅完成离线专项回放，未纳入正式语料或图谱。
+- **线上默认配置**　[config.yaml](../config.yaml) 默认指向 `neo4j.dataset_id=curated_v3`、`neo4j.curated_dir=data/graph/curated/v3`，并启用定义与术语专用通道（`retrieval.definition_channel.enabled=true`、`use_kg_defined_as=true`）。三路 RRF 下对 `curated_v2`/`curated_v3` 结构化关系查询已启用受控关系图槽位保护。可通过 `.env` 覆盖 `NEO4J_DATASET_ID` / `NEO4J_CURATED_DIR` 回退至 `curated_v2` 或 `curated_v1`。
+- **文本语料与活动切块**　当前活动切块 `ACTIVE` 已切换至 **`v3_s30_pages_p020`**（20 篇 P001–P020，7,182 子块、1,555 父块、4,135 可索引，全部带 PDF 物理页码）及配套 BGE-M3 增量向量索引（前 19 篇 3,622 条向量与 `v3_s30_pages` 逐位一致；留出集 14 题回归保持 `Recall@5=1.0000 / nDCG@5=0.7887` 零退化）。原 `v3_s30_pages` 产物与索引保留可秒级回退。P021 仅完成离线专项回放，未纳入正式语料或图谱。
 - **知识图谱（本机 `litqa-local` 三套投影隔离共存）**：
   - `curated_v3`（当前默认）：20 篇、**2,443 个逐篇实体、2,456 条业务关系**（8 类关系：7 类 V2 关系 + 2 条 `DEFINED_AS`）、278 个全局概念节点、370 条 `INSTANCE_OF`，总计 2,721 节点 / 2,826 边，实库回读 0 冲突。
   - `curated_v2`（冻结）：20 篇、2,441 实体、2,454 关系（7 类关系）、276 全局概念、368 `INSTANCE_OF`，实库回读 0 冲突。
@@ -16,11 +16,9 @@
 
 ### 当前后续优先级
 
-1. **线上切换联调验证**：核对 `curated_v3` + 定义通道默认配置下的 `check_readiness.py`、`check_neo4j_connection.py`、Streamlit 页面及典型单篇/跨篇/定义问答。
-2. **P020 上线与 Gold 回归**：为 `v3_s30_pages_p020` 构建 BGE-M3 向量索引，切换 `ACTIVE` 后重跑 `eval/gold.json` 回归（不得退化）并校验 `data/definitions/v3_s30_pages_p020`。
-3. **独立留出集关系问答评测与人工抽审**：在相同 BGE-M3 + rerank + 在线 LLM 口径下评估独立留出题的有无图谱回答正确率，并补充独立人工抽检以替代 V3 自审口径。
-4. **K1 历史遗留项收口**：离线回放修复引用校验误拒（P012 Hit@1 定义、P006 句末年份），补齐 17 道 PARTIAL/UNSUPPORTED Gold 题。
-5. **P021 Q8 真实新论文试运行**：在下一篇真实新文献上独立采样误报、漏报与有效人工耗时。
+1. **V3-B 低峰在线配对问答补跑**：在接口低峰时段（或放宽超时至 240–300s）运行 `scripts/evaluate_kg_heldout.py --top-k 5 --with-answers`，补齐 `none` vs `v3` 同题配对回答准确率。
+2. **V3 独立人工抽检签字**：人工核对 `storage/logs/kg_v3_human_spot_check.csv`（7 类 × 25 = 175 行）并回写 `scripts/apply_review_decisions.py`，以独立人工口径替代自审口径。
+3. **P021 Q8 真实新论文试运行**：在下一篇真实新文献（P022）上独立采样误报、漏报与有效人工耗时，并评估是否按勘误建议重制 P021 正式稿。
 
 ---
 

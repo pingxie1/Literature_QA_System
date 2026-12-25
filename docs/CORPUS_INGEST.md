@@ -2,8 +2,7 @@
 
 ## 当前状态
 
-- **活动文本语料（19 篇，P001–P019，全部 `PASS_WITH_REVIEW`）**：对应活动切块 `ACTIVE=v3_s30_pages` 与当前持久化 BGE-M3 向量索引。
-- **P020（OpenScholar）**：已安全增量导入至 `data/raw/`、`data/extraction/`、`data/metadata/papers/` 并构建离线切块 `v3_s30_pages_p020`、20 篇定义索引及 `curated_v2`/`curated_v3` 图谱，但尚未构建 `v3_s30_pages_p020` 向量索引、尚未切换 `ACTIVE`。
+- **活动文本语料（20 篇，P001–P020，全部 `PASS_WITH_REVIEW`）**：对应活动切块 `ACTIVE=v3_s30_pages_p020`（7,182 子块、1,555 父块、4,135 可索引）与配套 BGE-M3 增量向量索引（前 19 篇向量与 `v3_s30_pages` 逐位一致，原 `v3_s30_pages` 产物保留可回退）。
 - **P021（SciRAG）**：仅在隔离临时目录完成语料质量专项离线回放（见 [CORPUS_QUALITY_P021_REPORT.md](CORPUS_QUALITY_P021_REPORT.md)），尚未纳入正式语料、切块或图谱。
 
 | 目录 | 内容 |
@@ -27,7 +26,7 @@
 ## 已知限制
 
 - 当前线上图谱默认指向 `curated_v3`（20 篇、2,443 实体、2,456 关系，覆盖 8 类关系含 `DEFINED_AS`）；历史 `curated_v1`（81 Paper / 71 CITES）与 `curated_v2`（20 篇 / 7 类关系）隔离保留。
-- 文本活动切块仍为 19 篇 `v3_s30_pages`，与 20 篇图谱之间存在 P020 文本未激活的版本边界；切换前须为 `v3_s30_pages_p020` 重建向量索引并通过 `eval/gold.json` 回归。
+- 活动切块与图谱现已对齐至 20 篇（P001–P020）；P021 仅完成离线验证。
 - 正式检索需要本地 BGE-M3 与 bge-reranker-v2-m3 权重和匹配的向量索引。哈希向量仅供显式测试。
 - 数据、切块、定义索引、图谱和向量索引目录受 `.gitignore` 管理；干净克隆须自行恢复语料与产物。
 

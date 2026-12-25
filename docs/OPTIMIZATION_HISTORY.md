@@ -87,4 +87,13 @@ K 阶段 10 道题、每题三组，共 30 次真实请求：17 份实答、7 �
 
 - 离线构建单一事实源定义索引（`v3_s30_pages` 121 条、`v3_s30_pages_p020` 132 条，100% 原文与页码核验通过）；在线落地严格意图门禁、轻量 `DefinitionSearcher` 与 Reranker 绕行插槽（`SourceType.DEFINITION`），不覆盖原子块正文。
 - 图谱扩展 `RelationType.DEFINED_AS` 与隔离投影 `curated_v3`（20 篇、2,443 实体、2,456 关系、278 全局概念、370 `INSTANCE_OF`，实库回读 0 冲突），支持 `hybrid_kg` 图证据回指原子块与断库回退。
-- 真实 BGE-M3 + bge-reranker-v2-m3 评测：开发集 34 题 `Recall@5` `0.7882 → 0.8544`、`nDCG@5` `0.6812 → 0.7303`（非定义题零退化）；留出集 14 题保持 `1.0000 / 0.7887` 无退化；3 题在线问答小样本复核全部通过且引用落点 PDF 第 3 页。全量测试通过 859 项。随后将 `config.yaml` 默认图谱与定义通道更新至 `curated_v3` + `definition_channel.enabled=true`（活动切块 `ACTIVE` 仍保持 `v3_s30_pages` 待 P020 向量索引重建与回归后切换）。
+- 真实 BGE-M3 + bge-reranker-v2-m3 评测：开发集 34 题 `Recall@5` `0.7882 → 0.8544`、`nDCG@5` `0.6812 → 0.7303`（非定义题零退化）；留出集 14 题保持 `1.0000 / 0.7887` 无退化；3 题在线问答小样本复核全部通过且引用落点 PDF 第 3 页。全量测试通过 859 项。随后将 `config.yaml` 默认图谱与定义通道更新至 `curated_v3` + `definition_channel.enabled=true`。
+
+## 11. V1–V4 实库联调、P020 上线切换与质量债收口（12-25）
+
+详见 [V1_V4_VERIFICATION_REPORT.md](V1_V4_VERIFICATION_REPORT.md)：
+
+- **V1 实库联调与三路 RRF 修复**：`litqa-local` 三套投影（`curated_v1`/`v2`/`v3`）只读复验全通；联调发现三路 RRF `[vector, bm25, graph]` 导致双路重叠文本压制单路关系图命中的问题，在 `qa_pipeline.py` 增加受控关系图槽位保护，修复后 `"哪些论文用了 WebQSP？"` 实库完整覆盖 4 篇论文；P002 定义/组件在线问答与断库降级均验证通过。
+- **V2 P020 上线切换**：`build_vector_index.py` 新增 `--incremental-from`，复用前 19 篇 3,622 条逐位一致向量并增量编码 P020 513 块（总 4,135 条）；`ACTIVE` 切换至 `v3_s30_pages_p020`，14 道留出集回归维持 `1.0000 / 0.7887` 零退化，P020 实测命中正文与图谱且无 E.4 示例污染。
+- **V3 独立留出关系评测与抽检准备**：新增 24 题零重叠留出集 `eval/kg_relation_heldout_v1.json` 与 `evaluate_kg_heldout.py`，同 BGE-M3 + 重排口径下 `none`/`v1`/`v3` 均达 21/21 Hit@5，`v3` 在 19/21 题注入 45 条关系图边；在线配对 LLM 回答因接口时段连续超时暂缓；生成 175 行分层人工抽检待签字表 `storage/logs/kg_v3_human_spot_check.csv`。
+- **V4 质量债收口**：修复 `citation_validator.py` 的 P012 `Hit@1`/`Hit@k` 定义误拒与 P006 英文句末年份误拒（51 项引用边界测试全通）；生成修订版 `eval/gold_v2.json`（保留原 `eval/gold.json` 不变）并完成同排名敏感性复算。

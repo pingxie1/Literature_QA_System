@@ -6,8 +6,9 @@
 
 | 文档 | 用途 |
 |---|---|
-| [PROJECT_STATUS.md](PROJECT_STATUS.md) | 项目现状（含 2026-12-24 最新口径与 K1 基线）与后续优先级 |
+| [PROJECT_STATUS.md](PROJECT_STATUS.md) | 项目现状（含 2026-12-25 最新口径与 K1 基线）与后续优先级 |
 | [UNIMPLEMENTED.md](UNIMPLEMENTED.md) | 当前限制、未验证边界与尚未完成项 |
+| [V1_V4_VERIFICATION_REPORT.md](V1_V4_VERIFICATION_REPORT.md) | V1–V4 综合验证验收（实库联调、P020 上线回归、V3 留出集评测、V4 质量债收口） |
 | [NEO4J_SETUP.md](NEO4J_SETUP.md) | Neo4j 安装、连接检查与本机 `curated_v1`/`v2`/`v3` 实例说明 |
 | [DEFINITION_CHANNEL_REPORT.md](DEFINITION_CHANNEL_REPORT.md) | 定义与术语通道、`curated_v3` `DEFINED_AS` 与检索/问答验收 |
 | [KG_EXTRACTION_V3_REPORT.md](KG_EXTRACTION_V3_REPORT.md) | 20 篇图谱 V3 验收（阶段 A/B/C、全局实体、36 题关系探针与 35 行原文复查） |

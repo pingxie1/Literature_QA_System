@@ -1,7 +1,7 @@
 # 融合 RAG 与知识图谱的科研文献智能问答系统
 
-当前线上文本索引服务 19 篇复核文献（P001–P019，活动切块 `v3_s30_pages`），知识图谱默认接入 20 篇全关系投影 **`curated_v3`**（P001–P020，含 8 类关系与定义通道 `DEFINED_AS` 复用）。项目最新现状与评测口径见 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)，文档目录见 [docs/README.md](docs/README.md)。
-在线生成使用 OpenAI 兼容接口（以运行时配置为准，本机 `.env` 当前配置 `glm-4.7-flashx`）。K1 阶段历史验收与论文材料见 [K1 综合报告](docs/K1_K_FINAL_REPORT.md)，最新图谱与定义通道验收见 [图谱 V3 验收记录](docs/KG_EXTRACTION_V3_REPORT.md) 和 [定义通道验收记录](docs/DEFINITION_CHANNEL_REPORT.md)。
+当前线上文本索引与活动切块已切换至 20 篇复核文献（P001–P020，活动切块 `v3_s30_pages_p020`，4,135 条 BGE-M3 向量索引），知识图谱默认接入 20 篇全关系投影 **`curated_v3`**（P001–P020，含 8 类关系与定义通道 `DEFINED_AS` 复用）。项目最新现状与评测口径见 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)，文档目录见 [docs/README.md](docs/README.md)。
+在线生成使用 OpenAI 兼容接口（以运行时配置为准，本机 `.env` 当前配置 `glm-4.7-flashx`）。K1 阶段历史验收与论文材料见 [K1 综合报告](docs/K1_K_FINAL_REPORT.md)，最新图谱、定义通道与 V1–V4 综合验证见 [图谱 V3 验收记录](docs/KG_EXTRACTION_V3_REPORT.md)、[定义通道验收记录](docs/DEFINITION_CHANNEL_REPORT.md) 和 [V1–V4 验证验收记录](docs/V1_V4_VERIFICATION_REPORT.md)。
 
 ## 模型权重（仅本地）
 
@@ -27,10 +27,10 @@
 
 见 [docs/UNIMPLEMENTED.md](docs/UNIMPLEMENTED.md)。已知限制：
 
-- 文本活动切块 `ACTIVE` 仍为 `v3_s30_pages`（19 篇）；P020 已进入离线切块 `v3_s30_pages_p020` 与 `curated_v2`/`curated_v3` 图谱，但尚未切换 `ACTIVE` 与重建 20 篇向量索引；P021 仅完成离线回放，尚未纳入正式语料与图谱。
-- 图谱 V3 关系探针（36 题）验证的是开发集 BM25 基线候选证据覆盖率，尚缺独立留出集全量关系问答正确率评测与独立人工抽检；K1 遗留的 17 道待复核 Gold 题及引用校验边界项仍待收口。
+- 文本活动切块 `ACTIVE` 已切换至 20 篇 `v3_s30_pages_p020`（含 P020 OpenScholar），但 P021（SciRAG）仍仅完成离线质量回放，尚未纳入正式语料与图谱。
+- V3 独立留出关系评测已完成 24 题 × 3 组真实 BGE-M3 + 重排检索对比（`none`/`v1`/`v3` 均达 21/21 Hit@5），但在线配对 LLM 回答因接口时段连续超时已熔断暂缓，且 175 行分层人工抽检表（`storage/logs/kg_v3_human_spot_check.csv`）尚待人工签字。
 - 默认检索需要本地 BGE-M3 与 bge-reranker-v2-m3 权重；权重保存在 `models/` 且不提交 Git。哈希向量仅用于显式测试。
-- 早期 `run_evaluation.py` 仍只是指标演示；正式评测需使用 `evaluate_retrieval_modes.py`、`evaluate_kg_retrieval.py`、`evaluate_definition_channel.py` 等专项脚本，详情见项目现状文档。
+- 早期 `run_evaluation.py` 仍只是指标演示；正式评测需使用 `evaluate_retrieval_modes.py`、`evaluate_kg_retrieval.py`、`evaluate_kg_heldout.py`、`evaluate_definition_channel.py` 等专项脚本，详情见项目现状文档。
 
 ## 目录
 
