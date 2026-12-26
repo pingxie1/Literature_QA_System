@@ -131,6 +131,58 @@ def _validate(
     return validate_citations(draft, evidence)
 
 
+@pytest.mark.parametrize("name,statement", [
+    ("GPT-4", "P002 没有使用 GPT-4，其生成器是 BART-large（400M）"),
+    ("GPT-4", "P002 未使用 GPT-4 作为生成器"),
+    ("GPT-4", "生成器是 BART-large（400M 参数），而非 GPT-4"),
+    ("GPT-4", "证据中未出现任何关于使用 GPT-4 的内容"),
+    ("GPT-4", "文献中未提及 P002 使用 GPT-4，因此可以确定其生成器不是 GPT-4"),
+    ("GPT-4", "没有证据表明 P002 采用了 GPT-4"),
+    ("GPT-4", "证据中没有任何关于 GPT-4 作为生成器的记载"),
+    ("GPT-4", "无法确定 P002 是否使用 GPT-4 作为生成器，但证据中没有任何关于 GPT-4 的内容"),
+    ("GPT-4", "证据未提及 GPT-4，因此无法支持 P002 使用 GPT-4 作为生成器的说法"),
+    ("GPT-4", "No evidence that P002 used GPT-4"),
+    ("GPT-4", "证据中没有提到 GPT-4"),
+    ("GPT-4", "证据中未提及使用 GPT-4 作为生成器，因此无法支持该说法"),
+    ("GPT-4", "并非 GPT-4"), ("GPT-4", "不是 “GPT-4”"),
+    ("GPT-4", "并未采用 GPT-4"), ("GPT-4", "不包含 GPT-4"),
+    ("LLaMA-3", "未采用 LLaMA-3"), ("BLEU-4", "未评测 BLEU-4"),
+    ("Top-100", "未在 Top-100 上评测"),
+    ("GPT-4", "P002 does not use GPT-4"), ("GPT-4", "P002 did not use GPT-4"),
+    ("GPT-4", "GPT-4 was not used"), ("GPT-4", "No evidence of GPT-4"),
+    ("GPT-4", "BART-large instead of GPT-4"), ("GPT-4", "BART-large rather than GPT-4"),
+])
+def test_negated_question_name_keeps_original_text(name, statement):
+    block = _evidence("P002:c0032", "The generator is BART-large (400M parameters).")
+    text = f"{statement} [{block.result_id}]。"
+    checked = _validate(text, [block.result_id], [block], question=f"P002 是否使用了 {name} 作为生成器？")
+    assert checked.details["answer"]["answer"] == text
+    assert checked.details["dropped_sentences"] == 0
+
+
+@pytest.mark.parametrize("question,statement", [
+    ("GPT-4", "P002 使用了 GPT-4"),
+    ("GPT-4", "P002 没有使用 GPT-5"),
+    ("GPT-4", "P002 没有使用 GPT-4，准确率提升了 88.8%"),
+    ("GPT-4", "P002 没有使用 GPT-4，得分为 99.9%"),
+    ("GPT-4 和 2025", "P002 在 2025 年没有使用 GPT-4"),
+    ("GPT-40", "没有使用 GPT-4"), ("GPT-4.1", "没有使用 GPT-4"),
+    ("GPT-4", "没有使用 GPT-40"), ("GPT-4", "没有使用 gpt-4"),
+    ("GPT-4", "没有使用 BART，而是使用了 GPT-4"),
+    ("GPT-4", "使用 GPT-4 而不是 BART"),
+    ("GPT-4", "无法确定原因，但 P002 使用 GPT-4"),
+    ("GPT-4", "不是 GPT-4 而是 GPT-5"),
+    ("GPT-4", "并非没有使用 GPT-4"),
+    ("GPT-4", "未采用 GPT-4，后来使用了 GPT-4"),
+    ("BLEU-4", "采用了 BLEU-4"), ("", "没有使用 GPT-4"),
+])
+def test_negation_does_not_exempt_new_claims(question, statement):
+    block = _evidence("P002:c0032", "The generator is BART-large (400M parameters).")
+    checked = _validate(f"{statement} [{block.result_id}]。", [block.result_id], [block], question=question)
+    assert checked.details["answer"]["status"] == AnswerStatus.INSUFFICIENT
+    assert checked.details["dropped_sentences"] == 1
+
+
 def test_datasets_chinese_english_date_equivalence_keeps_first_sentence_and_c0041():
     evidence = [
         _evidence("P002:c0041", _C0041),

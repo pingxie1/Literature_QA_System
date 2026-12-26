@@ -437,6 +437,49 @@ def _mask_supported_choices(sentence: str, blocks: Sequence[str]) -> str:
     return _ZH_CHOICE.sub(mask_choice, sentence)
 
 
+_NUMBERED_NAME = re.compile(
+    r"(?<![A-Za-z0-9_-])[A-Za-z]+(?:-[A-Za-z]+)*-\d+(?![A-Za-z0-9_%‰-]|[.,]\d)"
+)
+_NEGATED_OBJECT = re.compile(
+    r"""
+    (?:
+        (?<!不是)(?<!并非)(?<!没有)(?<!不)(?<!而非)
+        (?:
+            (?:没有|并未|未|不)(?:使用|采用|包含|评测|用|在|涉及)
+          | (?:并非|而非|不是|并未)(?:使用|采用|用|将|把)?
+          | 无法(?:确定|确认)\s*(?:P\d{3}\s*)?是否(?:使用|采用)
+          # “文献中未提及 Pxxx 使用…”只允许有限的中间成分。
+          | (?:(?:没有|并未|未|不|无法)(?:提及|提到|出现|显示|说明|表明|支持|证明|确认)
+             | 没有证据|无证据|没有(?:任何)?关于)
+            (?:了|过)?(?:任何)?(?:关于|表明|显示|支持)?\s*(?:P\d{3}\s*)?(?:使用|采用|用|将|把)?
+        )(?:了|过)?
+      | (?<!\w)(?:does\s+not\s+use|did\s+not\s+use|not\s+used|instead\s+of|rather\s+than
+                | no\s+evidence(?:\s+of|\s+for|\s+that\s+P\d{3}\s+(?:uses|used))?)\s+
+    )[\s“「"'*]*\Z
+    """,
+    re.IGNORECASE | re.VERBOSE,
+)
+_NEGATED_SUBJECT = re.compile(r"\s+(?:(?:was|is|were|are)\s+)?not used\b|(?:并未|未)被(?:使用|采用)", re.I)
+
+
+def _mask_negated_question_entities(sentence: str, question: str | None) -> str:
+    """只在数字检查副本上屏蔽被直接否定的问句原名，避免跨分句或前缀误配。"""
+    names = set(_NUMBERED_NAME.findall(question or ""))
+    if not names:
+        return sentence
+
+    def mask(match: re.Match[str]) -> str:
+        if match.group() not in names:
+            return match.group()
+        before = sentence[:match.start()]
+        after = sentence[match.end():].lstrip("”」\"'*")
+        if _NEGATED_OBJECT.search(before) or _NEGATED_SUBJECT.match(after):
+            return " "
+        return match.group()
+
+    return _NUMBERED_NAME.sub(mask, sentence)
+
+
 def _mask_supported_notation(sentence: str, cited: Sequence[RetrievalResult]) -> str:
     """只忽略与所引块完全相符的集合写法和章节号，不把标题中的数值用于正文。"""
     def set_key(match):
@@ -797,7 +840,8 @@ def _grounded_sentences(
         cited = [by_id[item] for item in (inline_ids or allowed_ids)] if by_id and allowed_ids else []
         blocks = [item.content for item in cited] or [evidence_text]
         sentence_evidence = "\n".join(blocks)
-        atom_source = _mask_supported_dates(sentence, sentence_evidence)
+        atom_source = _mask_negated_question_entities(sentence, question)
+        atom_source = _mask_supported_dates(atom_source, sentence_evidence)
         atom_source = _mask_supported_notation(atom_source, cited)
         atom_source = _mask_supported_magnitudes(atom_source, blocks)
         atom_source = _mask_supported_choices(atom_source, blocks)
