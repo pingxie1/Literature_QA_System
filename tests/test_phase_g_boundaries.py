@@ -17,6 +17,36 @@ from src.schemas.retrieval import RetrievalResult
 
 _REFUSAL = "根据当前检索证据，无法确定。"
 
+
+@pytest.mark.parametrize("marker", ["1.", "2)", "（1）", "(1)", "1、", "  4."])
+def test_numbered_points_keep_supported_text(marker):
+    block = _evidence("P001:c0001", "DPR uses NQ.")
+    text = f"{marker} DPR 使用 NQ [vector:P001:c0001]。"
+    checked = _validate(text, [block.result_id], [block])
+    assert checked.details["answer"]["answer"] == text.strip()
+    assert checked.details["dropped_sentences"] == 0
+
+
+@pytest.mark.parametrize("claim", ["11.8% 准确率", "共 4 个", "top-1", "2018 年", "提升 2 倍"])
+def test_numbered_points_still_reject_invented_numbers(claim):
+    block = _evidence("P001:c0001", "DPR uses NQ.")
+    checked = _validate(f"1. DPR [vector:P001:c0001]。\n2) {claim} [vector:P001:c0001]。",
+                        [block.result_id], [block])
+    assert checked.details["dropped_sentences"] == 1
+    assert checked.details["answer"]["answer"] == "1. DPR [vector:P001:c0001]。"
+
+
+@pytest.mark.parametrize("block,accepted", [
+    ("Hit@1", True), ("Hits@1", True), ("Hit@k with k = 1", True),
+    ("Hit@k", False), ("Hit@10", False), ("Hit@k with k=10", False),
+    ("Hit@k with k=1.5", False), ("Hit@k with k=5", False), ("k = 1", False),
+])
+def test_metric_parameter_is_exact_and_block_local(block, accepted):
+    evidence = [_evidence("P012:c0001", block), _evidence("P012:c0002", "k = 1")]
+    checked = _validate("使用 Hit@1 [vector:P012:c0001][vector:P012:c0002]。",
+                        [e.result_id for e in evidence], evidence)
+    assert (checked.details["answer"]["status"] == AnswerStatus.ANSWERED) == accepted
+
 _DATASETS_QUESTION = (
     "该论文中 English Wikipedia dump (2018-12) 在数据或语料方面起什么作用？"
 )
@@ -337,6 +367,19 @@ def test_answer_diagnostic_counts_metric_definition_warning_and_downgrade():
 
 
 # --- V4.1：K1 历史引用校验误拒回放（P012 Hit@1 定义 & P006 英文句末年份） ---
+
+
+@pytest.mark.parametrize("sentence,accepted", [
+    ("按 k∈{20,100} 评测", True), ("按 k∈{20,101} 评测", False),
+    ("样本数为 20,100", False), ("见 4.2 节 Datasets", True),
+    ("见 4.2 Datasets 节", True), ("见 4.2 Methods 节", False),
+    ("见 4.3 节", False), ("得分为 4.2", False),
+])
+def test_only_exact_sets_and_section_locators_are_exempt(sentence, accepted):
+    block = _evidence("P001:c0068", r"top-k accuracy $(k \in \{20, 100\})$.")
+    block.metadata["section"] = "4.2 Datasets"
+    checked = _validate(sentence + " [vector:P001:c0068]。", [block.result_id], [block])
+    assert (checked.details["answer"]["status"] == AnswerStatus.ANSWERED) == accepted
 
 
 def test_p012_hit_at_1_definition_via_parameterized_hit_at_k_is_accepted():

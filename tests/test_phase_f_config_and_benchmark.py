@@ -228,6 +228,19 @@ def test_config_files_do_not_expose_secrets_or_modify_models(monkeypatch, tmp_pa
     assert settings.llm.thinking is None
 
 
+def test_reasoning_effort_default_and_override(monkeypatch, tmp_path):
+    monkeypatch.delenv("LLM_REASONING_EFFORT", raising=False)
+    assert load_config(env_path=tmp_path / "absent").llm.reasoning_effort == "low"
+    assert LLMConfig().reasoning_effort is None
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "high")
+    assert load_config(env_path=tmp_path / "absent").llm.reasoning_effort == "high"
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "invalid")
+    with pytest.raises(ConfigError, match="reasoning_effort"):
+        load_config(env_path=tmp_path / "absent")
+    with pytest.raises(ConfigError, match="reasoning_effort"):
+        LLMConfig(reasoning_effort="invalid")
+
+
 def test_thinking_env_overrides_yaml(monkeypatch, tmp_path):
     config = tmp_path / "config.yaml"
     config.write_text("llm: {thinking: enabled}", encoding="utf-8")

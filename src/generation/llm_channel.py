@@ -17,7 +17,7 @@ from enum import Enum
 
 from pydantic import BaseModel
 
-from src.config.settings import validate_thinking
+from src.config.settings import validate_reasoning_effort, validate_thinking
 from src.exceptions import (
     LLMAuthError,
     LLMEmptyResponseError,
@@ -120,6 +120,7 @@ class LLMChannel:
         *,
         model_name: str | None = None,
         thinking: str | None = None,
+        reasoning_effort: str | None = None,
         temperature: float = 0.2,
         max_tokens: int = 2000,
         max_retries: int = 2,
@@ -134,6 +135,9 @@ class LLMChannel:
             thinking if thinking is not None else getattr(client, "thinking", None)
         )
         self.temperature = temperature
+        self.reasoning_effort = validate_reasoning_effort(
+            reasoning_effort if reasoning_effort is not None else getattr(client, "reasoning_effort", None)
+        )
         self.max_tokens = max_tokens
         self.max_retries = max(0, max_retries)
         self.base_delay = max(0.0, base_delay)
@@ -158,6 +162,8 @@ class LLMChannel:
         options: dict[str, object] = {"temperature": self.temperature}
         if self.thinking is not None or getattr(self.client, "thinking", None) is not None:
             options["thinking"] = self.thinking
+        if self.reasoning_effort is not None or getattr(self.client, "reasoning_effort", None) is not None:
+            options["reasoning_effort"] = self.reasoning_effort
         while True:
             attempts += 1
             try:

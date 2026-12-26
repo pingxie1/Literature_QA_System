@@ -37,9 +37,13 @@ def graph_search(
     results: list[RetrievalResult] = []
     for rank, row in enumerate(rows, start=1):
         evidence = str(row["evidence"])
+        ref = row.get("reference")
+        rid = row["relation_id"]
+        if ref:
+            rid = f"{ref['relation_id']}+{rid}"
         results.append(
             RetrievalResult(
-                result_id=f"graph:{row['relation_id']}",
+                result_id=f"graph:{rid}",
                 source_type=SourceType.GRAPH,
                 content=_render_row(row),
                 score=1.0 / rank,
@@ -49,6 +53,7 @@ def graph_search(
                 evidence=evidence,
                 metadata={
                     "rank": rank,
+                    **({"reference": ref, "concept": row["concept"]} if ref else {}),
                     **({k: row.get(k) for k in ("pdf_pages", "evidence_text", "variant",
                                                 "global_name", "source_variant")} if v2 else {}),
                     "relation_id": row["relation_id"],
@@ -102,6 +107,10 @@ def bridge_definitions(client, candidates, chunks_by_id, intent):
 
 
 def _render_row(row: dict) -> str:
+    if ref := row.get("reference"):
+        return (f"共享概念 {row['concept']}（{row['relation_type']}）\n"
+                f"{ref['paper_id']} {ref['target_name']}：{ref['evidence_text']}\n"
+                f"{row['paper_id']} {row['target_name']}：{row['evidence_text']}")
     if row.get("relation_type") != "CITES" and "evidence_text" in row:
         return (f"图谱证据 {row['paper_id']} {row['source_name']} "
                 f"-[{row['relation_type']}]-> {row['target_name']}。{row['evidence_text']}")

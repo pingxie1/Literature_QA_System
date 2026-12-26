@@ -43,11 +43,19 @@ def validate_thinking(value: str | None) -> str | None:
     return value
 
 
+def validate_reasoning_effort(value: str | None) -> str | None:
+    if value not in (None, "low", "high", "max"):
+        raise ConfigError("llm.reasoning_effort 只能为 null、low、high 或 max")
+    return value
+
+
 class LLMConfig(BaseModel):
     provider: str = "openai_compatible"
     model_name: str | None = None
     thinking: str | None = None
     _check_thinking = field_validator("thinking")(validate_thinking)
+    reasoning_effort: str | None = None
+    _check_effort = field_validator("reasoning_effort")(validate_reasoning_effort)
     base_url: str | None = None
     temperature: float = 0.2
     #: 推理模型需要给 reasoning 留额度：2000 会被吃光导致正文为空（S22 实测）
@@ -287,6 +295,8 @@ def load_config(config_path: Path | None = None, env_path: Path | None = None) -
         settings.llm.model_name = model_name
     if thinking := _env("LLM_THINKING"):
         settings.llm.thinking = validate_thinking(thinking)
+    if effort := _env("LLM_REASONING_EFFORT"):
+        settings.llm.reasoning_effort = validate_reasoning_effort(effort)
     if base_url := _env("LLM_BASE_URL"):
         settings.llm.base_url = base_url
     if api_key := _env("LLM_API_KEY"):

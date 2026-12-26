@@ -96,6 +96,8 @@ def test_parent_toggle_changes_key():
 def test_model_params_and_version_change_the_key():
     base = _key()
     assert base == _key(thinking=None)
+    assert base == _key(reasoning_effort=None)
+    assert len({_key(reasoning_effort=e) for e in (None, "low", "high", "max")}) == 4
     assert len({base, _key(thinking="enabled"), _key(thinking="disabled")}) == 3
     assert base != _key(model_name="other-model")
     assert base != _key(temperature=0.7)

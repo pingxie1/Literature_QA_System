@@ -2,8 +2,34 @@
 from __future__ import annotations
 
 import json
+import time
 
 from src.schemas.answer import AnswerStatus
+
+
+def initial_graph_status(cfg):
+    """启动时只验证图谱，不加载向量和重排模型。"""
+    from src.knowledge_graph.status import kg_capability
+    from src.pipeline.qa_pipeline import _bootstrap_graph
+
+    if not cfg.neo4j.uri or cfg.neo4j.uri.startswith("mock:"):
+        return "KG_UNAVAILABLE", "未配置真实图谱"
+    try:
+        _, _, client = _bootstrap_graph([], cfg)
+        try:
+            status = kg_capability(client).value
+            return status, "投影已校验" if status == "KG_READY" else "提交问题时重新检查"
+        finally:
+            client.close()
+    except Exception:
+        return "KG_UNAVAILABLE", "请检查连接配置与投影"
+
+
+def show_graph_status(slot, status, note):
+    if status == "KG_READY":
+        slot.success(f"Neo4j 就绪 · {status} · {note}")
+    else:
+        slot.warning(f"Neo4j 已降级 · {status} · {note}。请检查 litqa-local 和 Bolt 端口。")
 
 
 def page_label(item: dict) -> str:
@@ -78,7 +104,11 @@ def main() -> None:
     else:
         kg_label = f"图谱 {dataset_id}（引用子图）"
     def_label = "定义通道已启用" if cfg.retrieval.definition_channel.enabled else "定义通道已关闭"
-    st.caption(f"{len(papers)} 篇论文 · {cfg.llm.model_name} · {kg_label} · {def_label}")
+    pipeline = st.session_state.get("qa_runtime")
+    channel = getattr(pipeline, "llm_channel", cfg.llm)
+    st.caption(f"{len(papers)} 篇论文 · model_name={channel.model_name} · "
+               f"reasoning_effort={channel.reasoning_effort or '服务端默认'} · {kg_label} · {def_label}")
+    badge = st.empty()
     paper = st.selectbox("论文范围", [None, *papers],
                          format_func=lambda p: f"{p} · {papers[p]}" if p else "全部论文")
     strategies = {"默认": None, "A · 文本混合": "A", "B · 原始图谱": "B",
@@ -96,6 +126,14 @@ def main() -> None:
     top_k = st.slider("返回证据数", 1, 8, 5)
     question = st.text_area("问题", value="DPR 在 Natural Questions 上如何评测？")
     if not st.button("提交问题", type="primary", disabled=not question.strip()):
+        if pipeline is not None:
+            show_graph_status(badge, *pipeline.graph_status(refresh=True))
+        else:
+            probe = st.session_state.get("graph_probe")
+            if not probe or time.monotonic() - probe[0] > 10:
+                probe = (time.monotonic(), initial_graph_status(cfg))
+                st.session_state.graph_probe = probe
+            show_graph_status(badge, *probe[1])
         return
     with st.spinner("正在检索并核对引用"):
         if "qa_runtime" not in st.session_state:
@@ -106,6 +144,7 @@ def main() -> None:
             graph_candidate_k=30 if strategy else None,
             bypass_cache=bypass_cache,
             prompt_style="structured_graph" if structured else "legacy")
+    show_graph_status(badge, *pipeline.graph_status(refresh=result.mode != "hybrid_kg"))
     st.subheader("回答")
     st.text(result.answer)
     st.caption(f"状态 {result.status} · 模式 {result.mode}")
@@ -118,6 +157,10 @@ def main() -> None:
                 f"{item.get('section') or ''}  {page_label(item)}")
         if item.get("relation_id"):
             st.text(f"{item['source_name']} → {item['relation_type']} → {item['target_name']}")
+        if ref := item.get("reference"):
+            st.text(f"共享概念 {item['concept']} · {ref['paper_id']} [{ref['relation_id']}] · "
+                    f"{page_label(ref)} · {item['paper_id']} [{item['relation_id']}]")
+            st.text(ref["evidence_text"])
         st.text(item.get("quote", ""))
     st.subheader("全部检索证据")
     for hit in result.retrieval_results:

@@ -5,6 +5,15 @@ from types import SimpleNamespace
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def offline_graph(monkeypatch):
+    monkeypatch.setenv("NEO4J_URI", "mock://offline")
+
+
+def graph_ready(**kwargs):
+    return "KG_READY", "本次重连成功"
+
+
 def test_paper_scope_and_graph_ui(monkeypatch):
     testing = pytest.importorskip("streamlit.testing.v1")
     from src.pipeline import qa_pipeline
@@ -19,9 +28,12 @@ def test_paper_scope_and_graph_ui(monkeypatch):
                                                target_name="Target", relation_type="CITES")])
 
     monkeypatch.setattr(qa_pipeline, "build_runtime",
-                        lambda settings: SimpleNamespace(answer_question=answer, last_answer_trace=None))
+                        lambda settings: SimpleNamespace(answer_question=answer, last_answer_trace=None,
+                                                         graph_status=graph_ready))
     ui = testing.AppTest.from_file(str(Path(__file__).parents[1]/"app.py")).run(timeout=20)
     assert not ui.exception
+    assert any("Neo4j 已降级" in w.value for w in ui.warning)
+    assert any("model_name=" in c.value and "reasoning_effort=" in c.value for c in ui.caption)
     assert ui.radio[0].value == "hybrid_kg"
     assert len(ui.selectbox[1].options) == 5
     if "P005" not in (s.split(" ")[0] for s in ui.selectbox[0].options):
@@ -34,6 +46,7 @@ def test_paper_scope_and_graph_ui(monkeypatch):
     assert calls == [dict(strategy="S3", mode="hybrid_kg", top_k=5, paper_id="P005",
                           graph_candidate_k=30, prompt_style="structured_graph", bypass_cache=False)]
     assert any("Source → CITES → Target" in t.value for t in ui.text)
+    assert any("Neo4j 就绪" in s.value and "重连成功" in s.value for s in ui.success)
 
 
 @pytest.mark.parametrize("count,draft,dropped,final,expected", [
@@ -62,7 +75,8 @@ def test_bypass_and_run_diagnostics(monkeypatch, count, draft, dropped, final, e
                             runtime=runtime)
 
     monkeypatch.setattr(qa_pipeline, "build_runtime",
-                        lambda settings: SimpleNamespace(answer_question=answer, last_answer_trace=trace))
+                        lambda settings: SimpleNamespace(answer_question=answer, last_answer_trace=trace,
+                                                         graph_status=graph_ready))
     ui = testing.AppTest.from_file(str(Path(__file__).parents[1] / "app.py")).run(timeout=20)
     ui.checkbox(key="bypass_cache").check()
     ui.button[0].click().run()

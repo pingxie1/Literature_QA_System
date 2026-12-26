@@ -57,6 +57,27 @@ def test_thinking_in_request_and_channel_override(monkeypatch, thinking):
     assert "thinking" not in bodies[2]
 
 
+@pytest.mark.parametrize("effort", [None, "low", "high", "max"])
+def test_reasoning_effort_payload(monkeypatch, effort):
+    bodies = []
+
+    def send(req, timeout):
+        bodies.append(json.loads(req.data))
+        return io.BytesIO(b'{"choices":[{"message":{"content":"ok"}}],'
+                          b'"usage":{"completion_tokens_details":{"reasoning_tokens":13}}}')
+
+    monkeypatch.setattr("src.generation.llm_client.request.urlopen", send)
+    client = OpenAICompatibleLLM(api_key="fixture", base_url="https://example.invalid",
+                                 model_name="glm-5.3-flash", reasoning_effort=effort)
+    channel = LLMChannel(client)
+    assert channel.complete(MESSAGES).ok
+    assert ("reasoning_effort" in bodies[0]) == (effort is not None)
+    assert bodies[0].get("reasoning_effort") == effort and "thinking" not in bodies[0]
+    assert client.last_usage["reasoning_tokens"] == 13
+    channel.reasoning_effort = "max"
+    assert channel.complete(MESSAGES).ok and bodies[1]["reasoning_effort"] == "max"
+
+
 class _Static(BaseLLM):
     name = "static"
 

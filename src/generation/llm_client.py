@@ -8,7 +8,7 @@ import socket
 from abc import ABC, abstractmethod
 from urllib import error, request
 
-from src.config.settings import validate_thinking
+from src.config.settings import validate_reasoning_effort, validate_thinking
 from src.exceptions import (
     LLMAuthError,
     LLMEmptyResponseError,
@@ -100,6 +100,7 @@ class OpenAICompatibleLLM(BaseLLM):
         max_tokens: int = 8000,
         timeout_seconds: float = 120.0,
         thinking: str | None = None,
+        reasoning_effort: str | None = None,
     ) -> None:
         self.api_key = api_key
         self.base_url = (base_url or "").rstrip("/")
@@ -108,6 +109,7 @@ class OpenAICompatibleLLM(BaseLLM):
         self.max_tokens = max_tokens
         self.timeout_seconds = timeout_seconds
         self.thinking = validate_thinking(thinking)
+        self.reasoning_effort = validate_reasoning_effort(reasoning_effort)
         self.before_request = None
         self.last_usage = {}
         self.last_http_status = None
@@ -134,6 +136,9 @@ class OpenAICompatibleLLM(BaseLLM):
         thinking = validate_thinking(kwargs.get("thinking", self.thinking))
         if thinking is not None:
             payload["thinking"] = {"type": thinking}
+        effort = validate_reasoning_effort(kwargs.get("reasoning_effort", self.reasoning_effort))
+        if effort is not None:
+            payload["reasoning_effort"] = effort
         url = f"{self.base_url}/chat/completions"
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         req = request.Request(
@@ -177,6 +182,9 @@ class OpenAICompatibleLLM(BaseLLM):
             self.last_usage = {k: usage[k] for k in (
                 "prompt_tokens", "completion_tokens", "total_tokens"
             ) if isinstance(usage.get(k), int)}
+            details = usage.get("completion_tokens_details")
+            if isinstance(details, dict) and isinstance(details.get("reasoning_tokens"), int):
+                self.last_usage["reasoning_tokens"] = details["reasoning_tokens"]
         return _parse_response(raw)
 
 

@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -24,9 +25,11 @@ from src.embedding.vector_store import InMemoryVectorStore, build_index_manifest
 from src.extraction.definition_channel import load_entries
 from src.generation.llm_cache import LLMResponseCache
 from src.generation.llm_client import OpenAICompatibleLLM
+from src.generation.prompt_builder import PROMPT_VERSION
 from src.knowledge_graph.neo4j_client import Neo4jClient
 from src.knowledge_graph.status import KGCapability, kg_capability
 from src.paths import VECTOR_DB_DIR
+from src.pipeline.batch_runner import _atomic_write
 from src.pipeline.qa_pipeline import QAPipeline, _bootstrap_graph
 from src.retrieval.bm25_search import BM25Searcher
 from src.retrieval.definition_search import DefinitionSearcher
@@ -36,6 +39,7 @@ from src.retrieval.parent import parent_index
 from src.retrieval.reranker import BaseReranker, BgeReranker
 from src.retrieval.vector_search import VectorSearcher
 from src.schemas.answer import AnswerStatus
+from src.schemas.retrieval import RetrievalResult
 
 DEFAULT_BENCH = ROOT / "eval/kg_relation_heldout_v1.json"
 
@@ -187,9 +191,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--top-k", type=int, default=10)
     parser.add_argument("--with-answers", action="store_true")
     parser.add_argument("--answer-ids", default="", help="逗号分隔的题号子集，空则全部参与回答")
+    parser.add_argument("--groups", nargs="+", choices=("none", "v1", "v3"), default=["none", "v1", "v3"])
+    parser.add_argument("--only-selected", action="store_true", help="只运行 answer-ids 指定的试跑题")
+    parser.add_argument("--resume", action="store_true", help="在相同实验设置下复用已完成的题目")
     parser.add_argument("--interval-seconds", type=float, default=2.0)
     parser.add_argument("--output", default=str(ROOT / "storage/logs/kg_heldout_v3_eval.json"))
     args = parser.parse_args(argv)
+    if args.top_k < 5 or len(set(args.groups)) != len(args.groups):
+        parser.error("top-k 至少为 5 且组别不能重复")
 
     config = load_config()
     chunks_version = args.chunks_version or active_version()
@@ -201,6 +210,10 @@ def main(argv: list[str] | None = None) -> int:
         else {it["id"] for it in items}
     )
 
+    if not answer_id_set or answer_id_set - {it["id"] for it in items}:
+        parser.error("answer-ids 含未知题号或为空")
+    if args.only_selected:
+        items = [it for it in items if it["id"] in answer_id_set]
     if args.with_answers and not config.llm.api_key:
         raise RuntimeError("启用 --with-answers 需要有效 LLM_API_KEY")
 
@@ -208,15 +221,12 @@ def main(argv: list[str] | None = None) -> int:
         api_key=config.llm.api_key,
         base_url=config.llm.base_url,
         model_name=config.llm.model_name,
+        thinking=config.llm.thinking,
+        reasoning_effort=config.llm.reasoning_effort,
         temperature=0.0,
         max_tokens=config.llm.max_tokens,
         timeout_seconds=config.llm.timeout_seconds,
     )
-
-    t0 = time.perf_counter()
-    shared = _build_shared_backbone(config, chunks_version)
-    load_sec = round(time.perf_counter() - t0, 2)
-    print(f"Shared backbone loaded ({chunks_version}) in {load_sec}s", flush=True)
 
     out_path = Path(args.output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -226,26 +236,55 @@ def main(argv: list[str] | None = None) -> int:
         "embedding_model": config.embedding.model_name,
         "reranker_enabled": config.retrieval.rerank.enabled,
         "llm_model": config.llm.model_name if args.with_answers else None,
+        "reasoning_effort": config.llm.reasoning_effort if args.with_answers else None,
+        "thinking": config.llm.thinking if args.with_answers else None,
+        "temperature": 0.0,
+        "groups": args.groups,
+        "benchmark_sha256": hashlib.sha256(Path(args.bench).read_bytes()).hexdigest(),
         "top_k": args.top_k,
         "with_answers": bool(args.with_answers),
-        "backbone_load_seconds": load_sec,
+        "prompt_version": PROMPT_VERSION,
         "summary": {},
         "results": {},
     }
 
-    for group in ("none", "v1", "v3"):
+    previous = {}
+    if args.resume and out_path.is_file():
+        old = json.loads(out_path.read_text(encoding="utf-8"))
+        if any(old.get(k) != val for k, val in report.items()
+               if k not in {"results", "summary"}):
+            raise ValueError("评测设置变化，拒绝混用已有结果")
+        previous = old["results"]
+        selected = {item["id"] for item in items}
+        if any(row["id"] not in selected for rows in previous.values() for row in rows):
+            raise ValueError("续跑不能缩小已有题目范围")
+        report["results"] = previous.copy()
+
+    t0 = time.perf_counter()
+    shared = _build_shared_backbone(config, chunks_version)
+    report["backbone_load_seconds"] = round(time.perf_counter() - t0, 2)
+    print(f"Shared backbone loaded ({chunks_version}) in {report['backbone_load_seconds']}s", flush=True)
+
+    for group in args.groups:
         pipe, mode = _make_group_pipeline(group, config, shared, llm)
-        rows_out = []
+        done = {r["id"]: r for r in previous.get(group, [])}
+        rows_out = report["results"][group] = list(done.values())
         try:
             for item in items:
+                prior = done.get(item["id"])
+                if prior and (not args.with_answers or item["id"] not in answer_id_set or "qa" in prior):
+                    continue
                 q = item["question"]
                 scope = re.search(r"P\d{3}", q)
                 pid = scope.group() if scope else None
                 if args.with_answers and item["id"] in answer_id_set:
-                    ans = pipe.answer_question(q, mode=mode, top_k=args.top_k, paper_id=pid)
-                    from src.schemas.retrieval import RetrievalResult
+                    ans = pipe.answer_question(q, mode=mode, top_k=args.top_k, paper_id=pid, bypass_cache=True)
                     children = [RetrievalResult.model_validate(r) for r in ans.retrieval_results]
                     qa_info = _judge_answer(item, ans)
+                    trace = pipe.last_answer_trace
+                    qa_info.update(runtime=ans.runtime.model_dump(), validation=trace.get("validation"),
+                                   elapsed_s=trace["elapsed_seconds"], usage=llm.last_usage,
+                                   draft_status=trace.get("draft_status"))
                 else:
                     matched_list = pipe.retrieve(q, mode=mode, top_k=args.top_k, paper_id=pid)
                     children = [m.child for m in matched_list]
@@ -279,12 +318,21 @@ def main(argv: list[str] | None = None) -> int:
                         "ids": [c.result_id for c in children],
                     }
 
+                if group != "none" and pipe.kg_capability != KGCapability.READY:
+                    raise RuntimeError(f"{group} 图谱降级，中止以免混用文本结果")
+                rec["retrieve_timings"] = pipe.last_retrieve_timings
+                if args.top_k < 10:
+                    rec["hit10"] = rec["complete10"] = None
+                    rec.pop("matched10", None)
                 if qa_info is not None:
                     rec["qa"] = qa_info
-                    if args.interval_seconds > 0:
-                        time.sleep(args.interval_seconds)
 
+                if prior:
+                    rows_out.remove(prior)
                 rows_out.append(rec)
+                _atomic_write(out_path, report)
+                if qa_info is not None and args.interval_seconds > 0:
+                    time.sleep(args.interval_seconds)
                 print(
                     f"[{group}] {item['id']} hit5={rec['hit5']} hit10={rec['hit10']} "
                     f"g={rec['graph_count']}"
@@ -294,6 +342,8 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             pipe.close()
 
+        order = {item["id"]: i for i, item in enumerate(items)}
+        rows_out.sort(key=lambda r: order[r["id"]])
         pos = [r for r in rows_out if not r["expect_refusal"]]
         ref = [r for r in rows_out if r["expect_refusal"]]
         qa_rows = [r for r in rows_out if "qa" in r]
@@ -308,20 +358,20 @@ def main(argv: list[str] | None = None) -> int:
             "positive_questions": len(pos),
             "refusal_questions": len(ref),
             "hit_at_5": h5,
-            "hit_at_5_rate": round(h5 / len(pos), 4),
-            "wilson95_hit5": wilson_interval(h5, len(pos)),
+            "hit_at_5_rate": round(h5 / len(pos), 4) if pos else None,
+            "wilson95_hit5": wilson_interval(h5, len(pos)) if pos else None,
             "complete_at_5": c5,
-            "hit_at_10": h10,
-            "hit_at_10_rate": round(h10 / len(pos), 4),
-            "wilson95_hit10": wilson_interval(h10, len(pos)),
-            "complete_at_10": c10,
+            "hit_at_10": h10 if args.top_k >= 10 else None,
+            "hit_at_10_rate": round(h10 / len(pos), 4) if pos and args.top_k >= 10 else None,
+            "wilson95_hit10": wilson_interval(h10, len(pos)) if pos and args.top_k >= 10 else None,
+            "complete_at_10": c10 if args.top_k >= 10 else None,
             "qa_evaluated": len(qa_rows),
             "qa_correct": sum(1 for r in qa_rows if r["qa"]["correct"]) if qa_rows else None,
             "qa_positive_correct": sum(1 for r in qa_pos if r["qa"]["correct"]) if qa_pos else None,
             "qa_refusal_correct": sum(1 for r in qa_ref if r["qa"]["correct"]) if qa_ref else None,
             "qa_errors": sum(1 for r in qa_rows if r["qa"]["status"] == "error") if qa_rows else None,
         }
-        out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        _atomic_write(out_path, report)
         print(f"=== SUMMARY [{group}] === {report['summary'][group]}", flush=True)
 
     return 0

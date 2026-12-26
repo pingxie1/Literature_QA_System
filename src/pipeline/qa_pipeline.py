@@ -161,6 +161,7 @@ class QAPipeline:
             llm,
             model_name=settings.llm.model_name,
             thinking=settings.llm.thinking,
+            reasoning_effort=settings.llm.reasoning_effort,
             temperature=settings.llm.temperature,
             max_tokens=settings.llm.max_tokens,
             max_retries=settings.llm.max_retries,
@@ -484,6 +485,7 @@ class QAPipeline:
         )
         trace["bypass_cache"] = bypass_cache
         trace["thinking"] = self.llm_channel.thinking
+        trace["reasoning_effort"] = self.llm_channel.reasoning_effort
         keys = {
             tokens: self._cache_key(messages, max_tokens=tokens, prompt_version=prompt_version, **cache_extra)
             for tokens in cache_tokens
@@ -757,7 +759,8 @@ class QAPipeline:
         t0 = time.perf_counter()
         fused_raw = rrf_fusion(lists, k=self.settings.retrieval.rrf_k)
         fused = (
-            [item for item in fused_raw if item.paper_id == paper_id]
+            [item for item in fused_raw if item.paper_id == paper_id
+             or (item.metadata.get("reference") or {}).get("paper_id") == paper_id]
             if paper_id is not None
             else list(fused_raw)
         )
@@ -840,7 +843,8 @@ class QAPipeline:
                 for x in deduped
             )
             if has_graph and self.kg_capability is KGCapability.READY:
-                is_cross = self.last_entity_resolve.paper_scope_used is None
+                is_cross = (self.last_entity_resolve.paper_scope_used is None
+                            or any(x.metadata.get("reference") for x in graph_results))
                 desired = max(top_k // 2, 4) if is_cross else (2 if top_k <= 5 else 4)
                 quota_slots = min(desired, max(top_k - 1, 1))
                 enable_quota = True
@@ -919,6 +923,21 @@ class QAPipeline:
         except Exception:
             # 计数失败与 relation_count 返回 None 等价。
             return KGCapability.UNAVAILABLE
+
+    def graph_status(self, *, refresh: bool = False) -> tuple[str, str]:
+        """只读探测不会消耗下一次问题的重连机会。"""
+        state = self._probe_kg() if refresh else self.kg_capability
+        if state is KGCapability.READY:
+            note = "本次重连成功" if self._kg_reconnect_attempted else "投影已校验"
+        elif self.graph_client.is_mock:
+            note = "离线模式"
+        elif state is not KGCapability.UNAVAILABLE:
+            note = "请核对数据集投影"
+        elif time.monotonic() < self._kg_retry_after:
+            note = "重连失败，冷却后下次图检索重试"
+        else:
+            note = "下次图检索自动重连"
+        return state.value, note
 
     def _refresh_kg_capability(self) -> KGCapability:
         """每次图检索前探测一次。配额、通知和诊断沿用检索时的实际状态。"""
@@ -1079,6 +1098,7 @@ class QAPipeline:
             endpoint=self.settings.llm.base_url,
             temperature=self.llm_channel.temperature,
             thinking=self.llm_channel.thinking,
+            reasoning_effort=self.llm_channel.reasoning_effort,
             max_tokens=(
                 self.llm_channel.max_tokens if max_tokens is None else max_tokens
             ),
@@ -1367,6 +1387,7 @@ def build_runtime(
         base_url=active.llm.base_url,
         model_name=active.llm.model_name,
         thinking=active.llm.thinking,
+        reasoning_effort=active.llm.reasoning_effort,
         temperature=active.llm.temperature,
         max_tokens=active.llm.max_tokens,
         timeout_seconds=active.llm.timeout_seconds,

@@ -302,6 +302,27 @@ def test_v2_routing_variants_and_citations():
     assert hits("DPR 是 P002 提出的吗？")[0].metadata["relation_type"] == "USES"
     assert hits("P001 用了什么方法？")[0].metadata["relation_type"] == "USES"
     assert hits("P001 用什么指标评测？")[0].metadata["relation_type"] == "EVALUATES_WITH"
+    metrics = hits("P001 的 DPR 在 Natural Questions 上用了哪些指标？")
+    assert {m.result_id for m in metrics} == {m.result_id for m in hits("P001 用什么指标评测？")}
+    fever = hits("RAG 使用了 FEVER 吗？")
+    assert any(m.paper_id == "P002" for m in fever)
+    assert all(m.metadata["relation_type"] == "USES_DATASET" and "FEVER" in m.content for m in fever)
+    assert not hits("DPR 在 Natural Questions 上用了哪些指标？")
+    for label, relation in (("数据集", "USES_DATASET"), ("指标", "EVALUATES_WITH"), ("方法", "USES")):
+        question = f"哪些论文和 P002 使用了相同的{label}？"
+        shared = hits(question)
+        assert len({hit.paper_id for hit in shared[:3]}) == 3
+        for hit in shared:
+            ref = hit.metadata["reference"]
+            assert ref["paper_id"] == "P002" and hit.paper_id != "P002"
+            assert ref["relation_id"] in hit.result_id and hit.metadata["relation_id"] in hit.result_id
+            assert ref["evidence_text"] in hit.content and hit.metadata["evidence_text"] in hit.content
+            assert hit.metadata["relation_type"] == relation and hit.metadata["hops"] == 2
+        hit = shared[0]
+        draft = AnswerResult(question=question, status="answered", evidence_ids=[hit.result_id],
+                             answer=f"{hit.paper_id} 与 P002 有共享概念 [{hit.result_id}]。")
+        citation = validate_citations(draft, shared).details["answer"]["citations"][0]
+        assert citation["reference"]["relation_id"] == hit.metadata["reference"]["relation_id"]
     assert hits("P001 用于哪些任务？")[0].metadata["relation_type"] == "APPLIED_TO"
     assert not hits("P999 用了哪些数据集？")
     nq = hits("哪些论文用了 NQ？")

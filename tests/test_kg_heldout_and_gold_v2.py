@@ -78,3 +78,52 @@ def test_evaluate_kg_heldout_judge_answer():
     errored = SimpleNamespace(status="error", answer="生成失败", evidence_ids=[], citations=[])
     assert _judge_answer(ref_item, refused)["correct"] is True
     assert _judge_answer(ref_item, errored)["correct"] is False
+
+
+def test_paired_resume_keeps_pilot_and_rejects_incompatible_settings(tmp_path, monkeypatch):
+    import pytest
+    from src.config.settings import Settings
+    from src.knowledge_graph.status import KGCapability
+    from src.schemas.answer import AnswerResult
+    from src.schemas.runtime import RuntimeStatus
+
+    monkeypatch.syspath_prepend(str(PROJECT_ROOT / "scripts"))
+    import evaluate_kg_heldout as ev
+
+    cfg = Settings()
+    cfg.llm.api_key = "fixture"
+    cfg.llm.reasoning_effort = "low"
+    monkeypatch.setattr(ev, "load_config", lambda: cfg)
+    monkeypatch.setattr(ev, "_build_shared_backbone", lambda *args: {})
+    calls = []
+
+    def group(name, config, shared, llm):
+        def answer(question, **kwargs):
+            assert kwargs["bypass_cache"] and llm.reasoning_effort == "low"
+            calls.append((name, question))
+            return AnswerResult(question=question, answer="无法确定", status="insufficient_evidence",
+                                runtime=RuntimeStatus(requested_mode=kwargs["mode"]))
+
+        pipe = SimpleNamespace(answer_question=answer, last_answer_trace={"elapsed_seconds": 1},
+                               kg_capability=KGCapability.READY, last_retrieve_timings={}, close=lambda: None)
+        return pipe, "hybrid" if name == "none" else "hybrid_kg"
+
+    monkeypatch.setattr(ev, "_make_group_pipeline", group)
+    bench = tmp_path / "bench.json"
+    bench.write_text(json.dumps({"items": [
+        dict(id=q, question=q, category="refusal", expect_refusal=True) for q in ("a", "b")
+    ]}), encoding="utf8")
+    out = tmp_path / "out.json"
+    args = ["--groups", "none", "v3", "--with-answers", "--top-k", "5", "--interval-seconds", "0",
+            "--bench", str(bench), "--output", str(out), "--resume", "--chunks-version", "fixture"]
+    ev.main(args + ["--only-selected", "--answer-ids", "b"])
+    assert calls == [("none", "b"), ("v3", "b")]
+    ev.main(args)
+    assert calls[2:] == [("none", "a"), ("v3", "a")]
+    saved = json.loads(out.read_bytes())
+    assert [row["id"] for row in saved["results"]["none"]] == ["a", "b"]
+    assert saved["summary"]["v3"]["qa_refusal_correct"] == 2
+    assert saved["summary"]["v3"]["hit_at_10"] is None
+    cfg.llm.reasoning_effort = "max"
+    with pytest.raises(ValueError, match="拒绝混用"):
+        ev.main(args)

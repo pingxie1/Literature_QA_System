@@ -1,6 +1,6 @@
 """最小连通性检查：一条最小请求，验证配置加载、认证、响应解析。
 
-注意：``glm-4.7-flash`` 是推理模型，``max_tokens`` 太小会被 reasoning 吃光，
+注意：对推理模型，``max_tokens`` 太小会被 reasoning 吃光，
 返回 ``content=""``——通道会判成 ``empty_response`` 并拒绝当成答案，这里给 512 留余量。
 
 不打印密钥、不打印请求头、不上传语料。失败时按通道状态分类说明，
@@ -32,6 +32,8 @@ def main() -> int:
         api_key=llm.api_key,
         base_url=llm.base_url,
         model_name=llm.model_name,
+        thinking=llm.thinking,
+        reasoning_effort=llm.reasoning_effort,
         temperature=0.0,
         max_tokens=512,
         timeout_seconds=min(llm.timeout_seconds, 30.0),

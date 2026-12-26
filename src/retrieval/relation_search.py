@@ -1,4 +1,7 @@
 """Curated v2 的固定关系模板。参数只包含数据，不将问题拼成查询。"""
+import re
+from itertools import groupby, zip_longest
+
 from src.retrieval.entity_strategy import relation_intent
 from src.retrieval.entity_matcher import _name_in_text
 
@@ -43,6 +46,55 @@ def _template(kind):
 
 TEMPLATES = {k: _template(k) for k in KINDS}
 
+# 绑定两端的逐篇实例，按全局概念对齐。每个结果携带两份原文，重排不会拆散证据。
+SHARED_QUERY = """
+CYPHER 25 MATCH (p:Paper:KGInstance {dataset_id:$ds, entity_id:$paper})
+ -[a:USES_DATASET|EVALUATES_WITH|USES {dataset_id:$ds}]->(x:KGInstance {dataset_id:$ds})
+ -[:INSTANCE_OF {dataset_id:$ds}]->(g:KGGlobal {dataset_id:$ds})
+ <-[:INSTANCE_OF {dataset_id:$ds}]-(y:KGInstance {dataset_id:$ds})
+ <-[b:USES_DATASET|EVALUATES_WITH|USES {dataset_id:$ds}]-(q:Paper:KGInstance {dataset_id:$ds})
+WHERE type(a)=$kind AND type(b)=$kind AND a.paper_id <> b.paper_id
+WITH a{.relation_id,.paper_id,.pdf_pages,.evidence_text,.section,
+         target_name:x.canonical_name} AS reference,
+       b{.relation_id,.paper_id,.pdf_pages,.evidence_text,.section,.page,
+         source_id:q.entity_id,source_name:q.canonical_name,target_id:y.entity_id,
+         target_name:y.canonical_name,relation_type:type(b)} AS other,
+       g.canonical_name AS concept
+ORDER BY other.paper_id, concept, reference.relation_id, other.relation_id
+WITH other.paper_id AS pid, collect({ref:reference, peer:other, name:concept}) AS pairs
+UNWIND range(0, size(pairs)-1) AS pos
+RETURN pairs[pos].ref AS reference, pairs[pos].peer AS other, pairs[pos].name AS concept
+ORDER BY pos, pid
+LIMIT $limit
+"""
+
+
+def _shared_rows(client, paper, kind, limit):
+    if not client.is_mock:
+        return client.execute_query(SHARED_QUERY, dict(ds=client.dataset_id, paper=paper,
+                                                       kind=kind, limit=limit))
+    rows = list(_mock_rows(client, kind, dict(pid=None, ids=[], groups=[])))
+    pairs = []
+    for ref in rows:
+        if ref["source_id"] != paper:
+            continue
+        group = client.v2_nodes[ref["target_id"]]["projected"]
+        for other in rows:
+            if (other["paper_id"] != ref["paper_id"] and group
+                    and client.v2_nodes[other["target_id"]]["projected"] == group):
+                pairs.append(dict(reference=ref, other=other, concept=ref["global_name"]))
+    pairs.sort(key=lambda p: (p["other"]["paper_id"], p["concept"],
+                              p["reference"]["relation_id"], p["other"]["relation_id"]))
+    groups = [list(rows) for _, rows in groupby(pairs, lambda p: p["other"]["paper_id"])]
+    return [p for batch in zip_longest(*groups) for p in batch if p][:limit]
+
+
+def _shared_results(client, paper, kind, limit):
+    pairs = _shared_rows(client, paper, kind, limit)
+    return [dict(pair["other"], reference=pair["reference"], concept=pair["concept"], hops=2,
+                 evidence=pair["reference"]["evidence_text"] + "\n" + pair["other"]["evidence_text"])
+            for pair in pairs]
+
 
 def _mock_rows(client, kind, params):
     ids, groups = set(params["ids"]), set(params["groups"])
@@ -86,14 +138,21 @@ def search_v2(client, entities, query, limit):
             return []
         ids = papers
     else:
-        if intent == "APPLIED_TO":
-            concepts = [e for e in concepts if e.entity_type.value == "Method"]
+        if (pid and intent in {"USES_DATASET", "EVALUATES_WITH", "USES"}
+                and re.search(r"相同|共同|一样|共享", query)
+                and re.search(r"哪些(?:论文|文献)|其[他它](?:论文|文献)|[与和]\s*P\d{3}", query, re.I)):
+            return _shared_results(client, papers[0], intent, limit)
+        types = {e.entity_type.value for e in concepts}
+        if intent == "USES":
+            if "Dataset" in types and re.search(r"使用|用[了过]|采用|uses?", query, re.I):
+                intent = "USES_DATASET"
+            elif "Metric" in types and "Method" not in types:
+                intent = "EVALUATES_WITH"
+        anchor = {"EVALUATES_WITH": "Metric", "USES_DATASET": "Dataset"}.get(intent, "Method")
+        concepts = [e for e in concepts if e.entity_type.value == anchor]
         if not pid and not concepts:
             return []
         ids = [e.entity_id for e in concepts]
-        if intent == "USES" and concepts:
-            intent = {"Dataset": "USES_DATASET", "Metric": "EVALUATES_WITH"}.get(
-                concepts[0].entity_type.value, intent)
     groups = []
     if concepts and intent != "CITES":
         # 父名称与公用别名可跨版本汇总。特定变体只匹配实际使用该变体的实例。

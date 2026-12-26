@@ -1,7 +1,7 @@
 # 融合 RAG 与知识图谱的科研文献智能问答系统
 
 当前线上文本索引与活动切块已切换至 20 篇复核文献（P001–P020，活动切块 `v3_s30_pages_p020`，4,135 条 BGE-M3 向量索引），知识图谱默认接入 20 篇全关系投影 **`curated_v3`**（P001–P020，含 8 类关系与定义通道 `DEFINED_AS` 复用）。项目最新现状与评测口径见 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)，文档目录见 [docs/README.md](docs/README.md)。
-在线生成使用 OpenAI 兼容接口（以运行时配置为准，本机 `.env` 当前配置 `glm-4.7-flashx`）。K1 阶段历史验收与论文材料见 [K1 综合报告](docs/K1_K_FINAL_REPORT.md)，最新图谱、定义通道与 V1–V4 综合验证见 [图谱 V3 验收记录](docs/KG_EXTRACTION_V3_REPORT.md)、[定义通道验收记录](docs/DEFINITION_CHANNEL_REPORT.md) 和 [V1–V4 验证验收记录](docs/V1_V4_VERIFICATION_REPORT.md)。
+在线生成使用 OpenAI 兼容接口，默认模型为 `glm-5.3-flash`，推理强度为 `low`。环境变量 `LLM_MODEL_NAME`、`LLM_REASONING_EFFORT` 可覆盖默认设置，网页顶部显示实际生效值。K1 阶段历史验收与论文材料见 [K1 综合报告](docs/K1_K_FINAL_REPORT.md)，最新图谱、定义通道与 V1–V4 综合验证见 [图谱 V3 验收记录](docs/KG_EXTRACTION_V3_REPORT.md)、[定义通道验收记录](docs/DEFINITION_CHANNEL_REPORT.md) 和 [V1–V4 验证验收记录](docs/V1_V4_VERIFICATION_REPORT.md)。
 
 ## 模型权重（仅本地）
 

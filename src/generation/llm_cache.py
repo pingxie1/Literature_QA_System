@@ -49,6 +49,7 @@ def cache_key(
     prompt_version: str,
     messages: list[dict],
     thinking: str | None = None,
+    reasoning_effort: str | None = None,
     strategy: str | None = None,
     prompt_style: str | None = None,
 ) -> str:
@@ -69,6 +70,8 @@ def cache_key(
     }
     if thinking is not None:
         payload["thinking"] = thinking
+    if reasoning_effort is not None:
+        payload["reasoning_effort"] = reasoning_effort
     if strategy is not None:
         payload["strategy"] = str(strategy)
     if prompt_style is not None:

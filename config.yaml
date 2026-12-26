@@ -17,6 +17,8 @@ llm:
   model_name: glm-5.3-flash
   # 不指定时沿用服务端默认值，可用 LLM_THINKING=enabled 或 disabled 覆盖
   thinking: null
+  # GLM-5.3-Flash 推理强度，可选 low / high / max，null 时不发送
+  reasoning_effort: low
   base_url: https://open.bigmodel.cn/api/paas/v4
   # API key 不写入配置文件，在 .env 中填写 LLM_API_KEY
   # 评测温度固定为 0，降低采样波动对拒答/引用结论的干扰

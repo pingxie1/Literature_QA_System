@@ -36,7 +36,7 @@ _METRIC = re.compile(
     r")(?![A-Za-z0-9])",
     re.IGNORECASE,
 )
-_SENTENCE_SPLIT = re.compile(r"(?<=[。！？!?；])\s*|\n+|(?<=\.)\s+(?=\S)")
+_SENTENCE_SPLIT = re.compile(r"(?<=[。！？!?；])\s*|\n+|(?<!\bvs\.)(?<=\.)\s+(?=\S)", re.I)
 _LEADING_INLINE_CITATIONS = re.compile(
     r"^\s*((?:\[[^\[\]\n]*:[^\[\]\n]*\][ \t]*)+)"
 )
@@ -302,9 +302,38 @@ def _metric_definition_terms(question: str) -> list[str] | None:
 
 
 _AT_K_METRIC = re.compile(r"^([a-z]+?)s?@(\d+)$")
+_LIST_PREFIX = re.compile(
+    r"^[ \t]*(?:[（(][1-9]\d?[）)]|[1-9]\d?(?:[、)）]|\.(?!\d)))", re.MULTILINE
+)
+_INTEGER_SET = re.compile(r"\\?\{\s*\d+(?:\s*[,，]\s*\d+)+\s*\\?\}")
+_SECTION_NUMBER = re.compile(r"(?<![\d.])\d+(?:\.\d+)+(?![\d.])")
 
 
-def _metric_term_patterns(term: str) -> list[str]:
+def _mask_supported_notation(sentence: str, cited: Sequence[RetrievalResult]) -> str:
+    """只忽略与所引块完全相符的集合写法和章节号，不把标题中的数值用于正文。"""
+    def set_key(match):
+        return re.findall(r"\d+", match.group())
+
+    def mask_set(match):
+        if any(set_key(m) == set_key(match) for item in cited for m in _INTEGER_SET.finditer(item.content)):
+            return " "
+        return match.group()
+
+    def mask_section(match):
+        tail = match.string[match.start():]
+        for item in cited:
+            section = str(item.metadata.get("section") or "").strip()
+            if not re.match(re.escape(match.group()) + r"(?:\s|$)", section):
+                continue
+            # “4.2 节”和“4.2 Datasets 节”都必须与该块的章节元数据一致。
+            if re.match(r"\s*节", match.string[match.end():]) or re.match(re.escape(section) + r"\s*节", tail):
+                return " "
+        return match.group()
+
+    return _SECTION_NUMBER.sub(mask_section, _INTEGER_SET.sub(mask_set, sentence))
+
+
+def _metric_term_patterns(term: str, block: str) -> list[str]:
     """为指标词生成精确匹配与参数化 @k 匹配模式（如 hit@1 -> hits?@1 / hits?@k）。"""
 
     patterns = [r"(?<![a-z0-9_])" + re.escape(term) + r"(?![a-z0-9_])"]
@@ -313,7 +342,8 @@ def _metric_term_patterns(term: str) -> list[str]:
         base, num = matched.group(1), matched.group(2)
         stem = re.escape(base) + ("s?" if base == "hit" else "")
         patterns.append(rf"(?<![a-z0-9_]){stem}@{re.escape(num)}(?![a-z0-9_])")
-        patterns.append(rf"(?<![a-z0-9_]){stem}@k(?![a-z0-9_])")
+        if re.search(rf"(?<![a-z0-9_@])k\s*=\s*{num}(?![a-z0-9_%]|[.,]\d)", block):
+            patterns.append(rf"(?<![a-z0-9_]){stem}@k(?![a-z0-9_])")
     return patterns
 
 
@@ -326,7 +356,7 @@ def _evidence_defines_metric(evidence_text: str, metric_terms: Sequence[str]) ->
     if not metric_terms:
         return _METRIC_DEFINITION_CUE.search(folded) is not None
     for term in metric_terms:
-        for pattern in _metric_term_patterns(term):
+        for pattern in _metric_term_patterns(term, folded):
             for match in re.finditer(pattern, folded):
                 start = max(0, match.start() - 180)
                 end = min(len(folded), match.end() + 220)
@@ -409,7 +439,8 @@ def _atoms(text: str) -> list[tuple[str, bool]]:
     for match in _METRIC.finditer(cleaned):
         found.append((match.start(), match.group(0), False))
     # 先遮住 B-1 / R@2 / 3-way 等标识，再抽裸数字，避免把标识里的数字拆出来。
-    number_text = _mask_spans(cleaned, _IDENTIFIER_SPAN)
+    number_text = _mask_spans(cleaned, _LIST_PREFIX)
+    number_text = _mask_spans(number_text, _IDENTIFIER_SPAN)
     number_text = _mask_spans(number_text, _METRIC)
     for match in _NUMBER.finditer(number_text):
         found.append((match.start(), match.group(0), True))
@@ -430,6 +461,8 @@ def _supported(atom: str, evidence_text: str, *, is_number: bool) -> bool:
     if not needle:
         return True
     if not is_number:
+        if _AT_K_METRIC.match(needle):
+            return any(re.search(p, haystack) for p in _metric_term_patterns(needle, haystack))
         return needle in haystack
     # 数字要按完整数词匹配：答案写 1 时，证据里的 10 / 21 / 1.5 / 1,000 都不算，
     # 但英文句末句号或逗号后的年份（如 "Peters et al., 2018." / "2018, NAACL"）应视为合法边界。
@@ -446,9 +479,16 @@ def _split_with_citation_tail(text: str) -> list[str]:
     """
 
     merged: list[str] = []
+    # 英文句号切分会将「1. 正文」分成两段，保留序号与正文的绑定。
+    prefix = ""
     for segment in _SENTENCE_SPLIT.split(text):
         if not segment.strip():
             continue
+        if re.fullmatch(r"[1-9]\d?\.", segment.strip()):
+            prefix = segment.strip() + " "
+            continue
+        segment = prefix + segment
+        prefix = ""
         # 句号后的引用会被切成下一段的开头；把它移回前一句，作为前一句
         # 的证据归属，而不是让下一句「继承」上一句的引用。
         leading = _LEADING_INLINE_CITATIONS.match(segment)
@@ -626,15 +666,15 @@ def _grounded_sentences(
                 inline_ids = direct
         # 只有整篇回答至少有一处有效内联引用时，才启用逐句证据边界。
         # 逐句无引用的句子仍以已声明的全部证据作兜底，保证旧模型输出兼容。
-        if inline_ids:
-            sentence_evidence = "\n".join(by_id[item].content for item in inline_ids)
-        else:
-            sentence_evidence = evidence_text
+        cited = [by_id[item] for item in (inline_ids or allowed_ids)] if by_id and allowed_ids else []
+        blocks = [item.content for item in cited] or [evidence_text]
+        sentence_evidence = "\n".join(blocks)
         atom_source = _mask_supported_dates(sentence, sentence_evidence)
+        atom_source = _mask_supported_notation(atom_source, cited)
         missing = [
             surface
             for surface, is_number in _atoms(atom_source)
-            if not _supported(surface, sentence_evidence, is_number=is_number)
+            if not any(_supported(surface, block, is_number=is_number) for block in blocks)
         ]
         if missing:
             dropped.append(sentence.strip())
@@ -744,6 +784,8 @@ def validate_citations(
             citation.update(
                 {
                     "relation_id": meta.get("relation_id"),
+                    **({"reference": meta["reference"], "concept": meta["concept"]}
+                       if meta.get("reference") else {}),
                     "relation_type": relation_type,
                     "source_id": source_id,
                     "target_id": target_id,
@@ -787,8 +829,7 @@ def validate_citations(
         and final_ids
         and metric_terms is not None
     ):
-        cited_text = "\n".join(by_id[evidence_id].content for evidence_id in final_ids)
-        if not _evidence_defines_metric(cited_text, metric_terms):
+        if not any(_evidence_defines_metric(by_id[eid].content, metric_terms) for eid in final_ids):
             warnings.append(
                 f"{METRIC_DEFINITION_MISSING_WARNING}（指标: {'、'.join(metric_terms) or '未识别'}）"
             )
