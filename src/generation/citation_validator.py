@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal, InvalidOperation
 import re
 from collections.abc import Sequence
 
@@ -307,6 +308,133 @@ _LIST_PREFIX = re.compile(
 )
 _INTEGER_SET = re.compile(r"\\?\{\s*\d+(?:\s*[,，]\s*\d+)+\s*\\?\}")
 _SECTION_NUMBER = re.compile(r"(?<![\d.])\d+(?:\.\d+)+(?![\d.])")
+
+_ZH_MAGNITUDE = re.compile(
+    r"(?<![A-Za-z0-9_.])(\d+(?:,\d{3})*(?:\.\d+)?)\s*(十亿|千万|百万|亿|万)"
+)
+_EN_MAGNITUDE = re.compile(
+    r"(?<![A-Za-z0-9_.])(\d+(?:,\d{3})*(?:\.\d+)?)\s*(billion|million|thousand|[bmk])(?![A-Za-z0-9_])",
+    re.IGNORECASE,
+)
+_RAW_LARGE_INT = re.compile(
+    r"(?<![A-Za-z0-9_.])(\d{1,3}(?:,\d{3})+|\d{5,})(?![A-Za-z0-9_.])"
+)
+_ZH_MULTIPLIERS = {
+    "万": Decimal("10000"),
+    "百万": Decimal("1000000"),
+    "千万": Decimal("10000000"),
+    "亿": Decimal("100000000"),
+    "十亿": Decimal("1000000000"),
+}
+_EN_MULTIPLIERS = {
+    "k": Decimal("1000"),
+    "thousand": Decimal("1000"),
+    "m": Decimal("1000000"),
+    "million": Decimal("1000000"),
+    "b": Decimal("1000000000"),
+    "billion": Decimal("1000000000"),
+}
+_ZH_CHOICE = re.compile(r"(?<![A-Za-z0-9_.])([2-9]|1\d|20)\s*选\s*1(?![A-Za-z0-9_.])")
+_EN_CHOICE_DIGIT = re.compile(
+    r"(?<![A-Za-z0-9_])([2-9]|1\d|20)\s*[- ]?\s*(?:way|choices?|options?)(?![A-Za-z0-9_])",
+    re.IGNORECASE,
+)
+_EN_CHOICE_WORD = re.compile(
+    r"(?<![A-Za-z0-9_])(two|three|four|five|six|seven|eight|nine|ten)\s*[- ]?\s*(?:way|choices?|options?)(?![A-Za-z0-9_])",
+    re.IGNORECASE,
+)
+_WORD_NUMBERS = {
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+}
+
+
+def _parse_decimal(raw: str) -> Decimal | None:
+    try:
+        return Decimal(raw.replace(",", ""))
+    except InvalidOperation:
+        return None
+
+
+def _extract_magnitude_values(text: str) -> set[Decimal]:
+    """抽取带数量级单位的数值及万级以上整数的精确 Decimal 值。"""
+
+    cleaned = _INLINE_ID.sub(" ", normalize_for_match(text))
+    values: set[Decimal] = set()
+    for match in _ZH_MAGNITUDE.finditer(cleaned):
+        num = _parse_decimal(match.group(1))
+        if num is not None:
+            values.add((num * _ZH_MAGNITUDE_MULT(match.group(2))).normalize())
+    for match in _EN_MAGNITUDE.finditer(cleaned):
+        num = _parse_decimal(match.group(1))
+        if num is not None:
+            values.add((num * _EN_MULTIPLIERS[match.group(2).casefold()]).normalize())
+    for match in _RAW_LARGE_INT.finditer(cleaned):
+        num = _parse_decimal(match.group(1))
+        if num is not None and num >= Decimal("1000"):
+            values.add(num.normalize())
+    return values
+
+
+def _ZH_MAGNITUDE_MULT(unit: str) -> Decimal:
+    return _ZH_MULTIPLIERS[unit]
+
+
+def _mask_supported_magnitudes(sentence: str, blocks: Sequence[str]) -> str:
+    """放行与所引块数量级严格等价的中英文大数改写（如 45M <-> 4500 万）。"""
+
+    if not blocks:
+        return sentence
+    evidence_values: set[Decimal] = set()
+    for block in blocks:
+        evidence_values.update(_extract_magnitude_values(block))
+    if not evidence_values:
+        return sentence
+
+    def mask_zh(match: re.Match[str]) -> str:
+        num = _parse_decimal(match.group(1))
+        if num is not None and (num * _ZH_MULTIPLIERS[match.group(2)]).normalize() in evidence_values:
+            return " " * (match.end() - match.start())
+        return match.group(0)
+
+    def mask_en(match: re.Match[str]) -> str:
+        num = _parse_decimal(match.group(1))
+        if num is not None and (num * _EN_MULTIPLIERS[match.group(2).casefold()]).normalize() in evidence_values:
+            return " " * (match.end() - match.start())
+        return match.group(0)
+
+    out = _ZH_MAGNITUDE.sub(mask_zh, sentence)
+    return _EN_MAGNITUDE.sub(mask_en, out)
+
+
+def _mask_supported_choices(sentence: str, blocks: Sequence[str]) -> str:
+    """放行与所引块选项数完全一致的中文 N 选 1 表达（如 4-way <-> 4 选 1）。"""
+
+    if not blocks or "选" not in sentence:
+        return sentence
+    arities: set[int] = set()
+    for block in blocks:
+        norm = normalize_for_match(block)
+        for match in _EN_CHOICE_DIGIT.finditer(norm):
+            arities.add(int(match.group(1)))
+        for match in _EN_CHOICE_WORD.finditer(norm):
+            arities.add(_WORD_NUMBERS[match.group(1).casefold()])
+    if not arities:
+        return sentence
+
+    def mask_choice(match: re.Match[str]) -> str:
+        if int(match.group(1)) in arities:
+            return " " * (match.end() - match.start())
+        return match.group(0)
+
+    return _ZH_CHOICE.sub(mask_choice, sentence)
 
 
 def _mask_supported_notation(sentence: str, cited: Sequence[RetrievalResult]) -> str:
@@ -671,6 +799,8 @@ def _grounded_sentences(
         sentence_evidence = "\n".join(blocks)
         atom_source = _mask_supported_dates(sentence, sentence_evidence)
         atom_source = _mask_supported_notation(atom_source, cited)
+        atom_source = _mask_supported_magnitudes(atom_source, blocks)
+        atom_source = _mask_supported_choices(atom_source, blocks)
         missing = [
             surface
             for surface, is_number in _atoms(atom_source)

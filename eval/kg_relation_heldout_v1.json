@@ -160,8 +160,9 @@
       "category": "cross",
       "question": "哪些论文使用了 SQuAD 数据集？请列出论文编号。",
       "relation": "USES_DATASET",
-      "papers": ["P001", "P006", "P009"],
-      "required": [["SQuAD"]]
+      "papers": ["P001", "P009"],
+      "required": [["SQuAD"]],
+      "erratum": "2026-12-27 勘误：移除 P006；P006_clean.md 明确声明 SQuAD 'was not used in our experiments'，且 curated_v3 与 P006 核验表已正确排除。"
     },
     {
       "id": "HREL21",

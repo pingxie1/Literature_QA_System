@@ -480,3 +480,39 @@ def test_fabricated_numbers_and_decimal_slices_remain_blocked():
         checked = _validate(bad_answer, ["vector:P001:c0001"], evidence, question="实验结果是什么？")
         assert checked.details["answer"]["status"] == AnswerStatus.INSUFFICIENT
         assert any("删除未在所引证据中出现的数字/指标" in w for w in checked.warnings)
+
+
+@pytest.mark.parametrize(
+    "evidence_text,sentence,accepted",
+    [
+        ("OpenScholar retrieves passages from 45M open-access papers.", "系统从 4500 万篇开放获取论文中检索段落", True),
+        ("OpenScholar retrieves passages from 45 million open-access papers.", "系统从 4,500 万篇论文中检索", True),
+        ("The corpus contains 45,000,000 papers.", "语料包含 4500 万篇论文", True),
+        ("The dataset has 100,000+ questions.", "该数据集包含 10 万道题", True),
+        ("We train a 1.5 billion parameter model.", "作者训练了 15 亿参数模型", True),
+        ("OpenScholar retrieves passages from 45M open-access papers.", "系统从 4600 万篇开放获取论文中检索段落", False),
+        ("OpenScholar retrieves passages from 45M open-access papers.", "系统从 4500 篇论文中检索", False),
+        ("We evaluate on 45 papers.", "系统从 4500 万篇论文中检索", False),
+    ],
+)
+def test_exact_chinese_english_magnitude_equivalence(evidence_text, sentence, accepted):
+    block = _evidence("P020:c0006", evidence_text)
+    checked = _validate(sentence + " [vector:P020:c0006]。", [block.result_id], [block])
+    assert (checked.details["answer"]["status"] == AnswerStatus.ANSWERED) == accepted
+
+
+@pytest.mark.parametrize(
+    "evidence_text,sentence,accepted",
+    [
+        ("OpenBookQA is a 4-way multiple choice QA task with 5,957 questions.", "这是 4 选 1（4-way）多项选择问答，含 5,957 道题", True),
+        ("We evaluate on four-way multiple choice questions.", "这是一个 4选1 问答任务", True),
+        ("CommonsenseQA has 5 choices per question.", "该任务为 5 选 1 选择题", True),
+        ("OpenBookQA is a 4-way multiple choice QA task.", "这是 5 选 1 多项选择问答", False),
+        ("OpenBookQA is a 4-way multiple choice QA task.", "这是 4 选 2 多项选择问答", False),
+        ("We evaluate on 4 datasets.", "这是 4 选 1 问答任务", False),
+    ],
+)
+def test_exact_chinese_english_multiple_choice_equivalence(evidence_text, sentence, accepted):
+    block = _evidence("P019:c0062", evidence_text)
+    checked = _validate(sentence + " [vector:P019:c0062]。", [block.result_id], [block])
+    assert (checked.details["answer"]["status"] == AnswerStatus.ANSWERED) == accepted

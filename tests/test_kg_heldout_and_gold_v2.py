@@ -44,6 +44,8 @@ def test_kg_relation_heldout_v1_has_zero_overlap_with_dev_probe():
     valid_papers = {f"P{i:03d}" for i in range(1, 21)}
     for it in heldout["items"]:
         assert set(it["papers"]) <= valid_papers
+    hrel20 = next(it for it in heldout["items"] if it["id"] == "HREL20")
+    assert hrel20["papers"] == ["P001", "P009"]
 
 
 def test_evaluate_kg_heldout_judge_answer():
