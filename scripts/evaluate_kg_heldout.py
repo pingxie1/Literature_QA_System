@@ -36,7 +36,7 @@ from src.retrieval.definition_search import DefinitionSearcher
 from src.retrieval.entity_matcher import EntityMatcher
 from src.retrieval.index_text import filter_indexable, render_index_text
 from src.retrieval.parent import parent_index
-from src.retrieval.reranker import BaseReranker, BgeReranker
+from src.retrieval.reranker import BaseReranker, build_reranker
 from src.retrieval.vector_search import VectorSearcher
 from src.schemas.answer import AnswerStatus
 from src.schemas.retrieval import RetrievalResult
@@ -111,12 +111,7 @@ def _build_shared_backbone(config, chunks_version: str):
     expected = build_index_manifest(config.embedding.model_dump(), indexable, index_texts)
     if store.manifest != expected or len(store) != len(indexable):
         raise RuntimeError(f"向量索引与 {chunks_version} manifest 不一致")
-    reranker = BgeReranker(
-        config.retrieval.rerank.model_path,
-        max_length=config.retrieval.rerank.max_length,
-        batch_size=config.retrieval.rerank.batch_size,
-    )
-    reranker.load_model()
+    reranker = build_reranker(config.retrieval.rerank, project_root=ROOT)
     memo_reranker = _MemoReranker(reranker)
     def_dir = ROOT / config.retrieval.definition_channel.definitions_dir / chunks_version
     def_entries = load_entries(def_dir, chunks_version, children)

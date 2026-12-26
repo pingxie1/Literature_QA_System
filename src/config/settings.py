@@ -103,13 +103,31 @@ class ParentContextConfig(BaseModel):
 
 
 class RerankConfig(BaseModel):
-    """BGE reranker：默认关闭；打开时缺模型路径直接失败，不假装重排。"""
+    """重排配置：支持本地 BGE reranker 与云端 Rerank API，可选持久化分数缓存。
+
+    打开时缺少对应后端必备配置直接失败，拒绝假装重排。
+    """
 
     enabled: bool = False
+    #: local（本地 FlagEmbedding）| api（云端标准 /rerank HTTP 接口）
+    provider: str = "local"
     model_path: str | None = None
+    #: 云端 API 模型名（例如 BAAI/bge-reranker-v2-m3）；本地模式仅作元数据展示
+    model_name: str | None = None
+    #: 云端 Rerank 接口地址（如 https://api.siliconflow.cn/v1 或完整 .../rerank）
+    base_url: str | None = None
+    #: 仅从环境变量 RERANK_API_KEY 读取，不写入 config.yaml
+    api_key: str | None = None
+    timeout_seconds: float = 30.0
+    max_retries: int = 2
+    retry_base_delay: float = 1.0
     candidate_k: int = 30
     max_length: int = 512
     batch_size: int = 8
+    #: 持久化重排分数缓存（键含 query + candidate_text + 模型/精度/后端/端点摘要）
+    cache_enabled: bool = True
+    cache_path: str = "storage/cache/rerank_scores.json"
+    cache_max_entries: int = 5000
 
 
 class DefinitionChannelConfig(BaseModel):
@@ -246,6 +264,9 @@ class Settings(BaseModel):
 
         data = self.model_dump()
         data["llm"]["api_key"] = "***" if self.llm.api_key else None
+        data["retrieval"]["rerank"]["api_key"] = (
+            "***" if self.retrieval.rerank.api_key else None
+        )
         data["neo4j"]["password"] = "***" if self.neo4j.password else None
         data["neo4j"]["user"] = "***" if self.neo4j.user else None
         return data
@@ -257,6 +278,18 @@ def _env(name: str) -> str | None:
         return None
     stripped = value.strip()
     return stripped or None
+
+
+def _env_bool(name: str) -> bool | None:
+    raw = _env(name)
+    if raw is None:
+        return None
+    lowered = raw.lower()
+    if lowered in {"1", "true", "yes", "on"}:
+        return True
+    if lowered in {"0", "false", "no", "off"}:
+        return False
+    raise ConfigError(f"环境变量 {name} 必须是布尔值（true/false/1/0）")
 
 
 def load_config(config_path: Path | None = None, env_path: Path | None = None) -> Settings:
@@ -306,6 +339,25 @@ def load_config(config_path: Path | None = None, env_path: Path | None = None) -
         settings.embedding.model_name = embedding_name
     if embedding_path := _env("EMBEDDING_MODEL_PATH"):
         settings.embedding.model_path = embedding_path
+
+    if rerank_provider := _env("RERANK_PROVIDER"):
+        settings.retrieval.rerank.provider = rerank_provider.lower()
+    if rerank_model := _env("RERANK_MODEL_NAME"):
+        settings.retrieval.rerank.model_name = rerank_model
+    if rerank_url := _env("RERANK_BASE_URL"):
+        settings.retrieval.rerank.base_url = rerank_url
+    if rerank_key := _env("RERANK_API_KEY"):
+        settings.retrieval.rerank.api_key = rerank_key
+    if rerank_timeout := _env("RERANK_TIMEOUT_SECONDS"):
+        try:
+            settings.retrieval.rerank.timeout_seconds = float(rerank_timeout)
+        except ValueError as exc:
+            raise ConfigError("RERANK_TIMEOUT_SECONDS 必须是数字") from exc
+    rerank_cache_enabled = _env_bool("RERANK_CACHE_ENABLED")
+    if rerank_cache_enabled is not None:
+        settings.retrieval.rerank.cache_enabled = rerank_cache_enabled
+    if rerank_cache_path := _env("RERANK_CACHE_PATH"):
+        settings.retrieval.rerank.cache_path = rerank_cache_path
 
     _validate_ranges(settings)
     return settings
@@ -365,8 +417,19 @@ def _validate_ranges(settings: Settings) -> None:
         raise ConfigError("embedding.hash_dimension 必须大于 0")
     if settings.embedding.max_length not in {512, 1024}:
         raise ConfigError("embedding.max_length 只能是 512 或 1024")
-    if settings.retrieval.rerank.candidate_k <= 0:
+    rerank = settings.retrieval.rerank
+    if rerank.provider not in {"local", "api"}:
+        raise ConfigError("retrieval.rerank.provider 只能是 local 或 api")
+    if rerank.candidate_k <= 0:
         raise ConfigError("retrieval.rerank.candidate_k 必须大于 0")
+    if not rerank.timeout_seconds > 0:
+        raise ConfigError("retrieval.rerank.timeout_seconds 必须大于 0")
+    if rerank.max_retries < 0:
+        raise ConfigError("retrieval.rerank.max_retries 不能为负")
+    if rerank.retry_base_delay < 0:
+        raise ConfigError("retrieval.rerank.retry_base_delay 不能为负")
+    if rerank.cache_max_entries <= 0:
+        raise ConfigError("retrieval.rerank.cache_max_entries 必须大于 0")
     batch = settings.batch
     if batch.max_requests_per_run <= 0:
         raise ConfigError("batch.max_requests_per_run 必须大于 0")

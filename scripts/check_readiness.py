@@ -42,7 +42,11 @@ def build_report() -> dict[str, object]:
             },
             "reranker": {
                 "enabled": config.retrieval.rerank.enabled,
-                "model": "BAAI/bge-reranker-v2-m3",
+                "provider": config.retrieval.rerank.provider,
+                "model": config.retrieval.rerank.model_name or "BAAI/bge-reranker-v2-m3",
+                "api_key_configured": bool(config.retrieval.rerank.api_key),
+                "base_url_configured": bool(config.retrieval.rerank.base_url),
+                "cache_enabled": config.retrieval.rerank.cache_enabled,
                 **_path_status(config.retrieval.rerank.model_path),
             },
             "llm": {
@@ -141,7 +145,18 @@ def main() -> int:
         print(f"向量索引: {report['vector_index']['status']}")
         models = report["models"]
         print(f"Embedding: {models['embedding']['provider']} / {models['embedding']['model']} (weights={models['embedding']['exists']})")
-        print(f"Reranker: enabled={models['reranker']['enabled']} weights={models['reranker']['exists']}")
+        rerank_info = models["reranker"]
+        if rerank_info.get("provider") == "api":
+            print(
+                f"Reranker: enabled={rerank_info['enabled']} provider=api "
+                f"model={rerank_info['model']} api_key_configured={rerank_info['api_key_configured']} "
+                f"cache={rerank_info['cache_enabled']}"
+            )
+        else:
+            print(
+                f"Reranker: enabled={rerank_info['enabled']} provider=local "
+                f"weights={rerank_info['exists']} cache={rerank_info['cache_enabled']}"
+            )
         print(f"LLM: {models['llm']['model']} (API key configured={models['llm']['api_key_configured']})")
         manifest_info = models.get("manifest") or {}
         print(

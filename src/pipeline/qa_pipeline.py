@@ -58,7 +58,7 @@ from src.retrieval.graph_quota import (
 from src.retrieval.graph_search import graph_search
 from src.retrieval.index_text import filter_indexable, render_index_text
 from src.retrieval.parent import expand_to_parents, parent_index
-from src.retrieval.reranker import BaseReranker, BgeReranker, rerank_results
+from src.retrieval.reranker import BaseReranker, BgeReranker, build_reranker, rerank_results
 from src.retrieval.vector_search import VectorSearcher, vector_search
 from src.schemas.answer import AnswerResult, AnswerStatus
 from src.schemas.chunk import Chunk
@@ -1370,17 +1370,7 @@ def build_runtime(
         store.add_documents(chunks, embedder.encode(index_texts))
     rerank_cfg = active.retrieval.rerank
     if reranker is None and rerank_cfg.enabled:
-        if not rerank_cfg.model_path:
-            raise DependencyError(
-                "retrieval.rerank.enabled=true 但未配置 model_path，拒绝假装重排。"
-            )
-        configured = BgeReranker(
-            rerank_cfg.model_path,
-            max_length=rerank_cfg.max_length,
-            batch_size=rerank_cfg.batch_size,
-        )
-        configured.load_model()
-        reranker = configured
+        reranker = build_reranker(rerank_cfg, project_root=Path(active.project_root))
     entities, relations, client = _bootstrap_graph(chunks, active)
     generator = llm or OpenAICompatibleLLM(
         api_key=active.llm.api_key,

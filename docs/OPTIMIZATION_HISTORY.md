@@ -97,3 +97,11 @@ K 阶段 10 道题、每题三组，共 30 次真实请求：17 份实答、7 �
 - **V2 P020 上线切换**：`build_vector_index.py` 新增 `--incremental-from`，复用前 19 篇 3,622 条逐位一致向量并增量编码 P020 513 块（总 4,135 条）；`ACTIVE` 切换至 `v3_s30_pages_p020`，14 道留出集回归维持 `1.0000 / 0.7887` 零退化，P020 实测命中正文与图谱且无 E.4 示例污染。
 - **V3 独立留出关系评测与抽检准备**：新增 24 题零重叠留出集 `eval/kg_relation_heldout_v1.json` 与 `evaluate_kg_heldout.py`，同 BGE-M3 + 重排口径下 `none`/`v1`/`v3` 均达 21/21 Hit@5，`v3` 在 19/21 题注入 45 条关系图边；在线配对 LLM 回答因接口时段连续超时暂缓；生成 175 行分层人工抽检待签字表 `storage/logs/kg_v3_human_spot_check.csv`。
 - **V4 质量债收口**：修复 `citation_validator.py` 的 P012 `Hit@1`/`Hit@k` 定义误拒与 P006 英文句末年份误拒（51 项引用边界测试全通）；生成修订版 `eval/gold_v2.json`（保留原 `eval/gold.json` 不变）并完成同排名敏感性复算。
+
+## 12. 云端重排 API 接入与持久化分数缓存（12-26）
+
+详见 [CLOUD_RERANK_OPTIMIZATION_REPORT.md](CLOUD_RERANK_OPTIMIZATION_REPORT.md)：
+
+- 针对本机纯 CPU 运行 `bge-reranker-v2-m3` FP32 导致单题平均重排 67.58s 的瓶颈，新增标准 `/rerank` 云端适配器 `ApiReranker`（兼容 SiliconFlow / Jina / 智谱 / 百炼 / Cohere / vLLM，支持有限退避重试与严格索引/密钥安全校验）及统一工厂 `build_reranker()`，默认配置保持 `provider: local` 可通过 `.env` 一键切换。
+- 将 `RerankScoreCache` 升级为可验证 JSON 持久化缓存（默认落盘 `storage/cache/rerank_scores.json`，键覆含完整文本、模型、后端与 `endpoint_digest`，原子写盘、损坏容错、零敏感信息落盘），并接入 `build_runtime()` 与 `scripts/evaluate_kg_heldout.py`。
+- 硅基流动 `BAAI/bge-reranker-v2-m3` 实测冷重排 0.96–1.18s、跨进程磁盘缓存命中 0.0042s（`49/49` 全命中）、全新冷启动端到端问答 5.53s；全量测试通过 933 项。

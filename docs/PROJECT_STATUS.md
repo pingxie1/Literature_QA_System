@@ -4,7 +4,7 @@
 
 各轮演进见 [优化历史](OPTIMIZATION_HISTORY.md)，V1–V4 综合验证细节见 [V1–V4 验收记录](V1_V4_VERIFICATION_REPORT.md)，当前限制与未验证边界见 [未实现清单](UNIMPLEMENTED.md)，Neo4j 多版本投影与连接检查见 [Neo4j 部署说明](NEO4J_SETUP.md)。
 
-- **问答运行状态**　默认使用 `glm-5.3-flash`，`reasoning_effort=low`，`thinking` 留空。网页显示实际模型、推理配置、图谱就绪与重连状态，支持跳过缓存。首轮 10 次均回答，模型用时 2.12–4.69 秒，60 秒超时 0 次。本机首轮端到端用时 53.67–93.29 秒，主要耗时来自 CPU 重排。追加 Q2/Q3 共 4 次均回答，其中 1 次裁剪章节号所在句。最后修正后，4 份原回答离线回放均无删句。
+- **问答运行状态**　默认使用 `glm-5.3-flash`，`reasoning_effort=low`，`thinking` 留空。网页显示实际模型、推理配置、图谱就绪与重连状态，支持跳过缓存。首轮 10 次均回答，模型用时 2.12–4.69 秒，60 秒超时 0 次；针对本机 CPU 重排耗时瓶颈（首轮均值 67.58 秒），已落地云端标准 `/rerank` 接口（`ApiReranker`）与可验证持久化分数缓存（`RerankScoreCache`），接入硅基流动 `BAAI/bge-reranker-v2-m3` 实测冷重排降至 **0.96–1.18 秒**、跨进程磁盘缓存命中降至 **0.004 秒**、全新冷启动端到端问答降至 **5.53 秒**（详见 [CLOUD_RERANK_OPTIMIZATION_REPORT.md](CLOUD_RERANK_OPTIMIZATION_REPORT.md)）。追加 Q2/Q3 共 4 次均回答，其中 1 次裁剪章节号所在句；最后修正后，4 份原回答离线回放均无删句。
 - **两跳检索与留出问答**　支持沿 `KGGlobal` 查询两篇论文共享的数据集、指标或方法，每条结果同时保留两方关系和引文。24 题同模型配对问答中，纯文本和 v3 按预设规则均通过 **21/24**。角色辨析从 2/3 到 3/3，跨篇聚合从 1/3 到 2/3，单篇从 15/15 到 13/15。两组拒答或明确否定均为 3/3。分项得失、历史响应重放和计时口径见[验收记录第五节](V1_V4_VERIFICATION_REPORT.md)。
 - **线上默认配置**　[config.yaml](../config.yaml) 默认指向 `neo4j.dataset_id=curated_v3`、`neo4j.curated_dir=data/graph/curated/v3`，并启用定义与术语专用通道（`retrieval.definition_channel.enabled=true`、`use_kg_defined_as=true`）。三路 RRF 下对 `curated_v2`/`curated_v3` 结构化关系查询已启用受控关系图槽位保护。可通过 `.env` 覆盖 `NEO4J_DATASET_ID` / `NEO4J_CURATED_DIR` 回退至 `curated_v2` 或 `curated_v1`。
 - **文本语料与活动切块**　当前活动切块 `ACTIVE` 已切换至 **`v3_s30_pages_p020`**（20 篇 P001–P020，7,182 子块、1,555 父块、4,135 可索引，全部带 PDF 物理页码）及配套 BGE-M3 增量向量索引（前 19 篇 3,622 条向量与 `v3_s30_pages` 逐位一致；留出集 14 题回归保持 `Recall@5=1.0000 / nDCG@5=0.7887` 零退化）。原 `v3_s30_pages` 产物与索引保留可秒级回退。P021 仅完成离线专项回放，未纳入正式语料或图谱。
@@ -18,7 +18,7 @@
 
 ### 当前后续优先级
 
-1. **本机重排与回答质量**　优先在独占机器上测量 CPU 重排耗时，并复核 HREL04、08 的数字改写与 HREL20 的跨篇漏答。
+1. **回答质量细化与纯离线重排加速**　复核 HREL04、08 的数字改写与 HREL20 的跨篇漏答；云端重排与持久化缓存已落地，如后续需无网纯本机高速演示，可再叠加 RRF 截断池与 ONNX INT8 量化。
 2. **P021 Q8 真实新论文试运行**：在下一篇真实新文献（P022）上独立采样误报、漏报与有效人工耗时，并评估是否按勘误建议重制 P021 正式稿。
 3. **（可选）独立第三方专家抽检**：如后续论文答辩要求独立真人专家复核，可直接复用 `storage/logs/kg_v3_human_spot_check.csv`（175 行）开展独立双盲标注。
 

@@ -71,14 +71,25 @@ retrieval:
     # 上下文份数上限（只丢上下文，不丢子块）
     max_contexts: 6
     parent_max_chars: 1800
-  # BGE reranker：默认关闭；打开后向量/BM25 各取 candidate_k 条融合再重排
+  # 重排器：支持 local（本地 bge-reranker-v2-m3）与 api（云端标准 /rerank 接口）；
+  # 打开后向量/BM25 各取 candidate_k 条融合再重排。云端接入请在 .env 覆盖 RERANK_*。
   rerank:
     enabled: true
+    provider: local
     model_path: models/reranker/bge-reranker-v2-m3
+    model_name: BAAI/bge-reranker-v2-m3
+    base_url: null
+    timeout_seconds: 30.0
+    max_retries: 2
+    retry_base_delay: 1.0
     candidate_k: 30
     max_length: 512
     # 阶段 F：batch_size=8 相比 16 降低 rerank 约 30%，固定 12 题 top5 与 gold 命中不变
     batch_size: 8
+    # 可验证重排分数持久化缓存（键覆盖 query + candidate_text + 模型/后端/端点摘要）
+    cache_enabled: true
+    cache_path: storage/cache/rerank_scores.json
+    cache_max_entries: 5000
 
 chunking:
   # v1 遗留字段，仅 split_text 使用
