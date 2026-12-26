@@ -1,7 +1,7 @@
 # 融合 RAG 与知识图谱的科研文献智能问答系统
 
 当前线上文本索引与活动切块已切换至 20 篇复核文献（P001–P020，活动切块 `v3_s30_pages_p020`，4,135 条 BGE-M3 向量索引），知识图谱默认接入 20 篇全关系投影 **`curated_v3`**（P001–P020，含 8 类关系与定义通道 `DEFINED_AS` 复用）。项目最新现状与评测口径见 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)，文档目录见 [docs/README.md](docs/README.md)。
-在线生成使用 OpenAI 兼容接口，默认模型为 `glm-5.3-flash`，推理强度为 `low`。环境变量 `LLM_MODEL_NAME`、`LLM_REASONING_EFFORT` 可覆盖默认设置，网页顶部显示实际生效值。K1 阶段历史验收与论文材料见 [K1 综合报告](docs/K1_K_FINAL_REPORT.md)，最新图谱、定义通道与 V1–V4 综合验证见 [图谱 V3 验收记录](docs/KG_EXTRACTION_V3_REPORT.md)、[定义通道验收记录](docs/DEFINITION_CHANNEL_REPORT.md) 和 [V1–V4 验证验收记录](docs/V1_V4_VERIFICATION_REPORT.md)。
+在线生成使用 OpenAI 兼容接口，默认模型为 `glm-5.3-flash`，推理强度为 `low`。环境变量 `LLM_MODEL_NAME`、`LLM_REASONING_EFFORT` 可覆盖默认设置，网页顶部显示实际生效值。K1 阶段历史验收、图谱升级、定义通道、V1–V4 综合验证与云端重排优化记录均已归档至 [优化历史](docs/OPTIMIZATION_HISTORY.md)。
 
 ## 模型权重（仅本地）
 
@@ -15,7 +15,7 @@
 - 用统一对象表示文献、文本块、实体、关系、检索结果和答案。
 - 门禁以复核结论为准：`dataset=formal` 且 `review_status ∈ {PASS, PASS_WITH_REVIEW}` 的文献允许进入正式处理；`FAIL` / `unreviewed` 拒绝。
 - 解析 Markdown 结构并分块。表格、图注、公式、参考文献与正文段落分开。
-- 通过清理模块交付的同名 `.pages.json` 定位全文 PDF 物理页，引用支持多页和印刷页。[页码映射与复现](docs/PAGE_MAPPING.md)
+- 通过清理模块交付的同名 `.pages.json` 定位全文 PDF 物理页，引用支持多页和印刷页。[语料接入与页码映射](docs/CORPUS_INGEST.md)
 - 内存向量库、BM25、实体匹配和 Neo4j 内存客户端均可运行。
 - 用 RRF 融合多路结果，并保留每一路来源。
 - 默认启用[定义与术语通道](#定义与术语通道)（`retrieval.definition_channel.enabled=true`），优先检索方法、组件和评价指标的原文定义，保留 PDF 页码，并在 `hybrid_kg` 下复用 `curated_v3` 的 `DEFINED_AS` 关系。
@@ -25,10 +25,10 @@
 
 ## 当前不能做什么
 
-见 [docs/UNIMPLEMENTED.md](docs/UNIMPLEMENTED.md)。已知限制：
+详见 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)（第二部分：当前限制与尚未完成项）。已知限制：
 
-- 文本活动切块 `ACTIVE` 已切换至 20 篇 `v3_s30_pages_p020`（含 P020 OpenScholar），但 P021（SciRAG）仍仅完成离线质量回放，尚未纳入正式语料与图谱。
-- V3 独立留出关系评测已完成 24 题 × 3 组真实 BGE-M3 + 重排检索对比（`none`/`v1`/`v3` 均达 21/21 Hit@5），但在线配对 LLM 回答因接口时段连续超时已熔断暂缓，且 175 行分层人工抽检表（`storage/logs/kg_v3_human_spot_check.csv`）尚待人工签字。
+- 正式问答范围为 P001–P020。上游已交付的 P021–P023 尚未纳入本项目活动切块和图谱。P021 已完成隔离回放。
+- 在 24 题独立留出集上，三组检索均命中 21/21 道正例。纯文本与 V3 同模型配对问答均通过 21/24，分项有得有失。175 行抽检由用户授权代理逐条核对，尚缺独立专家标注。见[评测记录](docs/OPTIMIZATION_HISTORY.md)第 11–12 节。
 - 默认检索需要本地 BGE-M3 与 bge-reranker-v2-m3 权重；权重保存在 `models/` 且不提交 Git。哈希向量仅用于显式测试。
 - 早期 `run_evaluation.py` 仍只是指标演示；正式评测需使用 `evaluate_retrieval_modes.py`、`evaluate_kg_retrieval.py`、`evaluate_kg_heldout.py`、`evaluate_definition_channel.py` 等专项脚本，详情见项目现状文档。
 
@@ -36,14 +36,14 @@
 
 ```text
 app.py                  Streamlit 页面，需另行安装 streamlit
-config.yaml             不含密钥的参数（已配置 GLM-4.7-Flash）
+config.yaml             不含密钥的参数（默认 glm-5.3-flash）
 .env                    本机填写 LLM_API_KEY（不提交版本库）
 .env.example            环境变量模板
 src/                    业务模块
-data/raw/               19 篇清理后的论文正文（P00X_clean.md）
-data/extraction/        19 篇 v1.1 结构化抽取 JSON
-data/metadata/papers/   19 篇 Paper 元数据视图（load_corpus 读取）
-data/metadata/reviews/  19 篇原始复核结论（归档，不参与加载）
+data/raw/               20 篇正文及同名页码映射（Pxxx_clean.md / .pages.json）
+data/extraction/        20 篇 v1.1 结构化抽取 JSON
+data/metadata/papers/   20 篇 Paper 元数据视图（load_corpus 读取）
+data/review_metadata/   接入新版文献时保存复核元数据（可选）
 data/chunks/            切块产物
 data/definitions/       按切块版本保存的本地定义索引和校验清单
 storage/vector_db/      本地向量索引（由本地 BGE-M3 配置构建）
@@ -52,12 +52,11 @@ tests/                  自动化测试
 docs/                   现状、接口、接入说明与优化历史；目录见 docs/README.md
 ```
 
-数据来源：`D:/毕设/Literature Question Answering System Integrating RAG and Knowledge Graph/data/literature`。
-整合脚本 `scripts/ingest_reviewed_corpus.py` 可重复执行，只复制不修改来源文件。
+数据来自同级的 `语料清理与复核系统/02_语料库/正式语料`。`scripts/ingest_reviewed_corpus.py` 默认核对 P001–P020，正式目录受写保护。增量演练见[语料接入](docs/CORPUS_INGEST.md)。
 
 ## 运行与使用（当前默认 `curated_v3`）
 
-当前本机应从项目根目录运行。干净克隆还需准备正式语料、`v3_s30_pages` 切块、匹配的向量索引、本地模型权重、定义索引以及 Curated v3 文件。先检查就绪状态，不要覆盖已有数据。
+当前本机应从项目根目录运行。干净克隆还需准备正式语料、`v3_s30_pages_p020` 切块、匹配的向量索引、本地模型权重、定义索引以及 Curated v3 文件。先检查就绪状态，不要覆盖已有数据。
 
 ```powershell
 $py = 'E:/anaconda/python.exe'
@@ -105,7 +104,7 @@ python -X utf8 scripts/build_definitions.py
 
 **单次对照**可保留配置原值，通过 `retrieve(..., definition_channel=False)` 或 `definition_channel=True` 切换。例如选择论文 `P002`，可核对检索器和生成器的原文块 `P002:c0028`、`P002:c0032`，两者均在 PDF 第 3 页。
 
-本地定义索引可独立使用；当前默认图谱配置已指向 `curated_v3`（`data/graph/curated/v3`），图谱不可用时自动回退本地定义索引。详见[构建步骤、Python 示例与验收结果](docs/DEFINITION_CHANNEL_REPORT.md)。
+本地定义索引可独立使用；当前默认图谱配置已指向 `curated_v3`（`data/graph/curated/v3`），图谱不可用时自动回退本地定义索引。详见 [优化历史](docs/OPTIMIZATION_HISTORY.md) 第 10 节。
 
 ## 数据准备与历史诊断命令（按需选用）
 
@@ -114,8 +113,8 @@ python -X utf8 scripts/build_definitions.py
 ```bash
 pip install -r requirements.txt
 pytest                                  # 测试数量以本次运行结果为准
-python scripts/check_corpus.py          # 19 篇全部 admissible
-python scripts/ingest_reviewed_corpus.py
+python scripts/check_corpus.py          # 核对 20 篇正式语料
+python scripts/ingest_reviewed_corpus.py --help  # 先了解隔离目录与论文清单参数
 python scripts/build_chunks.py          # 生成 data/chunks/chunks.json
 python scripts/build_vector_index.py    # 按当前 embedding 配置建立索引
 python scripts/build_knowledge_graph.py # 早期 Paper 演示，不用于 Curated 接入
@@ -144,23 +143,20 @@ result = answer_question("DPR 在 Natural Questions 上如何评测？", mode="h
 
 完整目录见 [docs/README.md](docs/README.md)。
 
-- [项目现状](docs/PROJECT_STATUS.md)
-- [未实现清单](docs/UNIMPLEMENTED.md)
-- [数据结构](docs/DATA_STRUCTURES.md)
-- [函数接口](docs/INTERFACES.md)
-- [调用关系](docs/CALL_GRAPH.md)
-- [正式语料接入](docs/CORPUS_INGEST.md)
-- [页码映射](docs/PAGE_MAPPING.md)
-- [优化历史](docs/OPTIMIZATION_HISTORY.md)
-- [测试说明](docs/TEST_REPORT.md)
+- [项目现状、限制与评测口径](docs/PROJECT_STATUS.md)
+- [优化历史与验收总记录](docs/OPTIMIZATION_HISTORY.md)
+- [系统架构、数据结构与接口](docs/INTERFACES.md)
+- [正式语料接入与页码映射](docs/CORPUS_INGEST.md)
+- [Neo4j 安装与连接说明](docs/NEO4J_SETUP.md)
+- [论文素材与答辩演示](docs/THESIS_INNOVATIONS.md)
 - [提交规范](docs/GIT_WORKFLOW.md)（`commit-msg` 钩子校验格式）
 
 ## 复核状态
 
 与现有质量复核结论对齐：`unreviewed`、`FAIL`、`PASS_WITH_REVIEW`、`PASS`。
 
-- 当前活动文本索引（`v3_s30_pages`）对应 19 篇正式语料（`PASS_WITH_REVIEW`）；P020 已进入离线切块 `v3_s30_pages_p020` 与 20 篇图谱（`curated_v2` / `curated_v3`）；P021 仅完成离线质量专项回放。
-- 图谱方面，V2/V3 核验体系已完成 20 篇全量 6 类实体与 8 类关系构建（其中 V3 抽查为同 Agent 自审，详见 [KG_EXTRACTION_V3_REPORT.md](docs/KG_EXTRACTION_V3_REPORT.md)）；早期 K1 的 552 条图谱复核记录仍归档于 [REVIEW_K1_REPORT.md](docs/REVIEW_K1_REPORT.md)。
+- 当前活动版本 `v3_s30_pages_p020` 的 20 篇均为 `PASS_WITH_REVIEW`。19 篇版本 `v3_s30_pages` 保留用于历史复现和回退。
+- 图谱方面，V2/V3 核验体系已完成 20 篇全量 6 类实体与 8 类关系构建（详见 [OPTIMIZATION_HISTORY.md](docs/OPTIMIZATION_HISTORY.md) 第 8、11 节）；早期 K1 的 552 条图谱复核记录仍归档于 [REVIEW_K1_REPORT.md](docs/REVIEW_K1_REPORT.md)。
 - [Gold 确认表](eval/k1_gold_decisions.csv)中 31/48 题经双 Agent 对照原始 PDF 一致判定证据充分，按用户授权标为 `verified=true`。另有 16 题部分支持、1 题缺乏支持，均保留未确认。此处表示项目确认，未进行真人专家标注。详见 [PROJECT_STATUS.md](docs/PROJECT_STATUS.md)。
 
 本系统按需求以该状态作为可进入正式流程的门禁依据；如需按原始质量规范收紧门禁，

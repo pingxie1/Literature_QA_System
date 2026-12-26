@@ -95,7 +95,7 @@ server.memory.heap.max_size=1g
 server.memory.pagecache.size=512m
 ```
 
-改完 **Stop → Start** 重启实例生效。这点文献量（19 篇）1G 堆绰绰有余。
+改完 **Stop → Start** 重启实例生效。堆大小按本机可用内存与实际负载调整。
 
 ---
 
@@ -245,17 +245,11 @@ python scripts/check_neo4j_connection.py
 
 ---
 
-## 7. 通过之后：还差什么才能算"接库完成"
+## 7. 连接检查与投影验收
 
-`check_neo4j_connection.py` 通过只说明 **环境通了**，项目代码目前还没切到真库：
+`check_neo4j_connection.py` 验证驱动和实例连接。当前问答管线已支持正式投影，历史 `shadow` 演练仍使用内存客户端。请按下节的 `--verify-only` 命令分别核对目标数据集、数量和清单摘要，再检查问答页的 `KG_READY` 状态与实际图证据。
 
-1. `scripts/build_knowledge_graph.py`、`scripts/import_shadow_graph_mock.py`、`src/pipeline/qa_pipeline.py` 里 `Neo4jClient(uri="mock://...")` 都是**写死内存 Mock** 的，还没有真导入入口
-2. `src/knowledge_graph/neo4j_client.py` 接真库前有两处要适配：
-   - `neighbors()` 的 `MATCH path = (start)-[*1..$max_hops]-(other)` —— Cypher **不支持把跳数写成参数**，真库会报语法错误（hops 已钳 1–3，直接拼进字符串或换 APOC 即可）
-   - 真实驱动返回 `relationships(path)` 的结构，与 `graph_search()` 期望的扁平 `relation_id / evidence` 字段不一致，会 KeyError
-3. Aura 免费实例 72 小时无活动自动暂停、暂停超 30 天会被删；本地实例则要记得 Stop/Start
-
-也就是说：先别急着宣称"已接库"。把上面 1–2 的改动做了、真导入一遍 19 篇图谱、再用 `MATCH (n) RETURN count(n)` 看到节点数增长，才算闭环。
+独立图谱更新模块只生成离线候选。其本地版本指针不会切换问答系统的 `dataset_id`。三套投影仍用于基线比较和回退。
 
 ---
 
@@ -322,4 +316,4 @@ python -X utf8 scripts/import_curated_graph.py --version v3 --execute
 python -X utf8 scripts/import_curated_graph.py --version v3 --verify-only
 ```
 
-当前线上默认指向 `dataset_id=curated_v3`（`data/graph/curated/v3`）。导入与验收经过见 [KG_EXTRACTION_V3_REPORT.md](KG_EXTRACTION_V3_REPORT.md)、[DEFINITION_CHANNEL_REPORT.md](DEFINITION_CHANNEL_REPORT.md) 与 [OPTIMIZATION_HISTORY.md](OPTIMIZATION_HISTORY.md)。检查节点总数不能代替运行期对 `dataset_id`、计数和清单摘要的验证。
+当前线上默认指向 `dataset_id=curated_v3`（`data/graph/curated/v3`）。导入与验收经过见 [OPTIMIZATION_HISTORY.md](OPTIMIZATION_HISTORY.md) 第 8、10、11 节。检查节点总数不能代替运行期对 `dataset_id`、计数和清单摘要的验证。

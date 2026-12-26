@@ -1,6 +1,101 @@
-# 模块接口
+# 系统架构、数据结构与模块接口
 
-下面是当前可调用的公开接口。当前活动文本切块服务 19 篇复核文献（`v3_s30_pages`），图谱默认接入 20 篇全关系投影 `curated_v3`（含 `DEFINED_AS`）并启用定义与术语通道。在线生成走 OpenAI 兼容接口，模型名以运行时配置为准。
+本文汇总系统的整体调用关系、模块间核心数据结构以及可调用的公开接口。当前活动文本切块服务 20 篇复核文献（`v3_s30_pages_p020`），图谱默认接入 20 篇全关系投影 `curated_v3`（含 `DEFINED_AS`）并启用定义与术语通道。在线生成走 OpenAI 兼容接口，模型名以运行时配置为准。
+
+## 模块调用关系
+
+```text
+用户
+  |
+  v
+app.py（Streamlit，可选）或 answer_question()
+  |
+  v
+QAPipeline
+  |
+  +------------------+------------------+
+  |                  |                  |
+  v                  v                  v
+vector_search     bm25_search     match_entities
+  |                  |                  |
+  |                  |                  v
+  |                  |            graph_search
+  |                  |                  |
+  +------------------+------------------+
+                     |
+                     v
+               rrf_fusion
+                     |
+                     v
+           deduplicate_results
+                     |
+                     v
+              可选 rerank（本地 BGE / 云端 API + 持久化分数缓存）
+                     |
+                     v
+       定义通道保底插槽（apply_definition_slots，
+       hybrid/hybrid_kg 下绕开 rerank 并支持 curated_v3 DEFINED_AS 回指原子块）
+                     |
+                     v
+               build_prompt
+                     |
+                     v
+             MockLLM 或在线 LLM
+                     |
+                     v
+               parse_answer
+                     |
+                     v
+            validate_citations
+                     |
+                     v
+                AnswerResult
+```
+
+`mode` 为 `vector`、`hybrid` 或 `hybrid_kg`。正式默认是 `hybrid_kg`，并启用定义与术语专用通道（`retrieval.definition_channel.enabled=true`）。页面还可显式选择策略 `A` / `B` / `S` / `S3`：`S` 与 `S3` 只在单篇范围、问题明确询问该文出向引用时补图；`S3` 在可用时至少保留 3 个图槽。图服务不可用时回退到文本检索与本地定义索引。
+
+正式运行前的数据准备链：
+
+```text
+ingest_reviewed_corpus
+    |
+    v
+load_corpus / check_corpus
+    |
+    v
+build_chunks          （读 Pxxx_clean.md 与同名 .pages.json）
+    |
+    +---------------------------+---------------------------+
+    |                           |                           |
+    v                           v                           v
+BGE-M3 向量索引              BM25Searcher           build_definitions
+    |                           |                  （data/definitions/<ver>/）
+    +---------------------------+---------------------------+
+                                |
+                                v
+                           QAPipeline
+
+20 篇核验表 + 定义单一事实源 -> extract_graph(--version v3) -> build_curated_graph(--version v3)
+                                                                      |
+                                                                      v
+                                                         Neo4j（默认 dataset_id=curated_v3）
+                                                                      |
+                                                                      v
+                                                          graph_search / bridge_definitions
+```
+
+哈希向量只用于显式测试。线上图谱默认接入 `curated_v3`（20 篇、8 类关系，含 `DEFINED_AS`）；历史 `curated_v1` 与 `curated_v2` 隔离保留。页码来自切块元数据，说明见 [CORPUS_INGEST.md](CORPUS_INGEST.md)。
+
+## 核心数据结构 `src/schemas/`
+
+模块之间只传递以下对象：
+
+- **Paper**：`paper_id`、`title` / `authors` / `year` / `abstract`、`source_file`（正文路径，不塞正文）、`review_status`（`unreviewed`、`FAIL`、`PASS_WITH_REVIEW`、`PASS`）、`dataset`（`formal` 或 `mock`）。`formally_admissible()` 要求 `dataset == formal` 且复核结论在 `FORMAL_REVIEW_STATUSES`（默认 `PASS` / `PASS_WITH_REVIEW`）内；任何函数都不会自动改写状态为 `PASS`，抽取 JSON 的 `quality_report` 不能代替复核结论。
+- **Chunk**：`chunk_id`、`paper_id`、`content`、`section`、`page`、`block_type`（`paragraph`、`heading`、`table`、`figure_caption`、`formula`、`reference`、`other`）、`metadata`。表格、图注、公式、参考文献不并入普通段落。
+- **Entity / Relation**：实体 6 类（`Paper`、`Author`、`Method`、`Task`、`Dataset`、`Metric`）；关系 8 类（`AUTHORED_BY`、`PROPOSES`、`USES`、`APPLIED_TO`、`USES_DATASET`、`EVALUATES_WITH`、`CITES`、`DEFINED_AS`）。`PROPOSES` 与 `USES` 严格互斥；每条关系须带可追溯证据；同名相近实体不自动合并，仅通过 `entity_id` 对齐或经 `GlobalConcept` + `INSTANCE_OF` 投影归并；同一 `relation_id` 证据变更时拒绝覆盖。
+- **RetrievalResult / AnswerResult**：`source_type` 为 `vector`、`bm25`、`graph`、`definition`（图谱结果的 `chunk_id` 可为空）；答案状态为 `answered`、`insufficient_evidence`、`error`。`citations` 完全由程序按命中证据反查生成，模型自报的页码或伪造文献编号会被丢弃。
+
+---
 
 ## 配置 `src/config/settings.py`
 
@@ -36,7 +131,7 @@
 - `validate_corpus(papers) -> CorpusReport`
 - `extract_metadata(paper) -> dict`
 
-正式语料元数据视图位于 `data/metadata/papers/`（19 篇，全部 `PASS_WITH_REVIEW`）。
+正式语料元数据视图位于 `data/metadata/papers/`（20 篇，全部 `PASS_WITH_REVIEW`）。
 `load_corpus(directory)` 接受显式目录；不可放行状态会抛出 `CorpusNotReadyError`。
 
 ## 分块 `src/chunking/`
@@ -120,8 +215,8 @@
 
 | 脚本 | 默认行为 |
 | --- | --- |
-| `scripts/ingest_reviewed_corpus.py` | 从复核语料库复制 19 篇数据到本工程（幂等） |
-| `scripts/check_corpus.py` | 检查 19 篇全部 admissible |
+| `scripts/ingest_reviewed_corpus.py` | 默认核对 P001–P020 的交付及指纹，支持 `--papers` 和隔离输出 `--data` |
+| `scripts/check_corpus.py` | 按元数据目录检查准入状态 |
 | `scripts/build_chunks.py` | 切块 -> `data/chunks/{ver}/{chunks,parents}.jsonl` + `build_report.json`，并写 `ACTIVE` |
 | `scripts/build_vector_index.py` | 读 `ACTIVE` 产物，用 `build_embedder`（`local` 为 BGE-M3）与 `render_index_text` 建向量索引，写入 `storage/vector_db/indexes/<version>/vector_index.json`（S30 起按切块版本隔离，旧根索引仅作回退读取）；manifest 不匹配或语料/参数不一致时拒绝 |
 | `scripts/probe_optimization.py` | 固定执行 S22 五类检索探针（不调用在线 LLM）；可显式 `--provider hash` 作离线冒烟 |
@@ -208,7 +303,7 @@ report.patched_doc                                   # 修正后的副本（剔�
 report.errors / report.warnings / report.failed_rules() / report.summary()
 ```
 
-`ctx=None` 时按 `doc["paper_id"]` 自动装配（19 篇语料 + v3 子块，进程内缓存）。
+`ctx=None` 时按 `doc["paper_id"]` 自动装配（当前 20 篇语料 + v3 子块，进程内缓存）。
 `profile` 缺省按产物内的 A/B/C 通道标记推断；无标记即 `manual`。
 
 ### `ValidationReport.stats`
