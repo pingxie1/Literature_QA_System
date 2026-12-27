@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from src.knowledge_graph.neo4j_client import Neo4jClient
 from src.schemas.entity import Entity
 from src.schemas.retrieval import RetrievalResult, SourceType
@@ -73,6 +75,26 @@ def graph_search(
             )
         )
     return results
+
+
+def restore_graph_sections(rows, chunks_by_id):
+    """只从同篇、原文一致且章节唯一的图边锚点还原缺失的章节。"""
+    for row in rows:
+        meta = row.metadata
+        if meta.get("section") or meta.get("reference") or not meta.get("evidence_json"):
+            continue
+        try:
+            evidence = json.loads(meta["evidence_json"])
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(evidence, list):
+            continue
+        sections = {chunk.section for item in evidence if isinstance(item, dict)
+                    for cid in item.get("chunk_ids") or []
+                    if (chunk := chunks_by_id.get(cid)) and chunk.paper_id == row.paper_id
+                    and item.get("evidence_text") and item["evidence_text"] in chunk.content}
+        if len(sections) == 1:
+            meta["section"] = sections.pop()
 
 
 def bridge_definitions(client, candidates, chunks_by_id, intent):

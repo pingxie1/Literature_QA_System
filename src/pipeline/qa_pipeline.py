@@ -834,8 +834,9 @@ class QAPipeline:
             and not require_citation_intent
             and self.last_entity_resolve is not None
             and self.last_entity_resolve.strategy == "v2"
-            and self.last_entity_resolve.reason
-            in {"PROPOSES", "USES", "USES_DATASET", "EVALUATES_WITH", "APPLIED_TO"}
+            and self.last_entity_resolve.reason.partition(":")[0]
+            in {"PROPOSES", "USES", "USES_DATASET", "EVALUATES_WITH", "APPLIED_TO",
+                "CITES", "CITES_INBOUND", "AUTHORED_BY"}
         ):
             has_graph = any(
                 (getattr(x, "source_type", None) is not None and str(getattr(x.source_type, "value", x.source_type)) == "graph")
@@ -1028,7 +1029,8 @@ class QAPipeline:
             return []
         try:
             resolved = None
-            if getattr(self.graph_client, "dataset_id", "") in {"curated_v2", "curated_v3"}:
+            if (entity_strategy == "S0" and not require_citation_intent
+                    and getattr(self.graph_client, "dataset_id", "") in {"curated_v2", "curated_v3"}):
                 from src.retrieval.entity_strategy import relation_entities
                 resolved = relation_entities(search_query, self.entity_matcher, paper_id_for_entities)
             resolved = resolved or resolve_entities(
@@ -1065,6 +1067,9 @@ class QAPipeline:
             )
             self.last_entity_resolve = None
             return []
+        if resolved.strategy == "v2":
+            from src.retrieval.graph_search import restore_graph_sections
+            restore_graph_sections(rows, self.chunks_by_id)
         self.last_graph_degradation = None
         return rows
 

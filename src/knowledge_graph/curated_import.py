@@ -336,18 +336,42 @@ def summarize_bundle(bundle: CuratedBundle) -> dict[str, Any]:
     }
 
 
+class ProjectedEntity(Entity):
+    """仅供检索使用的冻结图谱索引，不修改落盘实体。"""
+
+    group_id: str
+    proposer: str | None = None
+
+
+def _proposers(bundle: CuratedBundle) -> dict[str, str]:
+    methods = {e.entity_id: e.canonical_name.casefold() for e in bundle.entities
+               if e.entity_type == "Method"}
+    owners: dict[str, set[str]] = {}
+    for r in bundle.relations:
+        name = methods.get(r.target_entity_id)
+        if name and r.relation_type == "PROPOSES" and r.source_entity_id == f"{r.paper_id}_PAPER":
+            owners.setdefault(name, set()).add(r.paper_id)
+    return {name: next(iter(pids)) for name, pids in owners.items() if len(pids) == 1}
+
+
 def to_matcher_entities(bundle: CuratedBundle) -> list[Entity]:
     """供 EntityMatcher 使用的传输层实体（保留 aliases / canonical_name）。"""
 
+    projected = bundle.dataset_id in {"curated_v2", "curated_v3"}
+    owners = _proposers(bundle) if projected else {}
+    model = ProjectedEntity if projected else Entity
     return [
-        Entity(
+        model(
+            **(dict(group_id=item.raw["global_id"],
+                    proposer=owners.get(item.canonical_name.casefold())
+                    if item.entity_type == "Method" else None) if projected else {}),
             entity_id=item.entity_id,
             entity_type=EntityType(item.entity_type),
             canonical_name=item.canonical_name,
             aliases=(list(dict.fromkeys([*item.aliases, item.raw["global_name"],
                                          *item.raw.get("global_aliases", []),
                                          *(["WebQSP"] if item.raw.get("variant") == "WebQSP" else [])]))
-                     if bundle.dataset_id in {"curated_v2", "curated_v3"} else list(item.aliases)),
+                     if projected else list(item.aliases)),
         )
         for item in bundle.entities
     ]

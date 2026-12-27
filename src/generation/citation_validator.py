@@ -307,6 +307,10 @@ _LIST_PREFIX = re.compile(
     r"^[ \t]*(?:[（(][1-9]\d?[）)]|[1-9]\d?(?:[、)）]|\.(?!\d)))", re.MULTILINE
 )
 _INTEGER_SET = re.compile(r"\\?\{\s*\d+(?:\s*[,，]\s*\d+)+\s*\\?\}")
+_TOP_SECTION_NUMBER = re.compile(
+    r"(?:第\s*|(?<![A-Za-z0-9.]))([1-9]\d?)\s*[节章]|"
+    r"(?<![A-Za-z0-9])(?:Section|Sec\.?)\s+([1-9]\d?)(?![A-Za-z0-9.])", re.I
+)
 _SECTION_NUMBER = re.compile(r"(?<![\d.])\d+(?:\.\d+)+(?![\d.])")
 
 _ZH_MAGNITUDE = re.compile(
@@ -501,6 +505,14 @@ def _mask_supported_notation(sentence: str, cited: Sequence[RetrievalResult]) ->
                 return " "
         return match.group()
 
+    def mask_top_section(match):
+        num = match.group(1) or match.group(2)
+        if any(re.match(rf"^{num}(?:\s|$)", str(item.metadata.get("section") or "").strip())
+               for item in cited):
+            return " "
+        return match.group()
+
+    sentence = _TOP_SECTION_NUMBER.sub(mask_top_section, sentence)
     return _SECTION_NUMBER.sub(mask_section, _INTEGER_SET.sub(mask_set, sentence))
 
 

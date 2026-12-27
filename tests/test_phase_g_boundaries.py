@@ -568,3 +568,19 @@ def test_exact_chinese_english_multiple_choice_equivalence(evidence_text, senten
     block = _evidence("P019:c0062", evidence_text)
     checked = _validate(sentence + " [vector:P019:c0062]。", [block.result_id], [block])
     assert (checked.details["answer"]["status"] == AnswerStatus.ANSWERED) == accepted
+
+
+@pytest.mark.parametrize("section,locator,accepted", [
+    ("4 Experiments", "第 4 节", True), ("4", "4 节", True),
+    ("4", "第4章", True), ("4", "4 章", True),
+    ("4 Experiments", "Section 4", True), ("4", "Sec. 4", True),
+    ("4 Experiments", "第 5 节", False), ("4 Experiments", "4.2 节", False),
+    ("4 Experiments", "使用了 4 个数据集", False), ("4.2 Datasets", "4 节", False),
+    ("14", "第4节", False), ("4", "14节", False), ("4", "1.4节", False),
+    ("4", "Section 4.2", False), ("4", "第4节使用了 4 个数据集", False),
+])
+def test_top_section_requires_exact_cited_metadata(section, locator, accepted):
+    block = _evidence("P001:c0068", "Experiments on datasets.")
+    block.metadata["section"] = section
+    checked = _validate(f"在其 {locator} 实验部分 [vector:P001:c0068]。", [block.result_id], [block])
+    assert (checked.details["answer"]["status"] == AnswerStatus.ANSWERED) == accepted

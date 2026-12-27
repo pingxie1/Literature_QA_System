@@ -3,9 +3,10 @@ import re
 from itertools import groupby, zip_longest
 
 from src.retrieval.entity_strategy import relation_intent
+from src.retrieval.query_expand import expand_query_for_retrieval
 from src.retrieval.entity_matcher import _name_in_text
 
-KINDS = ("PROPOSES", "USES", "USES_DATASET", "EVALUATES_WITH", "APPLIED_TO", "CITES", "DEFINED_AS")
+KINDS = ("PROPOSES", "USES", "USES_DATASET", "EVALUATES_WITH", "APPLIED_TO", "CITES", "CITES_INBOUND", "AUTHORED_BY", "DEFINED_AS")
 
 
 def _template(kind):
@@ -31,9 +32,18 @@ def _template(kind):
         f"MATCH ({anchor})-[:INSTANCE_OF {{dataset_id: $ds}}]->(g:KGGlobal {{dataset_id: $ds}}) ")
     constraint = "AND s.entity_id IN $ids " if kind == "CITES" else (
         f"AND (size($ids)=0 OR {anchor}.entity_id IN $ids OR g.global_id IN $groups) ")
+    source, target, edge = "", "", kind
+    if kind == "CITES_INBOUND":
+        # 当前冻结投影中 Paper 只有 group_id。兼容同时投影到 KGGlobal 的库。
+        source, target, edge = "Paper:", "Paper:", "CITES"
+        join = "OPTIONAL " + join + "WITH s,t,r,g "
+        constraint = "AND (t.entity_id IN $ids OR t.group_id IN $groups OR g.global_id IN $groups) "
+    elif kind == "AUTHORED_BY":
+        source, target, join = "Paper:", "Author:", ""
+        constraint = "AND (size($ids)=0 OR t.entity_id IN $ids OR toLower(t.canonical_name) IN $author_names) "
     return (
-        f"CYPHER 25 MATCH (s:KGInstance {{dataset_id: $ds}})-[r:{kind} {{dataset_id: $ds}}]->"
-        "(t:KGInstance {dataset_id: $ds}) " + join +
+        f"CYPHER 25 MATCH (s:{source}KGInstance {{dataset_id: $ds}})-[r:{edge} {{dataset_id: $ds}}]->"
+        f"(t:{target}KGInstance {{dataset_id: $ds}}) " + join +
         "WHERE ($pid IS NULL OR r.paper_id = $pid) " + constraint +
         "RETURN s.canonical_name AS source_name, t.canonical_name AS target_name, "
         "s.variant AS source_variant, t.variant AS variant, t.global_name AS global_name, "
@@ -98,8 +108,9 @@ def _shared_results(client, paper, kind, limit):
 
 def _mock_rows(client, kind, params):
     ids, groups = set(params["ids"]), set(params["groups"])
+    edge_type = "CITES" if kind == "CITES_INBOUND" else kind
     for edge in client.v2_edges.values():
-        if edge["relation_type"] != kind or (params["pid"] and params["pid"] != edge["paper_id"]):
+        if edge["relation_type"] != edge_type or (params["pid"] and params["pid"] != edge["paper_id"]):
             continue
         src, dst = (client.v2_nodes[edge[key]] for key in ("source_id", "target_id"))
         if kind == "DEFINED_AS":
@@ -109,9 +120,16 @@ def _mock_rows(client, kind, params):
                 yield dict(edge, source_name=src["canonical_name"], target_name=dst["canonical_name"])
                 continue
         anchor = src if kind in {"APPLIED_TO", "CITES", "DEFINED_AS"} else dst
-        if kind != "CITES" and not anchor["projected"]:
+        if kind == "CITES_INBOUND":
+            if (dst["entity_id"] not in ids and dst.get("group_id") not in groups
+                    and dst["projected"] not in groups):
+                continue
+        elif kind == "AUTHORED_BY":
+            if ids and dst["entity_id"] not in ids and dst["canonical_name"].lower() not in params["author_names"]:
+                continue
+        elif kind != "CITES" and not anchor["projected"]:
             continue
-        if ids and anchor["entity_id"] not in ids and anchor["projected"] not in groups:
+        elif ids and anchor["entity_id"] not in ids and anchor["projected"] not in groups:
             continue
         yield dict(edge, source_name=src["canonical_name"], target_name=dst["canonical_name"],
                    source_variant=src.get("variant"), variant=dst.get("variant"),
@@ -133,7 +151,21 @@ def search_v2(client, entities, query, limit):
     if len(papers) > 1:
         return []
     pid = papers[0][:4] if papers else None
-    if intent == "CITES":
+    groups, author_names = [], []
+    if intent == "CITES_INBOUND":
+        targets = [e for e in entities if e.entity_type.value == "Paper"]
+        if not targets:
+            return []
+        pid = None
+        ids = [e.entity_id for e in targets]
+        groups = sorted({e.group_id for e in targets if getattr(e, "group_id", None)})
+    elif intent == "AUTHORED_BY":
+        authors = [e for e in entities if e.entity_type.value == "Author"]
+        if not pid and not authors:
+            return []
+        ids = [e.entity_id for e in authors]
+        author_names = sorted({e.canonical_name.lower() for e in authors})
+    elif intent == "CITES":
         if not papers:
             return []
         ids = papers
@@ -153,8 +185,7 @@ def search_v2(client, entities, query, limit):
         if not pid and not concepts:
             return []
         ids = [e.entity_id for e in concepts]
-    groups = []
-    if concepts and intent != "CITES":
+    if concepts and intent not in {"CITES", "CITES_INBOUND", "AUTHORED_BY"}:
         # 父名称与公用别名可跨版本汇总。特定变体只匹配实际使用该变体的实例。
         params = dict(ds=client.dataset_id, ids=ids)
         if client.is_mock:
@@ -168,7 +199,18 @@ def search_v2(client, entities, query, limit):
         groups = sorted({m["projected"] for m in matched if m["projected"] and
                          (not m.get("variant") or _name_in_text([m["global_name"]], query.casefold())
                           and m["variant"].casefold() not in query.casefold())})
-    params = dict(ds=client.dataset_id, ids=ids, pid=pid, groups=groups, limit=limit)
+    # 对限定任务的数据集问句，只按同篇任务证据中的真实名称提权。
+    task_text = ""
+    if pid and intent == "USES_DATASET" and not ids:
+        expanded = expand_query_for_retrieval(query).casefold()
+        if expanded != query.casefold():
+            task_params = dict(ds=client.dataset_id, pid=pid, groups=[], ids=[], limit=limit * 3)
+            tasks = (_mock_rows(client, "APPLIED_TO", task_params) if client.is_mock
+                     else client.execute_query(TEMPLATES["APPLIED_TO"], task_params))
+            task_text = " ".join(t["evidence_text"] for t in tasks
+                                 if _name_in_text([t["target_name"]], expanded)).casefold()
+    params = dict(ds=client.dataset_id, ids=ids, pid=pid, groups=groups,
+                  author_names=author_names, limit=limit if pid and not task_text else limit * 3)
     kinds = [intent]
     if concepts and intent in {"USES", "PROPOSES"} and pid:
         kinds.append("USES" if intent == "PROPOSES" else "PROPOSES")
@@ -176,12 +218,19 @@ def search_v2(client, entities, query, limit):
     for kind in kinds:
         values = (_mock_rows(client, kind, params) if client.is_mock
                   else client.execute_query(TEMPLATES[kind], params))
+        if client.is_mock:
+            values = sorted(values, key=lambda r: (r["paper_id"], r["relation_id"]))[:params["limit"]]
         for row in values:
-            if kind != "CITES":
+            if kind not in {"CITES", "CITES_INBOUND"}:
                 row["evidence"] = row["evidence_text"]
                 row["target_name"] = display_name(row["target_name"], row.get("variant"), row["global_name"])
                 row["source_name"] = display_name(row["source_name"], row.get("source_variant"))
             rows.append(row)
+    if task_text:
+        rows.sort(key=lambda r: not _name_in_text([r["target_name"], r["global_name"]], task_text))
+    if pid is None and len(rows) > 1:
+        batches = [list(batch) for _, batch in groupby(rows, lambda r: r["paper_id"])]
+        rows = [row for turn in zip_longest(*batches) for row in turn if row]
     return rows[:limit]
 
 
