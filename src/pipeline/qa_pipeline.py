@@ -11,7 +11,7 @@ from types import MappingProxyType
 from dataclasses import dataclass
 
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from src.chunking.builder import build_chunks_with_parents
 from src.chunking.store import active_version, load_artifacts, page_sources
@@ -217,6 +217,7 @@ class QAPipeline:
         record_stages: bool = False,
         rerank: bool | None = None,
         bypass_cache: bool = False,
+        on_retrieved: Callable[[list[Matched], dict], None] | None = None,
     ) -> AnswerResult:
         """按模式检索、融合，再生成带引用校验的答案。
 
@@ -279,6 +280,7 @@ class QAPipeline:
                 prompt_version=prompt_version,
                 structured_prompt=structured_prompt,
                 bypass_cache=bypass_cache,
+                on_retrieved=on_retrieved,
                 retrieval_kwargs=retrieval_kwargs,
                 started=started,
             )
@@ -399,6 +401,7 @@ class QAPipeline:
         prompt_version: str = PROMPT_VERSION,
         structured_prompt: bool = False,
         bypass_cache: bool = False,
+        on_retrieved: Callable[[list[Matched], dict], None] | None = None,
         retrieval_kwargs: dict | None = None,
         started: float | None = None,
     ) -> AnswerResult:
@@ -424,6 +427,9 @@ class QAPipeline:
             rerank=rerank,
             **kwargs,
         )
+        if on_retrieved is not None:
+            # 回调不能改写后续生成和校验所用的证据。
+            on_retrieved([hit.model_copy(deep=True) for hit in evidence], dict(self.last_retrieve_timings))
         trace = self._base_answer_trace(
             question=question,
             mode=mode,
