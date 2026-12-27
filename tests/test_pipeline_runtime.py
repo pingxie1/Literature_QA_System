@@ -347,3 +347,52 @@ def test_old_answer_payload_without_runtime_still_parses():
     }
     parsed = AnswerResult.model_validate(legacy)
     assert parsed.runtime is None
+
+
+def test_shared_backbone_isolates_sessions_and_fallback(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from src.pipeline.qa_pipeline import build_shared_backbone, build_session_pipeline
+    from src.retrieval.reranker import FallbackReranker, TransientRerankError
+    from src.schemas.chunk import Chunk
+    from unittest.mock import Mock
+
+    chunks = [Chunk(chunk_id=pid + ":c0001", paper_id=pid, content="A passage on information retrieval. " * 4,
+                    block_type="paragraph", metadata={"indexable": True}) for pid in ("P001", "P002")]
+    monkeypatch.setattr("src.pipeline.qa_pipeline._load_or_build_chunks", lambda settings: (chunks, []))
+    settings = load_config()
+    settings.neo4j.uri = "mock://sessions"
+    settings.embedding.provider = "hash"
+    settings.retrieval.definition_channel.enabled = False
+    settings.retrieval.rerank.enabled = True
+
+    def score(q, texts):
+        if "offline" in q:
+            raise TransientRerankError("网络中断")
+        return [0.9] * len(texts)
+
+    primary, local = Mock(), Mock()
+    primary.score.side_effect = score
+    local.score.side_effect = lambda q, texts: [0.2] * len(texts)
+    rr = FallbackReranker(primary, lambda: local)
+    shared = build_shared_backbone(settings, reranker=rr)
+    a, b = [build_session_pipeline(shared, llm=_EchoLLM()) for _ in range(2)]
+    assert a.vector_searcher.store is b.vector_searcher.store
+    assert a.bm25_searcher is b.bm25_searcher
+    assert a.settings is not b.settings and a.graph_client is not b.graph_client
+    assert a.llm_channel is not b.llm_channel and a.cache is not b.cache
+    with ThreadPoolExecutor(2) as pool:
+        x = pool.submit(a.answer_question, "offline retrieval", "vector", 1, "P001")
+        y = pool.submit(b.answer_question, "online retrieval", "hybrid", 1, "P002")
+    assert x.result().runtime.degraded and "本地" in x.result().runtime.failure_reason
+    assert a.last_answer_trace["rerank_degradation"] == a.last_rerank_degradation
+    assert not y.result().runtime.degraded and not b.last_rerank_degradation
+    assert a.last_answer_trace["retrieval_params"]["paper_id"] == "P001"
+    assert b.last_answer_trace["retrieval_params"]["paper_id"] == "P002"
+    assert a.last_retrieve_timings is not b.last_retrieve_timings
+    assert a.vector_searcher.last_timings is not b.vector_searcher.last_timings
+    assert a.last_quota_decision is not b.last_quota_decision
+    a.answer_question("recovered", "vector", 1, "P001")
+    assert not a.last_rerank_degradation
+    a.close()
+    assert b.graph_client.connected
+    b.close()

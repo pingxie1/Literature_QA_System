@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import threading
 from typing import Any
 
 from src.embedding.base import BaseEmbedding
@@ -36,6 +37,7 @@ class BGEM3Embedding(BaseEmbedding):
         self.max_length = max_length
         self.dimension = BGE_M3_DIMENSION
         self._model: Any = None
+        self._lock = threading.Lock()
 
     def load_model(self) -> None:
         if not self.model_path:
@@ -58,17 +60,18 @@ class BGEM3Embedding(BaseEmbedding):
     def encode(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             return []
-        if self._model is None:
-            self.load_model()
-        assert self._model is not None
-        output = self._model.encode(
-            list(texts),
-            batch_size=self.batch_size,
-            max_length=self.max_length,
-            return_dense=True,
-            return_sparse=False,
-            return_colbert_vecs=False,
-        )
+        with self._lock:
+            if self._model is None:
+                self.load_model()
+            assert self._model is not None
+            output = self._model.encode(
+                list(texts),
+                batch_size=self.batch_size,
+                max_length=self.max_length,
+                return_dense=True,
+                return_sparse=False,
+                return_colbert_vecs=False,
+            )
         dense = output.get("dense_vecs") if isinstance(output, dict) else output
         if dense is None:
             raise DependencyError("BGE-M3 没有返回 dense_vecs。")

@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -89,6 +90,9 @@ class CacheEntry(BaseModel):
     created_at: str = ""
 
 
+_FILE_LOCK = threading.RLock()
+
+
 class LLMResponseCache:
     """JSON 文件缓存。单文件、可读、可删，够本科项目用，不引入外部服务。"""
 
@@ -131,26 +135,31 @@ class LLMResponseCache:
 
         if not self.enabled or not text.strip():
             return False
-        self._load()
-        for old_key in superseded_keys:
-            self._entries.pop(old_key, None)
-        self._entries[key] = CacheEntry(
-            text=text,
-            model_name=model_name,
-            prompt_version=prompt_version,
-            temperature=temperature,
-            max_tokens=max_tokens,
-            prompt_sha256=prompt_sha256,
-            created_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        )
-        self._evict()
-        self._flush()
-        return True
+        # 同一进程各会话独立持有缓存实例，写前合并最新落盘内容。
+        with _FILE_LOCK:
+            self._loaded = False
+            self._entries = {}
+            self._load()
+            for old_key in superseded_keys:
+                self._entries.pop(old_key, None)
+            self._entries[key] = CacheEntry(
+                text=text,
+                model_name=model_name,
+                prompt_version=prompt_version,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                prompt_sha256=prompt_sha256,
+                created_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            )
+            self._evict()
+            self._flush()
+            return True
 
     def clear(self) -> None:
-        self._entries = {}
-        self._loaded = True
-        self._flush()
+        with _FILE_LOCK:
+            self._entries = {}
+            self._loaded = True
+            self._flush()
 
     def __len__(self) -> int:
         return len(self._load())

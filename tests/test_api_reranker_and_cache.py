@@ -308,3 +308,98 @@ def test_load_config_rejects_invalid_rerank_provider(tmp_path, monkeypatch):
     monkeypatch.setenv("RERANK_PROVIDER", "bogus")
     with pytest.raises(ConfigError, match="provider"):
         load_config(config_path=cfg, env_path=tmp_path / "missing.env")
+
+
+@pytest.mark.parametrize("failure,allowed", [
+    ("timeout", True), ("offline", True), (408, True), (429, True), (503, True),
+    (400, False), (401, False), (403, False), (404, False),
+])
+def test_transient_only_lazy_fallback(failure, allowed):
+    from urllib.error import HTTPError, URLError
+    from unittest.mock import Mock
+    from src.retrieval.reranker import FallbackReranker
+
+    def offline(*args, **kwargs):
+        if failure == "timeout":
+            raise TimeoutError
+        if failure == "offline":
+            raise URLError("offline")
+        raise HTTPError("https://example.invalid", failure, "unavailable", {}, None)
+
+    api = ApiReranker(api_key="fixture", base_url="https://example.invalid", model_name="test",
+                      max_retries=0, urlopen_fn=offline)
+    factory = Mock(return_value=_CountingReranker())
+    wrapped = FallbackReranker(api, factory)
+    with pytest.raises(RetrievalError):
+        api.score("x", ["a"])
+    if allowed:
+        assert wrapped.score("x", ["a"]) == wrapped.score("x", ["a"])
+        factory.assert_called_once()
+        assert "本地" in wrapped.last_fallback_reason
+    else:
+        with pytest.raises(RetrievalError):
+            wrapped.score("x", ["a"])
+        factory.assert_not_called()
+        assert wrapped.last_fallback_reason is None
+
+
+@pytest.mark.parametrize("k,expected", [(1, 1), (2, 2), (4, 3), (None, 3)])
+@pytest.mark.parametrize("fallback", [True, False])
+def test_local_cpu_fast_prefix_and_graph_slots(k, expected, fallback):
+    from unittest.mock import Mock
+    from src.retrieval.reranker import BgeReranker, FallbackReranker, TransientRerankError
+
+    local = BgeReranker(None)
+    local.score = Mock(side_effect=lambda q, texts: list(range(len(texts))))
+    rr = local
+    if fallback:
+        primary = Mock()
+        primary.score.side_effect = TransientRerankError("offline")
+        rr = FallbackReranker(primary, lambda: local)
+    items = [RetrievalResult(result_id=str(i), source_type="vector" if i else "graph",
+                             content=str(i), score=1, paper_id="P001", chunk_id=str(i) if i else None)
+             for i in (1, 0, 2, 3)]
+    ranked = rerank_results("q", items, rr, local_fast_candidate_k=k)
+    assert len(local.score.call_args.args[1]) == expected
+    assert ranked[1] is items[1]
+    texts = [x for x in ranked if x.chunk_id]
+    assert [x.chunk_id for x in texts] == list("123"[:expected][::-1] + "123"[expected:])
+    assert all("rerank_score" not in x.metadata for x in texts[expected:])
+    if fallback:
+        assert len(primary.score.call_args.args[1]) == 3
+    local._model = Mock(target_devices=["cuda:0"])
+    rerank_results("q", items, rr, local_fast_candidate_k=1)
+    assert len(local.score.call_args.args[1]) == 3
+
+
+def test_fallback_config_and_cache_separation(monkeypatch, tmp_path):
+    from src.retrieval.reranker import BgeReranker, FallbackReranker
+    from src.retrieval.rerank_cache import pair_cache_key
+    from src.exceptions import ConfigError
+
+    monkeypatch.setenv("RERANK_FALLBACK_TO_LOCAL", "true")
+    monkeypatch.setenv("RERANK_LOCAL_FAST_CANDIDATE_K", "15")
+    cfg = load_config().retrieval.rerank
+    assert cfg.fallback_to_local and cfg.local_fast_candidate_k == 15
+    monkeypatch.setenv("RERANK_LOCAL_FAST_CANDIDATE_K", "0")
+    with pytest.raises(ConfigError):
+        load_config()
+    assert not RerankConfig().fallback_to_local
+    cfg = RerankConfig(provider="api", model_path="offline", model_name="test", api_key="fixture",
+                       base_url="https://example.invalid", max_retries=0,
+                       cache_path=str(tmp_path / "scores.json"), fallback_to_local=True)
+    rr = build_reranker(cfg)
+    assert isinstance(rr, FallbackReranker)
+    monkeypatch.setattr(BgeReranker, "load_model", lambda self: None)
+    monkeypatch.setattr(BgeReranker, "score", lambda *args: [0.1])
+    def fail(*args, **kwargs):
+        raise TimeoutError
+    rr.primary.inner._urlopen = fail
+    assert rr.score("q", ["a"]) == [0.1]
+    assert len(rr.primary.cache) == 0
+    rr.primary.inner.score = lambda *args: [0.9]
+    assert rr.score("q", ["a"]) == [0.9] and rr.last_fallback_reason is None
+    keys = {pair_cache_key("q", "a", model_id="m", tokenizer_id=None, max_length=512,
+                           precision=p, backend=b, normalize=True)
+            for p in ("fp32", "int8") for b in ("api", "flagembedding")}
+    assert len(keys) == 4

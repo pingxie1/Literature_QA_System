@@ -122,6 +122,8 @@ class RerankConfig(BaseModel):
     max_retries: int = 2
     retry_base_delay: float = 1.0
     candidate_k: int = 30
+    fallback_to_local: bool = False
+    local_fast_candidate_k: int | None = Field(default=None, gt=0)
     max_length: int = 512
     batch_size: int = 8
     #: 持久化重排分数缓存（键含 query + candidate_text + 模型/精度/后端/端点摘要）
@@ -353,6 +355,14 @@ def load_config(config_path: Path | None = None, env_path: Path | None = None) -
             settings.retrieval.rerank.timeout_seconds = float(rerank_timeout)
         except ValueError as exc:
             raise ConfigError("RERANK_TIMEOUT_SECONDS 必须是数字") from exc
+    fallback = _env_bool("RERANK_FALLBACK_TO_LOCAL")
+    if fallback is not None:
+        settings.retrieval.rerank.fallback_to_local = fallback
+    if fast := _env("RERANK_LOCAL_FAST_CANDIDATE_K"):
+        try:
+            settings.retrieval.rerank.local_fast_candidate_k = int(fast)
+        except ValueError as exc:
+            raise ConfigError("RERANK_LOCAL_FAST_CANDIDATE_K 必须是正整数") from exc
     rerank_cache_enabled = _env_bool("RERANK_CACHE_ENABLED")
     if rerank_cache_enabled is not None:
         settings.retrieval.rerank.cache_enabled = rerank_cache_enabled
@@ -420,6 +430,8 @@ def _validate_ranges(settings: Settings) -> None:
     rerank = settings.retrieval.rerank
     if rerank.provider not in {"local", "api"}:
         raise ConfigError("retrieval.rerank.provider 只能是 local 或 api")
+    if rerank.local_fast_candidate_k is not None and rerank.local_fast_candidate_k <= 0:
+        raise ConfigError("RERANK_LOCAL_FAST_CANDIDATE_K 必须是正整数")
     if rerank.candidate_k <= 0:
         raise ConfigError("retrieval.rerank.candidate_k 必须大于 0")
     if not rerank.timeout_seconds > 0:

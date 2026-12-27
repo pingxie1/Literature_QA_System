@@ -6,6 +6,8 @@ import hashlib
 import json
 import math
 import socket
+import threading
+from contextvars import ContextVar
 import time
 from abc import ABC, abstractmethod
 from pathlib import Path
@@ -27,6 +29,10 @@ class BaseReranker(ABC):
         """返回与 texts 等长的重排分数。"""
 
 
+class TransientRerankError(RetrievalError):
+    """重试耗尽的瞬时故障，消息仅由适配器生成。"""
+
+
 class BgeReranker(BaseReranker):
     """本地 bge-reranker-v2-m3；FlagEmbedding 延迟导入。"""
 
@@ -41,6 +47,14 @@ class BgeReranker(BaseReranker):
         self.max_length = max_length
         self.batch_size = batch_size
         self._model: Any = None
+        self._lock = threading.Lock()
+
+    @property
+    def is_cpu(self) -> bool:
+        devices = getattr(self._model, "target_devices", None) or ["cpu"]
+        if isinstance(devices, str):
+            devices = [devices]
+        return all(str(d).startswith("cpu") for d in devices)
 
     def load_model(self) -> None:
         if not self.model_path:
@@ -59,15 +73,16 @@ class BgeReranker(BaseReranker):
     def score(self, query: str, texts: list[str]) -> list[float]:
         if not texts:
             return []
-        if self._model is None:
-            self.load_model()
-        assert self._model is not None
-        raw = self._model.compute_score(
-            [[query, text] for text in texts],
-            normalize=True,
-            max_length=self.max_length,
-            batch_size=self.batch_size,
-        )
+        with self._lock:
+            if self._model is None:
+                self.load_model()
+            assert self._model is not None
+            raw = self._model.compute_score(
+                [[query, text] for text in texts],
+                normalize=True,
+                max_length=self.max_length,
+                batch_size=self.batch_size,
+            )
         scalar = _score_to_float(raw)
         if scalar is not None:
             scores = [scalar]
@@ -167,7 +182,15 @@ class ApiReranker(BaseReranker):
         self.max_documents = max_documents
         self._sleep = sleep_fn
         self._urlopen = urlopen_fn
-        self.last_http_status: int | None = None
+        self._status = ContextVar("rerank_http_status", default=None)
+
+    @property
+    def last_http_status(self):
+        return self._status.get()
+
+    @last_http_status.setter
+    def last_http_status(self, value):
+        self._status.set(value)
 
     @property
     def endpoint_url(self) -> str:
@@ -230,31 +253,31 @@ class ApiReranker(BaseReranker):
                 if exc.code in (401, 403):
                     raise RetrievalError(f"云端重排认证失败（HTTP {exc.code}）。") from None
                 if exc.code == 429:
-                    last_exc = RetrievalError("云端重排触发限流（HTTP 429）。")
+                    last_exc = TransientRerankError("云端重排触发限流（HTTP 429）。")
                     retryable = True
                 elif exc.code == 408:
-                    last_exc = RetrievalError("云端重排请求超时（HTTP 408）。")
+                    last_exc = TransientRerankError("云端重排请求超时（HTTP 408）。")
                     retryable = True
-                elif exc.code >= 500:
-                    last_exc = RetrievalError(f"云端重排服务端异常（HTTP {exc.code}）。")
+                elif 500 <= exc.code < 600:
+                    last_exc = TransientRerankError(f"云端重排服务端异常（HTTP {exc.code}）。")
                     retryable = True
                 else:
                     raise RetrievalError(f"云端重排拒绝了请求（HTTP {exc.code}）。") from None
             except (socket.timeout, TimeoutError):
-                last_exc = RetrievalError(
+                last_exc = TransientRerankError(
                     f"云端重排请求超时（>{self.timeout_seconds:g}s）。"
                 )
                 retryable = True
             except error.URLError as exc:
                 if isinstance(getattr(exc, "reason", None), (socket.timeout, TimeoutError)):
-                    last_exc = RetrievalError(
+                    last_exc = TransientRerankError(
                         f"云端重排请求超时（>{self.timeout_seconds:g}s）。"
                     )
                 else:
-                    last_exc = RetrievalError("云端重排网络不可达。")
+                    last_exc = TransientRerankError("云端重排网络不可达。")
                 retryable = True
             except OSError:
-                last_exc = RetrievalError("云端重排连接中断。")
+                last_exc = TransientRerankError("云端重排连接中断。")
                 retryable = True
 
             if retryable and attempt + 1 < attempts:
@@ -278,6 +301,43 @@ class ApiReranker(BaseReranker):
         for start in range(0, len(texts), limit):
             out.extend(self._score_batch(query, texts[start : start + limit]))
         return out
+
+
+def _local_limit(reranker, k):
+    inner = getattr(reranker, "inner", reranker)
+    if isinstance(inner, BgeReranker) and inner.is_cpu:
+        return k
+    return None
+
+
+class FallbackReranker(BaseReranker):
+    """先查主后端（含其缓存），整个请求失败才单独走本地后端。"""
+
+    def __init__(self, primary: BaseReranker, fallback_factory: Callable[[], BaseReranker]):
+        self.primary = primary
+        self._factory = fallback_factory
+        self._fallback = None
+        self._lock = threading.Lock()
+        self._reason = ContextVar("rerank_fallback", default=None)
+
+    @property
+    def last_fallback_reason(self) -> str | None:
+        return self._reason.get()
+
+    def score(self, query: str, texts: list[str]) -> list[float]:
+        return self.score_candidates(query, texts, None)
+
+    def score_candidates(self, query, texts, local_fast_candidate_k):
+        self._reason.set(None)
+        try:
+            return self.primary.score(query, texts)
+        except TransientRerankError as exc:
+            self._reason.set(f"{exc} 已切换至本地重排。")
+        with self._lock:
+            if self._fallback is None:
+                self._fallback = self._factory()
+        limit = _local_limit(self._fallback, local_fast_candidate_k)
+        return self._fallback.score(query, texts[:limit])
 
 
 def build_reranker(
@@ -332,8 +392,20 @@ def build_reranker(
     else:
         raise DependencyError(f"不支持的重排后端: {provider}（仅支持 local 或 api）。")
 
-    if not rerank_cfg.cache_enabled:
-        return inner
+    if rerank_cfg.cache_enabled:
+        inner = _with_cache(inner, rerank_cfg, project_root, cache_meta)
+    if provider == "api" and rerank_cfg.fallback_to_local:
+        local_cfg = rerank_cfg.model_copy(deep=True)
+        local_cfg.provider = "local"
+        local_cfg.fallback_to_local = False
+        # 分开写文件，避免不同缓存实例互相覆盖。
+        path = Path(local_cfg.cache_path)
+        local_cfg.cache_path = str(path.with_name(path.stem + ".local" + path.suffix))
+        return FallbackReranker(inner, lambda: build_reranker(local_cfg, project_root=project_root))
+    return inner
+
+
+def _with_cache(inner, rerank_cfg, project_root, cache_meta):
 
     from src.retrieval.rerank_cache import CachingReranker, RerankScoreCache
 
@@ -379,6 +451,8 @@ def rerank_results(
     query: str,
     results: list[RetrievalResult],
     reranker: BaseReranker,
+    *,
+    local_fast_candidate_k: int | None = None,
 ) -> list[RetrievalResult]:
     """只重排有 chunk_id 的子块；无 chunk_id 的图谱命中保持原位置与顺序。
 
@@ -389,8 +463,15 @@ def rerank_results(
     slots = [index for index, item in enumerate(results) if item.chunk_id]
     if not slots:
         return list(results)
+    if local_fast_candidate_k is not None and local_fast_candidate_k <= 0:
+        raise ValueError("local_fast_candidate_k 必须是正整数")
+    slots = slots[:_local_limit(reranker, local_fast_candidate_k)]
     chunk_items = [results[index] for index in slots]
-    scores = reranker.score(query, [render_rerank_text(item) for item in chunk_items])
+    texts = [render_rerank_text(item) for item in chunk_items]
+    if isinstance(reranker, FallbackReranker):
+        scores = reranker.score_candidates(query, texts, local_fast_candidate_k)
+    else:
+        scores = reranker.score(query, texts)
     ranked = sorted(
         zip(scores, range(len(chunk_items)), chunk_items),
         key=lambda entry: (-entry[0], entry[1]),

@@ -5,8 +5,11 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import tempfile
+from zipfile import BadZipFile
 from abc import ABC, abstractmethod
 from pathlib import Path
+from typing import Sequence
 
 from src.chunking.pages import page_metadata
 from src.schemas.chunk import Chunk
@@ -38,21 +41,44 @@ class BaseVectorStore(ABC):
         """删除一篇文献的全部向量。返回删除条数。"""
 
 
+def snapshot_paths(path: Path) -> tuple[Path, Path, Path]:
+    stem = path.name.removesuffix(".json").removesuffix(".meta").removesuffix(".npz").removesuffix(".vectors")
+    return (path.with_name(stem + ".json"), path.with_name(stem + ".meta.json"),
+            path.with_name(stem + ".vectors.npz"))
+
+
+def index_exists(path: Path) -> bool:
+    legacy, meta, vectors = snapshot_paths(path)
+    return legacy.is_file() or (meta.is_file() and vectors.is_file())
+
+
 class InMemoryVectorStore(BaseVectorStore):
-    """进程内向量库。可选择把快照写到 JSON，便于测试持久化接口。"""
+    """自动优先读取 v3 二进制快照，兼容旧 JSON 及无持久化的内存模式。"""
 
     def __init__(
         self,
         persist_path: Path | None = None,
         *,
         manifest: dict | None = None,
+        format: str | None = None,
     ) -> None:
+        if format not in {None, "npz", "json"}:
+            raise ValueError("不支持的向量索引格式")
+        self.format = format or ("npz" if persist_path and persist_path.suffix == ".npz" else "json")
         self.persist_path = persist_path
         self.manifest = dict(manifest) if manifest is not None else None
-        self._items: dict[str, tuple[Chunk, list[float]]] = {}
+        self._items: dict[str, tuple[Chunk, Sequence[float]]] = {}
         self._cache: dict | None = None
-        if persist_path is not None and persist_path.is_file():
-            self._load(persist_path)
+        if persist_path is not None:
+            legacy, meta, vectors = snapshot_paths(persist_path)
+            if format != "json" and meta.is_file() and vectors.is_file():
+                self._load(legacy)
+            elif persist_path.is_file() and persist_path.suffix != ".npz":
+                self._load(persist_path, prefer_binary=False)
+            elif legacy.is_file() and persist_path.suffix == ".npz":
+                self._load(legacy, prefer_binary=False)
+            elif meta.exists() or vectors.exists():
+                raise ValueError("二进制向量索引文件不完整")
 
     def __len__(self) -> int:
         return len(self._items)
@@ -136,7 +162,7 @@ class InMemoryVectorStore(BaseVectorStore):
         if self._cache is not None:
             return self._cache
         chunks: list[Chunk] = []
-        vectors: list[list[float]] = []
+        vectors: list[Sequence[float]] = []
         for chunk, vector in self._items.values():
             chunks.append(chunk)
             vectors.append(vector)
@@ -154,7 +180,9 @@ class InMemoryVectorStore(BaseVectorStore):
             return None
         dim = next(iter(dims))
         if _np is not None:
-            matrix = _np.asarray(vectors, dtype=_np.float64)
+            # 旧 JSON 与内存接口保留原双精度余弦契约，v3 全程单精度。
+            dtype = _np.float32 if self.format == "npz" else _np.float64
+            matrix = _np.asarray(vectors, dtype=dtype)
             norms = _np.sqrt(_np.einsum("ij,ij->i", matrix, matrix))
             self._cache = {
                 "chunks": chunks,
@@ -182,14 +210,14 @@ class InMemoryVectorStore(BaseVectorStore):
     ) -> list[float] | object:
         matrix = cache["matrix"]
         if matrix is not None:
-            query = _np.asarray(query_vector, dtype=_np.float64)
+            query = _np.asarray(query_vector, dtype=matrix.dtype)
             query_norm = float(_np.sqrt(_np.dot(query, query)))
             norms = cache["norms"] if matched_indices is None else cache["norms"][matched_indices]
             rows = matrix if matched_indices is None else matrix[matched_indices]
             if matched_indices is None and len(cache["chunks"]) == 0:
                 return []
             if query_norm == 0.0:
-                return _np.zeros(rows.shape[0], dtype=_np.float64)
+                return _np.zeros(rows.shape[0], dtype=matrix.dtype)
             dots = rows @ query
             denominator = norms * query_norm
             return _np.divide(
@@ -227,22 +255,97 @@ class InMemoryVectorStore(BaseVectorStore):
         self._dump()
         return len(keys)
 
+    def save(self, path: Path, format: str) -> None:
+        if format not in {"npz", "json"}:
+            raise ValueError("不支持的向量索引格式")
+        if format != self.format:
+            self._invalidate_cache()
+        self.persist_path, self.format = path, format
+        self._dump()
+
+    def _dump_npz(self, path: Path) -> None:
+        if _np is None:
+            raise RuntimeError("二进制向量索引需要 numpy")
+        _, meta, vectors = snapshot_paths(path)
+        cache = self._build_cache()
+        if cache is None:
+            raise ValueError("向量维度必须一致")
+        matrix = cache["matrix"] if len(self) else _np.empty((0, 0), dtype=_np.float32)
+        matrix = matrix.astype(_np.float32, copy=False)
+        if not _np.isfinite(matrix).all():
+            raise ValueError("向量包含非有限数值")
+        with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+            data = Path(tmp) / vectors.name
+            info = Path(tmp) / meta.name
+            norms = _np.sqrt(_np.einsum("ij,ij->i", matrix, matrix))
+            _np.savez_compressed(data, vectors=matrix, norms=norms)
+            payload = dict(format="literature-qa-vector-index", version=3, manifest=self.manifest,
+                           vectors_sha256=hashlib.sha256(data.read_bytes()).hexdigest(),
+                           chunks=[c.model_dump(mode="json") for c in cache["chunks"]])
+            info.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf8")
+            data.replace(vectors)
+            info.replace(meta)
+
     def _dump(self) -> None:
         if self.persist_path is None:
             return
         self.persist_path.parent.mkdir(parents=True, exist_ok=True)
+        if self.format == "npz":
+            self._dump_npz(self.persist_path)
+            return
         payload = {
             "format": "literature-qa-vector-index",
             "version": 2,
             "manifest": self.manifest,
             "entries": [
-                {"chunk": chunk.model_dump(mode="json"), "vector": vector}
+                {"chunk": chunk.model_dump(mode="json"), "vector": [float(x) for x in vector]}
                 for chunk, vector in self._items.values()
             ],
         }
-        self.persist_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        with tempfile.TemporaryDirectory(dir=self.persist_path.parent) as tmp:
+            data = Path(tmp) / self.persist_path.name
+            data.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf8")
+            data.replace(self.persist_path)
+        # 显式刷新 JSON 时同步已有副本，防止自动加载过期的二进制索引。
+        _, meta, vectors = snapshot_paths(self.persist_path)
+        if meta.is_file() and vectors.is_file():
+            self._dump_npz(self.persist_path)
 
-    def _load(self, path: Path) -> None:
+    def _load_npz(self, meta: Path, vectors: Path) -> None:
+        if _np is None:
+            raise RuntimeError("二进制向量索引需要 numpy")
+        payload = json.loads(meta.read_bytes())
+        if (not isinstance(payload, dict) or payload.get("version") != 3
+                or payload.get("format") != "literature-qa-vector-index"
+                or not isinstance(payload.get("chunks"), list)):
+            raise ValueError("二进制向量索引元数据损坏")
+        with vectors.open("rb") as stream:
+            if payload.get("vectors_sha256") and hashlib.file_digest(stream, "sha256").hexdigest() != payload["vectors_sha256"]:
+                raise ValueError("向量快照与元数据不匹配")
+            stream.seek(0)
+            try:
+                with _np.load(stream, allow_pickle=False) as data:
+                    matrix, norms = data["vectors"], data["norms"]
+            except (BadZipFile, KeyError, EOFError, OSError) as exc:
+                raise ValueError("二进制向量索引损坏") from exc
+        chunks = [Chunk.model_validate(c) for c in payload["chunks"]]
+        if (matrix.dtype != _np.float32 or norms.dtype != _np.float32
+                or matrix.ndim != 2 or matrix.shape[0] != len(chunks) or norms.shape != (len(chunks),)
+                or len({c.chunk_id for c in chunks}) != len(chunks)
+                or not _np.isfinite(matrix).all() or not _np.isfinite(norms).all()
+                or not _np.allclose(norms, _np.linalg.norm(matrix, axis=1), rtol=1e-5)):
+            raise ValueError("向量矩阵、模长或块编号无效")
+        self.manifest = payload.get("manifest")
+        self.format = "npz"
+        matrix.flags.writeable = norms.flags.writeable = False
+        self._items = {c.chunk_id: (c, row) for c, row in zip(chunks, matrix)}
+        self._cache = dict(chunks=chunks, dim=matrix.shape[1], matrix=matrix, vectors=None, norms=norms)
+
+    def _load(self, path: Path, *, prefer_binary: bool = True) -> None:
+        _, meta, vectors = snapshot_paths(path)
+        if prefer_binary and meta.is_file() and vectors.is_file():
+            self._load_npz(meta, vectors)
+            return
         payload = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(payload, list):
             # v1 快照（无 manifest）仍可加载，但运行时不会把它当作正式索引复用。
