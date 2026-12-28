@@ -7,16 +7,18 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import MappingProxyType
+from dataclasses import dataclass
 
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from src.chunking.builder import build_chunks_with_parents
 from src.chunking.store import active_version, load_artifacts, page_sources
 from src.config.settings import Settings, load_config, validate_thinking
 from src.corpus.loader import load_corpus
 from src.embedding.factory import build_embedder
-from src.embedding.vector_store import InMemoryVectorStore, build_index_manifest
+from src.embedding.vector_store import InMemoryVectorStore, build_index_manifest, index_exists
 from src.exceptions import CorpusNotReadyError, DependencyError, GraphQueryError
 from src.fusion.deduplicator import deduplicate_results
 from src.fusion.rank_fusion import rrf_fusion
@@ -35,7 +37,9 @@ from src.knowledge_graph.curated_import import (
     DEFAULT_DATASET_ID,
     EXPECTED_ENTITY_COUNT,
     EXPECTED_RELATION_COUNT,
+    is_projected_dataset,
     load_curated_bundle,
+    supports_defined_as,
     to_matcher_entities,
 )
 from src.knowledge_graph.graph_builder import build_graph
@@ -58,7 +62,7 @@ from src.retrieval.graph_quota import (
 from src.retrieval.graph_search import graph_search
 from src.retrieval.index_text import filter_indexable, render_index_text
 from src.retrieval.parent import expand_to_parents, parent_index
-from src.retrieval.reranker import BaseReranker, BgeReranker, build_reranker, rerank_results
+from src.retrieval.reranker import BaseReranker, FallbackReranker, build_reranker, rerank_results
 from src.retrieval.vector_search import VectorSearcher, vector_search
 from src.schemas.answer import AnswerResult, AnswerStatus
 from src.schemas.chunk import Chunk
@@ -156,7 +160,7 @@ class QAPipeline:
         self.graph_client = graph_client
         self.llm = llm
         #: ``chunk_id -> 父块``。为空时所有命中 ``parent=None``，行为回到旧版。
-        self.parents = dict(parents or {})
+        self.parents = parents if parents is not None else {}
         self.llm_channel = llm_channel or LLMChannel(
             llm,
             model_name=settings.llm.model_name,
@@ -189,6 +193,7 @@ class QAPipeline:
         self.last_retrieve_timings: dict[str, float] = {}
         #: 最近一次 hybrid_kg 因图谱不可用而降级的原因；未降级时为 None
         self.last_graph_degradation: str | None = None
+        self.last_rerank_degradation: str | None = None
         self.last_entity_resolve = None
         self.last_quota_decision = None
         self.last_graph_hops_config = None
@@ -214,6 +219,7 @@ class QAPipeline:
         record_stages: bool = False,
         rerank: bool | None = None,
         bypass_cache: bool = False,
+        on_retrieved: Callable[[list[Matched], dict], None] | None = None,
     ) -> AnswerResult:
         """按模式检索、融合，再生成带引用校验的答案。
 
@@ -276,11 +282,12 @@ class QAPipeline:
                 prompt_version=prompt_version,
                 structured_prompt=structured_prompt,
                 bypass_cache=bypass_cache,
+                on_retrieved=on_retrieved,
                 retrieval_kwargs=retrieval_kwargs,
                 started=started,
             )
         except Exception as exc:  # noqa: BLE001 — 对外返回可展示的失败，不抛出栈
-            logger.exception("问答流程失败")
+            logger.error("问答流程失败：%s", type(exc).__name__)
             # 兜底异常同样要脱敏：它可能来自第三方库，消息里带什么都不确定
             reason = scrub(str(exc)) or type(exc).__name__
             trace = self._base_answer_trace(
@@ -378,6 +385,7 @@ class QAPipeline:
             "definition_decision": (self.last_definition_decision.model_dump(mode="json")
                                     if self.last_definition_decision else None),
             "graph_degradation": self.last_graph_degradation,
+            "rerank_degradation": self.last_rerank_degradation,
             "retrieve_timings": dict(self.last_retrieve_timings or {}),
             "elapsed_seconds": round(time.perf_counter() - started, 4),
         }
@@ -395,6 +403,7 @@ class QAPipeline:
         prompt_version: str = PROMPT_VERSION,
         structured_prompt: bool = False,
         bypass_cache: bool = False,
+        on_retrieved: Callable[[list[Matched], dict], None] | None = None,
         retrieval_kwargs: dict | None = None,
         started: float | None = None,
     ) -> AnswerResult:
@@ -420,6 +429,9 @@ class QAPipeline:
             rerank=rerank,
             **kwargs,
         )
+        if on_retrieved is not None:
+            # 回调不能改写后续生成和校验所用的证据。
+            on_retrieved([hit.model_copy(deep=True) for hit in evidence], dict(self.last_retrieve_timings))
         trace = self._base_answer_trace(
             question=question,
             mode=mode,
@@ -667,6 +679,7 @@ class QAPipeline:
         self.last_quota_decision = None
         self.last_definition_decision = None
         self.last_graph_degradation = None
+        self.last_rerank_degradation = None
         self.last_retrieval_stages = None
         self.last_candidate_depth = None
         self.last_graph_use_k = None
@@ -686,7 +699,7 @@ class QAPipeline:
                   if use_def else DefinitionIntentResult("none", reason="disabled"))
         via_graph = (use_def and slots > 0 and mode == "hybrid_kg" and cfg.use_kg_defined_as
                      and intent.intent in {"component_identity", "term_definition"}
-                     and getattr(self.graph_client, "dataset_id", "") == "curated_v3")
+                     and supports_defined_as(getattr(self.graph_client, "dataset_id", None)))
         rerank_cfg = self.settings.retrieval.rerank
         rerank_enabled = rerank_cfg.enabled if rerank is None else bool(rerank)
         if rerank_enabled and self.reranker is None:
@@ -746,7 +759,7 @@ class QAPipeline:
             if mode == "hybrid_kg" and not via_graph:
                 t0 = time.perf_counter()
                 graph_results = self._graph_channel(
-                    question if getattr(self.graph_client, "dataset_id", "") in {"curated_v2", "curated_v3"} else search_query,
+                    question if is_projected_dataset(getattr(self.graph_client, "dataset_id", None)) else search_query,
                     top_k,
                     entity_strategy=entity_strategy,
                     require_citation_intent=require_citation_intent,
@@ -770,7 +783,10 @@ class QAPipeline:
         if rerank_enabled:
             assert self.reranker is not None
             t0 = time.perf_counter()
-            deduped = rerank_results(search_query, deduped, self.reranker)
+            deduped = rerank_results(search_query, deduped, self.reranker,
+                                     local_fast_candidate_k=rerank_cfg.local_fast_candidate_k)
+            if isinstance(self.reranker, FallbackReranker) and any(x.chunk_id for x in deduped):
+                self.last_rerank_degradation = self.reranker.last_fallback_reason
             timings["rerank"] = time.perf_counter() - t0
         after_rerank = deduped
         t0 = time.perf_counter()
@@ -834,8 +850,9 @@ class QAPipeline:
             and not require_citation_intent
             and self.last_entity_resolve is not None
             and self.last_entity_resolve.strategy == "v2"
-            and self.last_entity_resolve.reason
-            in {"PROPOSES", "USES", "USES_DATASET", "EVALUATES_WITH", "APPLIED_TO"}
+            and self.last_entity_resolve.reason.partition(":")[0]
+            in {"PROPOSES", "USES", "USES_DATASET", "EVALUATES_WITH", "APPLIED_TO",
+                "CITES", "CITES_INBOUND", "AUTHORED_BY"}
         ):
             has_graph = any(
                 (getattr(x, "source_type", None) is not None and str(getattr(x.source_type, "value", x.source_type)) == "graph")
@@ -1028,7 +1045,8 @@ class QAPipeline:
             return []
         try:
             resolved = None
-            if getattr(self.graph_client, "dataset_id", "") in {"curated_v2", "curated_v3"}:
+            if (entity_strategy == "S0" and not require_citation_intent
+                    and is_projected_dataset(getattr(self.graph_client, "dataset_id", None))):
                 from src.retrieval.entity_strategy import relation_entities
                 resolved = relation_entities(search_query, self.entity_matcher, paper_id_for_entities)
             resolved = resolved or resolve_entities(
@@ -1065,6 +1083,9 @@ class QAPipeline:
             )
             self.last_entity_resolve = None
             return []
+        if resolved.strategy == "v2":
+            from src.retrieval.graph_search import restore_graph_sections
+            restore_graph_sections(rows, self.chunks_by_id)
         self.last_graph_degradation = None
         return rows
 
@@ -1112,6 +1133,8 @@ class QAPipeline:
         notes = [self.notice] if self.notice else []
         if mode == "hybrid_kg" and self.kg_capability is not KGCapability.READY:
             notes.append(_KG_NOTE.get(self.kg_capability, ""))
+        if self.last_rerank_degradation:
+            notes.append(self.last_rerank_degradation)
         notes.extend(warnings)
         return "；".join(note for note in notes if note) or None
 
@@ -1137,12 +1160,12 @@ class QAPipeline:
             llm_attempts=call.attempts,
             llm_latency_ms=call.latency_ms,
             cache_hit=cache_hit,
-            degraded=kg_degraded or not call.ok,
-            failure_reason=(
-                None
-                if call.ok and not (kg_degraded and self.last_graph_degradation)
-                else (call.detail if not call.ok else self.last_graph_degradation)
-            ),
+            degraded=kg_degraded or not call.ok or bool(self.last_rerank_degradation),
+            failure_reason="；".join(filter(None, [
+                call.detail if not call.ok else None,
+                self.last_graph_degradation if kg_degraded else None,
+                self.last_rerank_degradation,
+            ])) or None,
         )
 
     def _failed(
@@ -1175,7 +1198,7 @@ def _load_graph_bundle(settings: Settings, dataset_id: str) -> CuratedBundle:
 
 def _verify_graph_projection(client: Neo4jClient, bundle: CuratedBundle) -> None:
     """启动和重连共用同一套只读校验。"""
-    if client.dataset_id in {"curated_v2", "curated_v3"}:
+    if is_projected_dataset(client.dataset_id):
         from src.knowledge_graph.curated_v2 import check_projection
         client.dataset_verified = check_projection(client, bundle)["ok"]
         client.partial_load = not client.dataset_verified
@@ -1188,9 +1211,24 @@ def _verify_graph_projection(client: Neo4jClient, bundle: CuratedBundle) -> None
         client.dataset_verified = report["ok"]
 
 
+def _graph_data(chunks, settings):
+    neo = settings.neo4j
+    if neo.uri and not neo.uri.startswith("mock:"):
+        try:
+            bundle = _load_graph_bundle(settings, neo.dataset_id or DEFAULT_DATASET_ID)
+            return to_matcher_entities(bundle), bundle, None
+        except Exception as exc:
+            return [], None, type(exc).__name__
+    entities = [Entity(entity_id=f"paper:{pid}", entity_type=EntityType.PAPER, canonical_name=pid)
+                for pid in dict.fromkeys(c.paper_id for c in chunks)]
+    return entities, None, None
+
+
 def _bootstrap_graph(
     chunks,
     settings: Settings | None = None,
+    *,
+    graph_data=None,
 ) -> tuple[list[Entity], list[Relation], Neo4jClient]:
     """装载图谱后端。
 
@@ -1220,14 +1258,7 @@ def _bootstrap_graph(
             dataset_id=dataset_id,
             connection_timeout=3.0,
         )
-        entities: list[Entity] = []
-        bundle_error: str | None = None
-        try:
-            bundle = _load_graph_bundle(active, dataset_id)
-            entities = to_matcher_entities(bundle)
-        except Exception as exc:  # noqa: BLE001
-            bundle_error = f"{type(exc).__name__}: {exc}"
-            entities = []
+        entities, bundle, bundle_error = graph_data or _graph_data(chunks, active)
         try:
             client.connect()
         except Exception as exc:  # noqa: BLE001
@@ -1262,20 +1293,7 @@ def _bootstrap_graph(
                 pass
         return entities, [], client
 
-    # mock / 未配置：最小内存图谱
-    entities = []
-    for chunk in chunks:
-        entity_id = f"paper:{chunk.paper_id}"
-        if any(item.entity_id == entity_id for item in entities):
-            continue
-        entities.append(
-            Entity(
-                entity_id=entity_id,
-                entity_type=EntityType.PAPER,
-                canonical_name=chunk.paper_id,
-                aliases=[],
-            )
-        )
+    entities, _, _ = graph_data or _graph_data(chunks, active)
     client = Neo4jClient(uri=uri or "mock://reviewed-corpus", dataset_id=None)
     client.connect()
     build_graph(entities, [], client)
@@ -1317,6 +1335,99 @@ def _load_definitions(settings, chunks_by_id):
     return DefinitionSearcher(entries, chunks_by_id, include_metrics=cfg.include_metrics)
 
 
+@dataclass(frozen=True, repr=False)
+class SharedRuntimeBackbone:
+    """共享模型和只读索引。连接、生成通道、追溯字段归会话所有。"""
+
+    settings: Settings
+    vector_searcher: VectorSearcher
+    bm25_searcher: BM25Searcher
+    definition_searcher: DefinitionSearcher | None
+    chunks_by_id: Mapping[str, Chunk]
+    parents: Mapping[str, Chunk]
+    entity_matcher: EntityMatcher
+    reranker: BaseReranker | None
+    notice: str
+    bundle: CuratedBundle | None = None
+    bundle_error: str | None = None
+
+
+def build_shared_backbone(settings: Settings, *, reranker: BaseReranker | None = None) -> SharedRuntimeBackbone:
+    active = settings.model_copy(deep=True)
+    children, parents = _load_or_build_chunks(active)
+    chunks_by_id = {c.chunk_id: c for c in children}
+    definitions = (_load_definitions(active, chunks_by_id)
+                   if active.retrieval.definition_channel.enabled else None)
+    chunks = filter_indexable(children)
+    index_texts = [render_index_text(chunk) for chunk in chunks]
+    embedder = build_embedder(active.embedding)
+    # S30：切块版本对应的索引写到 indexes/<version>/；基于模块级 VECTOR_DB_DIR 解析，
+    # 测试替换 VECTOR_DB_DIR 时不会串到正式 storage，也仍兼容旧的根目录索引。
+    chunk_version = active_version()
+    versioned = (
+        VECTOR_DB_DIR / "indexes" / chunk_version / "vector_index.json"
+        if chunk_version
+        else None
+    )
+    index_path = (
+        versioned
+        if versioned is not None and index_exists(versioned)
+        else VECTOR_DB_DIR / "vector_index.json"
+    )
+    expected_manifest = build_index_manifest(
+        active.embedding.model_dump(),
+        chunks,
+        index_texts,
+    )
+    # 正式 local 后端复用脚本产出的索引；显式 hash 只用于测试/离线对照，每次现场建库，
+    # 避免把仓库里旧的 64 维哈希快照误当成当前配置的索引。
+    use_persisted = active.embedding.provider == "local" and index_exists(index_path)
+    store = InMemoryVectorStore(index_path) if use_persisted else InMemoryVectorStore()
+    if store.manifest != expected_manifest or len(store) != len(chunks):
+        logger.info("向量索引缺失或与当前配置/索引文本不一致，在内存中重建（未写回磁盘）")
+        store = InMemoryVectorStore()
+        store.add_documents(chunks, embedder.encode(index_texts))
+    rerank_cfg = active.retrieval.rerank
+    if reranker is None and rerank_cfg.enabled:
+        reranker = build_reranker(rerank_cfg, project_root=Path(active.project_root))
+    entities, bundle, problem = _graph_data(chunks, active)
+    return SharedRuntimeBackbone(
+        settings=active, vector_searcher=VectorSearcher(embedder, store),
+        bm25_searcher=BM25Searcher(chunks, texts=index_texts), entity_matcher=EntityMatcher(entities),
+        definition_searcher=definitions, chunks_by_id=MappingProxyType(chunks_by_id),
+        parents=MappingProxyType(parent_index(parents)), reranker=reranker,
+        notice=f"语料来源：{len({c.paper_id for c in children})} 篇已复核文献（PASS_WITH_REVIEW）。",
+        bundle=bundle, bundle_error=problem,
+    )
+
+
+def build_session_pipeline(backbone: SharedRuntimeBackbone, *, llm: BaseLLM | None = None,
+                           cache: LLMResponseCache | None = None) -> QAPipeline:
+    active = backbone.settings.model_copy(deep=True)
+    _, _, client = _bootstrap_graph(
+        (), active, graph_data=(backbone.entity_matcher.entities, backbone.bundle, backbone.bundle_error)
+    )
+    generator = llm or OpenAICompatibleLLM(
+        api_key=active.llm.api_key,
+        base_url=active.llm.base_url,
+        model_name=active.llm.model_name,
+        thinking=active.llm.thinking,
+        reasoning_effort=active.llm.reasoning_effort,
+        temperature=active.llm.temperature,
+        max_tokens=active.llm.max_tokens,
+        timeout_seconds=active.llm.timeout_seconds,
+    )
+    # VectorSearcher 的 last_timings 必须独立，底层模型和矩阵共享。
+    vector = backbone.vector_searcher
+    return QAPipeline(
+        settings=active, vector_searcher=VectorSearcher(vector.embedder, vector.store),
+        bm25_searcher=backbone.bm25_searcher, entity_matcher=backbone.entity_matcher,
+        graph_client=client, llm=generator, definition_searcher=backbone.definition_searcher,
+        chunks_by_id=backbone.chunks_by_id, parents=backbone.parents, cache=cache,
+        notice=backbone.notice, reranker=backbone.reranker,
+    )
+
+
 def build_runtime(
     settings: Settings | None = None,
     llm: BaseLLM | None = None,
@@ -1335,67 +1446,8 @@ def build_runtime(
     if thinking is not None:
         active = active.model_copy(deep=True)
         active.llm.thinking = validate_thinking(thinking)
-    children, parents = _load_or_build_chunks(active)
-    chunks_by_id = {c.chunk_id: c for c in children}
-    definitions = (_load_definitions(active, chunks_by_id)
-                   if active.retrieval.definition_channel.enabled else None)
-    chunks = filter_indexable(children)
-    index_texts = [render_index_text(chunk) for chunk in chunks]
-    embedder = build_embedder(active.embedding)
-    # S30：切块版本对应的索引写到 indexes/<version>/；基于模块级 VECTOR_DB_DIR 解析，
-    # 测试替换 VECTOR_DB_DIR 时不会串到正式 storage，也仍兼容旧的根目录索引。
-    chunk_version = active_version()
-    versioned = (
-        VECTOR_DB_DIR / "indexes" / chunk_version / "vector_index.json"
-        if chunk_version
-        else None
-    )
-    index_path = (
-        versioned
-        if versioned is not None and versioned.is_file()
-        else VECTOR_DB_DIR / "vector_index.json"
-    )
-    expected_manifest = build_index_manifest(
-        active.embedding.model_dump(),
-        chunks,
-        index_texts,
-    )
-    # 正式 local 后端复用脚本产出的索引；显式 hash 只用于测试/离线对照，每次现场建库，
-    # 避免把仓库里旧的 64 维哈希快照误当成当前配置的索引。
-    use_persisted = active.embedding.provider == "local" and index_path.is_file()
-    store = InMemoryVectorStore(index_path) if use_persisted else InMemoryVectorStore()
-    if store.manifest != expected_manifest or len(store) != len(chunks):
-        logger.info("向量索引缺失或与当前配置/索引文本不一致，在内存中重建（未写回磁盘）")
-        store = InMemoryVectorStore()
-        store.add_documents(chunks, embedder.encode(index_texts))
-    rerank_cfg = active.retrieval.rerank
-    if reranker is None and rerank_cfg.enabled:
-        reranker = build_reranker(rerank_cfg, project_root=Path(active.project_root))
-    entities, relations, client = _bootstrap_graph(chunks, active)
-    generator = llm or OpenAICompatibleLLM(
-        api_key=active.llm.api_key,
-        base_url=active.llm.base_url,
-        model_name=active.llm.model_name,
-        thinking=active.llm.thinking,
-        reasoning_effort=active.llm.reasoning_effort,
-        temperature=active.llm.temperature,
-        max_tokens=active.llm.max_tokens,
-        timeout_seconds=active.llm.timeout_seconds,
-    )
-    return QAPipeline(
-        settings=active,
-        vector_searcher=VectorSearcher(embedder, store),
-        bm25_searcher=BM25Searcher(chunks, texts=index_texts),
-        entity_matcher=EntityMatcher(entities),
-        graph_client=client,
-        llm=generator,
-        definition_searcher=definitions,
-        chunks_by_id=chunks_by_id,
-        parents=parent_index(parents),
-        cache=cache,
-        notice=f"语料来源：{len({c.paper_id for c in children})} 篇已复核文献（PASS_WITH_REVIEW）。",
-        reranker=reranker,
-    )
+    backbone = build_shared_backbone(active, reranker=reranker)
+    return build_session_pipeline(backbone, llm=llm, cache=cache)
 
 
 def answer_question(

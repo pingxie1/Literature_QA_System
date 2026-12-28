@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import sys
+from pathlib import Path
 
 from _bootstrap import ROOT  # noqa: F401
 from src.chunking.parser import resolve_source
@@ -19,7 +20,7 @@ from src.chunking.store import active_version, check_artifacts, load_artifacts, 
 from src.config.settings import load_config
 from src.corpus.loader import load_corpus
 from src.embedding.factory import build_embedder
-from src.embedding.vector_store import InMemoryVectorStore, build_index_manifest
+from src.embedding.vector_store import InMemoryVectorStore, build_index_manifest, index_exists, snapshot_paths
 from src.exceptions import CorpusNotReadyError, DependencyError
 from src.paths import PAPERS_META_DIR, VECTOR_DB_DIR, vector_index_path
 from src.retrieval.index_text import filter_indexable, render_index_text
@@ -48,7 +49,20 @@ def main() -> int:
         "--incremental-from",
         help="增量构建：复用指定版本中模型与索引文本完全一致的已有向量，仅对新增或变更块编码。",
     )
+    parser.add_argument("--format", choices=["npz", "json"], default="npz")
+    parser.add_argument("--convert-from", type=Path, help="把已有 JSON 索引转换为同目录的二进制副本，不编码")
     args = parser.parse_args()
+    if args.convert_from:
+        source = args.convert_from
+        if (args.format != "npz" or args.incremental_from or args.reuse_vectors_from
+                or source.suffix != ".json" or not source.is_file()):
+            parser.error("--convert-from 需要现有 JSON 文件且只支持转换为 npz")
+        store = InMemoryVectorStore(source, format="json")
+        if not len(store):
+            parser.error("没有可转换的向量")
+        store.save(source, "npz")
+        print(f"已转换 {len(store)} 条向量，保留原文件。输出 {snapshot_paths(source)[1:]}")
+        return 0
 
     try:
         version = args.version or active_version()
@@ -76,18 +90,17 @@ def main() -> int:
     manifest = build_index_manifest(config.embedding.model_dump(), indexed, index_texts)
     if args.reuse_vectors_from:
         source_path = vector_index_path(args.reuse_vectors_from)
-        if not source_path or not source_path.is_file() or target == source_path:
+        if not source_path or not index_exists(source_path) or target == source_path:
             parser.error("需指定另一版本的现有索引")
         store = InMemoryVectorStore()
-        store.persist_path = target.with_suffix(".tmp")
         store.reuse_vectors(InMemoryVectorStore(source_path), indexed, manifest)
-        store.persist_path.replace(target)
+        store.save(target, args.format)
         print(f"已复用 {len(store)} 条向量，元数据已同步到 {target}")
         return 0
     reused_vectors: dict[str, list[float]] = {}
     if args.incremental_from:
         source_path = vector_index_path(args.incremental_from)
-        if not source_path or not source_path.is_file() or target == source_path:
+        if not source_path or not index_exists(source_path) or target == source_path:
             parser.error("需指定另一版本的现有索引")
         prev_store = InMemoryVectorStore(source_path)
         prev_emb = (prev_store.manifest or {}).get("embedding")
@@ -122,11 +135,12 @@ def main() -> int:
         for chunk in indexed
     ]
     target.parent.mkdir(parents=True, exist_ok=True)
-    tmp_target = target.with_suffix(".tmp")
-    store = InMemoryVectorStore(tmp_target)
+    store = InMemoryVectorStore()
     store.manifest = manifest
     created = store.add_documents(indexed, vectors)
-    tmp_target.replace(target)
+    store.save(target, args.format)
+    if args.format == "npz":
+        target = snapshot_paths(target)[1]
     if args.incremental_from:
         print(
             f"增量构建完成：复用 {len(reused_vectors)} 条，新编码 {len(to_encode_pairs)} 条。"

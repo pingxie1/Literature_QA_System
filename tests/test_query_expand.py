@@ -8,9 +8,9 @@ def test_expand_adds_retriever_generator_terms():
     out = expand_query_for_retrieval(q)
     assert out.startswith(q)
     assert "retriever" in out
-    assert "DPR" in out
+    assert "DPR" not in out
     assert "generator" in out
-    assert "BART" in out
+    assert "BART" not in out
 
 
 def test_expand_noop_without_triggers():
@@ -28,7 +28,11 @@ def test_expand_skips_terms_already_present():
 def test_expand_metrics_for_evaluation_question():
     q = "开放域问答和 FEVER 分别使用什么评价指标？"
     out = expand_query_for_retrieval(q)
-    assert "Exact Match" in out
-    assert "label accuracy" in out
-    # S25：为 FEVER 追加 3-way 会把 Q4 金标从 1/2 打回 0/2，回归时不应再出现。
-    assert "3-way" not in out
+    assert "evaluation metric" in out and "metrics" in out
+    assert out.count("FEVER") == 1
+
+
+def test_no_paper_specific_terms():
+    for q in ("Self-RAG 使用什么生成器？", "G-Retriever 的评价指标是什么？", "事实核查的检索器"):
+        out = expand_query_for_retrieval(q)
+        assert all(t not in out for t in ("DPR", "BART", "Exact Match", "EM", "label accuracy", "FEVER"))

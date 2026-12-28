@@ -1,5 +1,7 @@
 # 系统架构、数据结构与模块接口
 
+> V2.1 的新增接口位于开发分支 `feat/v2.1-stages-1-to-3`。答辩封版基线仍锁定 `v2.0-thesis-final`（`main@4d468ca`）。实测范围见[优化历史第 18 节](OPTIMIZATION_HISTORY.md)。
+
 本文汇总系统的整体调用关系、模块间核心数据结构以及可调用的公开接口。当前活动文本切块服务 20 篇复核文献（`v3_s30_pages_p020`），图谱默认接入 20 篇全关系投影 `curated_v3`（含 `DEFINED_AS`）并启用定义与术语通道。在线生成走 OpenAI 兼容接口，模型名以运行时配置为准。
 
 ## 模块调用关系
@@ -34,7 +36,7 @@ vector_search     bm25_search     match_entities
                      |
                      v
        定义通道保底插槽（apply_definition_slots，
-       hybrid/hybrid_kg 下绕开 rerank 并支持 curated_v3 DEFINED_AS 回指原子块）
+       hybrid/hybrid_kg 下绕开 rerank，支持定义关系时可回指原子块）
                      |
                      v
                build_prompt
@@ -111,7 +113,9 @@ BGE-M3 向量索引              BM25Searcher           build_definitions
 | `neo4j.dataset_id` | `curated_v3` | 图谱数据集命名空间；可用 `.env` 的 `NEO4J_DATASET_ID` 覆盖回退至 `curated_v2` / `curated_v1` |
 | `neo4j.curated_dir` | `data/graph/curated/v3` | Curated 图谱目录；可用 `NEO4J_CURATED_DIR` 覆盖 |
 | `retrieval.definition_channel.enabled` | `true` | 在 `hybrid` / `hybrid_kg` 中启用定义与术语专用通道（绕开 rerank 并保留原文原子块与页码） |
-| `retrieval.definition_channel.use_kg_defined_as` | `true` | `hybrid_kg` 且 `curated_v3` 就绪时优先复用图谱 `DEFINED_AS` 关系并回指原子块 |
+| `retrieval.definition_channel.use_kg_defined_as` | `true` | `hybrid_kg` 下，图谱就绪且 `supports_defined_as(dataset_id)` 为真时优先用定义边回指原文块 |
+| `retrieval.rerank.fallback_to_local` | `false` | `RERANK_FALLBACK_TO_LOCAL` 可开启瞬时失败回退 |
+| `retrieval.rerank.local_fast_candidate_k` | `null` | `RERANK_LOCAL_FAST_CANDIDATE_K` 可设正整数，只限制本地 CPU 重排的文本候选数 |
 
 `retrieval.parent_context`（S19 新增，**不在** `chunking` 下，避免动切块指纹）：
 
@@ -148,7 +152,9 @@ BGE-M3 向量索引              BM25Searcher           build_definitions
 - `DeterministicHashEmbedding`：测试替身，不是语义模型
 - `BaseVectorStore.add_documents` / `search` / `delete_by_paper_id`
 - 当前具体类是 `InMemoryVectorStore`。`config.yaml` 里的 `vector_store.provider` 仍为空
-- 向量索引文件为 v2 JSON（`format=inmemory-vector-index-v2` + `manifest`）；`build_index_manifest(embedding_config, chunks, texts)` 用于判断持久化索引是否仍匹配当前配置与索引文本
+- `InMemoryVectorStore(path, *, manifest=None, format=None)` 将代码中的 `vector_index.json` 视为逻辑入口。默认优先加载同目录完整的 v3 双文件，缺少配对文件时可读旧 JSON。完整快照损坏会报错。`format="json"` 可显式读取旧索引。
+- `vector_index.meta.json` 保存 `version=3`、`manifest`、块元数据和向量文件摘要。`vector_index.vectors.npz` 保存 `float32` 的 `vectors[N,D]` 与 `norms[N]`。加载时检查摘要、维度、块 ID 和模长。旧 JSON 和普通内存模式保留双精度余弦计算。
+- `build_index_manifest(embedding_config, chunks, texts)` 校验模型配置、索引文本及页码。`scripts/build_vector_index.py --convert-from <原索引.json>` 在同目录生成二进制副本，无需重算嵌入，原文件保留。
 
 ## 检索 `src/retrieval/`
 
@@ -156,7 +162,9 @@ BGE-M3 向量索引              BM25Searcher           build_definitions
 - `filter_indexable(chunks) -> list[Chunk]`：只保留 `metadata["indexable"]` 为真的块
 - `vector_search(query, top_k, searcher=None, paper_id=None) -> list[RetrievalResult]`
 - `bm25_search(query, top_k, searcher=None, paper_id=None) -> list[RetrievalResult]`
-- `rerank_results(query, results, reranker) -> list[RetrievalResult]`：只重排有 `chunk_id` 的子块；图谱命中保持原位置与 RRF 顺序，重排分数写 `metadata["rerank_score"]`
+- `rerank_results(query, results, reranker, *, local_fast_candidate_k=None)` 只重排有 `chunk_id` 的子块。CPU 快档取 RRF 顺序中的前 K 个文本候选，图谱槽位和剩余文本顺序不变，仅打分项写入 `metadata["rerank_score"]`。
+- `FallbackReranker(primary, fallback_factory)` 在云端重试耗尽后处理瞬时网络错误、超时、HTTP 408、429 和 5xx。首次回退才加载本地 BGE。认证失败、非法响应和配置错误继续报错。主备缓存分文件保存，键包含 `backend`、`precision` 和模型信息。
+- 发生回退时 `RuntimeStatus.degraded=True`，原因写入 `failure_reason`、`QAPipeline.last_rerank_degradation` 和 `last_answer_trace["rerank_degradation"]`。下一次请求重新尝试主后端。
 - `BgeReranker`：本地 `bge-reranker-v2-m3` 适配器。当前 `config.yaml` 中 `retrieval.rerank.enabled` 为 `true`；路径缺失且开关打开时失败
 - `match_entities(query, matcher=None) -> list[Entity]`
 - `graph_search(entities, query, client=None, top_k=5, max_hops=2) -> list[RetrievalResult]`
@@ -168,6 +176,26 @@ BGE-M3 向量索引              BM25Searcher           build_definitions
 向量/BM25 命中结果必须把子块的 `parent_id` 带进 `metadata`，否则父块挂不上。
 
 ## 图谱 `src/knowledge_graph/`
+
+### 命名空间与关系能力
+
+`curated_import.py` 导出三个函数。`curated_version_number(dataset_id)` 按完整的 `curated_v<N>` 名称解析正整数，允许 `_staging` 等隔离后缀。空值或不合法名称返回 `None`。查询与写入仍使用完整命名空间，后缀只在判定版本时忽略。
+
+| 命名空间 | `is_projected_dataset` | `supports_defined_as` | 路由 |
+| --- | --- | --- | --- |
+| `curated_v1` | 否 | 否 | 原有 Paper 引用子图 |
+| `curated_v2` | 是 | 否 | 投影关系模板 |
+| `curated_v3`、`curated_v4_staging`、`curated_v10` 等 | 是 | 是 | 投影关系模板和定义边 |
+
+`load_curated_bundle` 要求投影数据集的清单版本与命名空间版本一致，例如 `curated_v4_staging` 必须搭配 `dataset_version="v4"`。v4 及以后沿用 v3 关系白名单、原文锚点、端点类型和文件哈希校验。识别版本不会自动生成数据、导入图谱或切换默认库。
+
+### 默认 S0 路由
+
+- `relation_entities` 依据 `PROPOSES` 反查唯一提出方法的论文。显式范围、多个主场或跨篇聚合问法不触发自动收敛。跨篇 `search_v2` 先取最多 `limit * 3` 条候选，再按论文轮转截断。
+- `CITES_INBOUND` 按被引目标的实例或全局归属查询，兼容 Paper 仅保存 `group_id` 的投影。返回的真实边仍是引用论文指向被引论文的 `CITES`，同一论文可能贡献多条边。
+- `AUTHORED_BY` 支持按论文查作者、按作者查论文。两类查询均使用参数化只读模板并参与关系槽位保护。显式 `S`、`S3` 保持单篇严格出向引用策略。
+
+### 客户端与构建
 
 - `Neo4jClient.connect` / `close` / `execute_query` / `merge_entity` / `merge_relation`
 - `normalize_entity(entity) -> Entity`
@@ -197,10 +225,13 @@ BGE-M3 向量索引              BM25Searcher           build_definitions
 - `answer_question(question, mode="hybrid", top_k=5, paper_id=None) -> AnswerResult`
 - `QAPipeline.answer_question(...)`；构造参数 `parents: Mapping[str, Chunk] | None`（不传则 `parent=None`）。可选 `strategy`（`A`/`B`/`S`/`S3`）和 `prompt_style`（`legacy`/`structured_graph`）
 - `QAPipeline.retrieve(...) -> list[Matched]`（`child` 是子块命中，`parent` 是附随上下文）
-- `build_runtime(settings=None, llm=None, reranker=None) -> QAPipeline`（llm 不传时用配置中的在线模型；`local` 向量后端优先复用 manifest 匹配的持久化索引，否则在内存重建）
+- `build_shared_backbone(settings, *, reranker=None) -> SharedRuntimeBackbone` 创建冻结容器，复用嵌入模型、向量库、BM25、定义索引、父子块映射、实体匹配器和重排器。Streamlit 按配置签名和活动切块版本缓存骨干。
+- `build_session_pipeline(backbone, *, llm=None, cache=None) -> QAPipeline` 创建会话独立的图连接、生成通道、向量检索计时器与 `last_*` 追溯状态。`close()` 关闭该会话的图连接。
+- `build_runtime(settings=None, llm=None, *, thinking=None, cache=None, reranker=None)` 依次调用两个工厂，兼容原有入口。本地向量索引清单不匹配时在内存重建。
+- `QAPipeline.answer_question` 和 `_answer` 支持可选 `on_retrieved: Callable[[list[Matched], dict], None] | None`。回调在检索完成后、构造提示词和读取生成缓存前收到证据副本及分项耗时（秒）。页面先展示前五条证据，校验通过后显示定稿。侧栏 `top_k` 范围 1–12，默认 5。最近 10 轮历史仅用于展示。
 
 `paper_id` 传入时，向量、BM25 和融合结果都限制在该论文内；全库问答不传。
-`retrieval.rerank.enabled=true` 时，向量/BM25 各取 `candidate_k` 条进入融合重排，再切回 `top_k`；开关打开但未注入 reranker 且未配置本地模型路径时直接失败。
+`retrieval.rerank.enabled=true` 时，向量和 BM25 各取 `max(top_k, candidate_k)` 条进入融合重排，再切回 `top_k`。本地后端需要可用的本地模型路径。
 
 `mode`：`vector`、`hybrid`、`hybrid_kg`。配置默认 `hybrid_kg`。`S`/`S3` 只在单篇、明确出向引用问题时补图。默认入口走正式复核语料；在线模型名以运行时配置为准。
 
@@ -218,7 +249,8 @@ BGE-M3 向量索引              BM25Searcher           build_definitions
 | `scripts/ingest_reviewed_corpus.py` | 默认核对 P001–P020 的交付及指纹，支持 `--papers` 和隔离输出 `--data` |
 | `scripts/check_corpus.py` | 按元数据目录检查准入状态 |
 | `scripts/build_chunks.py` | 切块 -> `data/chunks/{ver}/{chunks,parents}.jsonl` + `build_report.json`，并写 `ACTIVE` |
-| `scripts/build_vector_index.py` | 读 `ACTIVE` 产物，用 `build_embedder`（`local` 为 BGE-M3）与 `render_index_text` 建向量索引，写入 `storage/vector_db/indexes/<version>/vector_index.json`（S30 起按切块版本隔离，旧根索引仅作回退读取）；manifest 不匹配或语料/参数不一致时拒绝 |
+| `scripts/build_vector_index.py` | 读 `ACTIVE` 产物，用 `build_embedder`（`local` 为 BGE-M3）与 `render_index_text` 建向量索引，写入 `storage/vector_db/indexes/<version>/`。`--format npz` 为默认值，`--format json` 可生成旧格式 |
+| `scripts/import_curated_graph.py` | `--version vN` 指定清单版本，`--dataset-id` 可指定同版本隔离命名空间。`--validate-only` 只检查本地文件，`--verify-only` 只读核对实库 |
 | `scripts/probe_optimization.py` | 固定执行 S22 五类检索探针（不调用在线 LLM）；可显式 `--provider hash` 作离线冒烟 |
 | `scripts/build_knowledge_graph.py` | 建立 19 个 Paper 节点（内存图） |
 | `scripts/run_evaluation.py` | 打印确定性样例的指标 |
@@ -692,7 +724,7 @@ LLMResponseCache(path=None, *, enabled=True, max_entries=500).get / put / clear
 | `kg_capability` | `KG_READY` / `KG_PARTIAL` / `KG_EMPTY` / `KG_UNAVAILABLE`，按**实际装载量**判定 |
 | `llm_called` / `llm_status` / `llm_attempts` / `llm_latency_ms` | 是否真的发了请求及其结果 |
 | `cache_hit` | 是否命中响应缓存（命中时 `llm_called=False`） |
-| `degraded` / `failure_reason` | 降级原因（模型失败，或 `hybrid_kg` 但图谱不可用），已脱敏 |
+| `degraded` / `failure_reason` | 模型失败、图谱不可用或云端重排转本地时记录降级状态和脱敏原因 |
 
 ### 提示词版本与硬约束
 

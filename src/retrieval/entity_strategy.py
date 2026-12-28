@@ -365,13 +365,20 @@ def resolve_entities(
 
 
 def relation_intent(query: str, *, include_definitions: bool = True) -> str | None:
-    """v2 专属。引用问题仍由原有严格路由决定是否查询。"""
+    """curated_v2/v3 的默认 S0 意图，严格策略独立判定。"""
     citation = classify_citation_intent(query)
     if citation in {"none", "outbound"} and re.search(
             r"(引用(?:质量|准确率|精度|召回率|正确性)|citation (?:accuracy|precision|recall))", query, re.I):
         return "EVALUATES_WITH"
-    if citation != "none":
+    if citation in {"negated", "format"}:
         return None
+    if citation == "inbound" or re.search(
+            r"哪些(?:文献|论文|工作)\s*引用|which papers? (?:cite|cited)\b|who (?:cites|cited)\b", query, re.I):
+        return "CITES_INBOUND"
+    if citation == "outbound":
+        return "CITES"
+    if re.search(r"作者|谁写|谁发表|参与了.*哪些论文|authors?\b|written by", query, re.I):
+        return "AUTHORED_BY"
     if include_definitions:
         from src.retrieval.definition_intent import classify_definition_intent
         if classify_definition_intent(query).intent in {"component_identity", "term_definition"}:
@@ -384,7 +391,7 @@ def relation_intent(query: str, *, include_definitions: bool = True) -> str | No
         return "USES_DATASET"
     if re.search(r"提出|贡献|propos|introduc", query, re.I):
         return "PROPOSES"
-    if re.search(r"方法|模型|检索器|采用|使用|用[了过]|methods?|models?", query, re.I):
+    if re.search(r"方法|模型|检索器|采用|使用|用[了过]|methods?|models?|\buse[sd]?\b", query, re.I):
         return "USES"
     return None
 
@@ -408,10 +415,22 @@ def relation_entities(query, matcher, paper_id=None):
     selected = [papers[p] for p in scopes]
     # 只消去被更长名称完整覆盖的那次命中，短名称单独出现时仍然保留。
     matches = []
+    kinds = {"Dataset", "Metric", "Method", "Task"}
+    if intent == "AUTHORED_BY":
+        kinds = {"Author"}
+    elif intent == "CITES_INBOUND":
+        kinds = {"Method", "Paper"}
     for e in matcher.entities:
-        if e.entity_type.value not in {"Dataset", "Metric", "Method", "Task"}:
+        if e.entity_type.value not in kinds:
             continue
-        for span in name_spans([e.canonical_name, *e.aliases], low):
+        names = [e.canonical_name, *e.aliases]
+        if e.entity_type.value == "Paper":
+            # 仅用完整题名或冒号前的专名匹配外部论文，排除文内参考编号。
+            prefix, sep, _ = e.canonical_name.partition(":")
+            names = [e.canonical_name]
+            if sep and len(prefix) >= 3:
+                names.append(prefix)
+        for span in name_spans(names, low):
             matches.append((span, e))
     spans = {span for span, _ in matches}
     kept = {}
@@ -419,5 +438,26 @@ def relation_entities(query, matcher, paper_id=None):
         if any(a <= start and end <= b and (a, b) != (start, end) for a, b in spans):
             continue
         kept[entity.entity_id] = entity
-    selected.extend(kept.values())
-    return EntityResolveResult(selected, "v2", intent, paper_scope_used=next(iter(scopes), None))
+    owners = {e.proposer for e in kept.values() if getattr(e, "proposer", None)}
+    reason = intent
+    if intent == "CITES_INBOUND":
+        # 主场是被引目标，绝不作为引用来源的过滤条件。
+        if not scopes and len(owners) == 1:
+            selected.append(papers[next(iter(owners))])
+        if not selected:
+            selected.extend(e for e in kept.values() if e.entity_type.value == "Paper")
+        return EntityResolveResult(selected, "v2", intent, citation_intent_class="inbound")
+    if (not scopes and paper_id is None and len(owners) == 1
+            and intent in {"USES_DATASET", "EVALUATES_WITH", "PROPOSES", "USES", "CITES"}
+            and not re.search(r"哪些(?:论文|文献|工作)|几篇|which\s+papers", query, re.I)):
+        pid = next(iter(owners))
+        scopes.add(pid)
+        selected.append(papers[pid])
+        reason += ":method_owner"
+        if intent == "USES":
+            kept = {k: e for k, e in kept.items() if not getattr(e, "proposer", None)}
+    if intent != "CITES":
+        selected.extend(kept.values())
+    return EntityResolveResult(selected, "v2", reason, paper_scope_used=next(iter(scopes), None),
+                               citation_intent_class="outbound" if intent == "CITES" else "none",
+                               citation_intent=intent == "CITES")

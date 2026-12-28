@@ -83,6 +83,8 @@ retrieval:
     max_retries: 2
     retry_base_delay: 1.0
     candidate_k: 30
+    fallback_to_local: false  # 云端瞬时失败时才允许本地接管
+    local_fast_candidate_k: null  # 仅 CPU，可选正整数，默认重排全部文本候选
     max_length: 512
     # 阶段 F：batch_size=8 相比 16 降低 rerank 约 30%，固定 12 题 top5 与 gold 命中不变
     batch_size: 8

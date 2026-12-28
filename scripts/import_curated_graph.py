@@ -1,4 +1,4 @@
-"""Import curated v1 citation subgraph into Neo4j with dataset isolation."""
+"""Import a curated graph into Neo4j with dataset isolation."""
 
 from __future__ import annotations
 
@@ -14,6 +14,8 @@ from src.knowledge_graph.curated_import import (
     DEFAULT_DATASET_ID,
     DEFAULT_INPUT_DIR,
     CuratedImportError,
+    curated_version_number,
+    is_projected_dataset,
     load_curated_bundle,
     summarize_bundle,
 )
@@ -54,7 +56,7 @@ def _print_json(payload: dict[str, Any]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", choices=("v1", "v2", "v3"), default="v1")
+    parser.add_argument("--version", metavar="vN", default="v1")
     parser.add_argument("--input-dir")
     parser.add_argument("--dataset-id")
     parser.add_argument("--dry-run", action="store_true")
@@ -65,6 +67,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mock-uri", default=None)
     args = parser.parse_args(argv)
 
+    version = curated_version_number(f"curated_{args.version}")
+    if version is None or args.version != f"v{version}":
+        parser.error("--version 需要 v 加正整数，隔离后缀请用 --dataset-id 指定")
     args.input_dir = args.input_dir or str(DEFAULT_INPUT_DIR.with_name(args.version))
     args.dataset_id = args.dataset_id or (f"curated_{args.version}" if args.version != "v1" else DEFAULT_DATASET_ID)
     modes = [args.dry_run, args.validate_only, args.verify_only, args.execute]
@@ -118,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.dry_run:
             counts = {"entities": len(bundle.entities), "relations": len(bundle.relations)}
-            if bundle.dataset_id in {"curated_v2", "curated_v3"} and not client.is_mock:
+            if is_projected_dataset(bundle.dataset_id) and not client.is_mock:
                 from src.knowledge_graph.curated_v2 import write_projection
                 counts = write_projection(client, bundle, explain=True)
             _print_json({

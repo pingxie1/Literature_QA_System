@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from src.exceptions import ConfigError, DependencyError, GraphQueryError
+from src.knowledge_graph.curated_import import is_projected_dataset, supports_defined_as
 from src.schemas.entity import ENTITY_TYPES, Entity
 from src.schemas.relation import RELATION_TYPES, Relation
 
@@ -677,13 +678,13 @@ class Neo4jClient:
     def _execute_mock(self, query: str, parameters: dict) -> list[dict]:
         upper = query.upper()
         compact = upper.replace(" ", "")
-        if self.dataset_id == "curated_v3" and "[r:DEFINED_AS " in query and "MATCH (s:KGInstance" in query:
+        if supports_defined_as(self.dataset_id) and "[r:DEFINED_AS " in query and "MATCH (s:KGInstance" in query:
             from src.retrieval.relation_search import TEMPLATES, _mock_rows
             if query != TEMPLATES["DEFINED_AS"] or parameters["ds"] != self.dataset_id:
                 raise GraphQueryError("非法定义查询模板或数据集")
             rows = _mock_rows(self, "DEFINED_AS", parameters)
             return sorted(rows, key=lambda r: (r["paper_id"], r["relation_id"]))[:parameters["limit"]]
-        if query.startswith("CYPHER 25 UNWIND $rows AS row ") and self.dataset_id in {"curated_v2", "curated_v3"}:
+        if query.startswith("CYPHER 25 UNWIND $rows AS row ") and is_projected_dataset(self.dataset_id):
             written = 0
             for row in parameters["rows"]:
                 if row["dataset_id"] != self.dataset_id:
