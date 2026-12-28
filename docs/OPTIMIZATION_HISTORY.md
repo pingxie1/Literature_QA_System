@@ -242,3 +242,50 @@ P023 触发的 N0–N7 属于上游语料工程。版式切分、表格和算法
 - **完整复跑**　`storage/logs/kg_heldout_v3_paired_qa_v3.json` 含 48 份在线输出，调用错误 0 次。两组正例均 20/21，负例均 3/3。纯文本 HREL19 漏列 P010，图谱组 HREL20 的 P009 句因“4 节”缺少所引证据支持被裁掉。图谱组 HREL23 的“无法确定 P002 是否使用 GPT-4”在当时仍触发数字校验。该轮结果原样保留，自动判分不能替代语义复核。
 - **专项复验**　调试期间四轮中间结果分别保存在 `kg_heldout_v3_refusal_recheck_{initial,contrast,subject,before_final}.json`。最后补充限定的否定从句规则后，运行 `python -X utf8 scripts/evaluate_kg_heldout.py --groups none v3 --with-answers --top-k 5 --interval-seconds 0 --only-selected --answer-ids HREL22,HREL23,HREL24 --output storage/logs/kg_heldout_v3_refusal_recheck.json`。HREL22、24 均拒答，HREL23 均实答并引用 P002:c0032。另从两轮配对及中间日志的裁剪警告取回 9 个 HREL23 句子，按原命中块逐句回放，全部保留。明细在本机 `storage/logs/hrel23_negated_sentence_replay.json`，该检查不计入线上判分。
 - **回归**　Python 3.13.5，`python -X utf8 -m pytest -o addopts= -q --tb=short`，989 项通过，0 失败、0 错误，耗时 163.55 秒。三版冻结图谱只读校验通过，实库投影均 0 冲突。冻结图谱、影子目录和原 Gold 哈希未变。
+
+## 18. V2.1 阶段 1–3、版本能力解耦与真实图谱验收（12-28）
+
+本节记录开发分支 `feat/v2.1-stages-1-to-3`。答辩封版仍为 `v2.0-thesis-final`（`main@4d468ca`）。沿用 20 篇正式语料、`v3_s30_pages_p020` 和默认图谱 `curated_v3`。本轮未实施 O10、O11。
+
+### 阶段 1 · 检索与校验（`825bd58`）
+
+移除查询扩展中的单篇专名，按唯一 `PROPOSES` 归属定位方法主场。跨篇候选按论文轮转，限定任务时依据同篇任务证据中的数据集名称排序。默认 S0 新增入向引用与作者路由。S 和 S3 在冻结 v1 内存图的严格负例误触发均为 0/8。
+
+| 检索评测 | 封版记录 | 开发分支复测 |
+| --- | ---: | ---: |
+| Dev 34 Recall@5 | 0.8544 | 0.8691 |
+| Dev 34 nDCG@5 | 0.7303 | 0.7757 |
+| Heldout 14 Recall@5 | 1.0000 | 1.0000 |
+| Heldout 14 nDCG@5 | 0.7887 | 0.8150 |
+
+复测使用本地 BGE-M3、云端重排和开启定义通道的 `hybrid`。整体 Recall 未下降。单题 `s24:Q4` 从 0.5 降至 0，`s29_heldout:H2` 从 0 升至 1。此为已有题集的回归，不能将差异单独归因于去偏。另用内存 v3、`hybrid_kg`、`top_k=5` 复测 24 题关系留出集，正例 Hit@5、Complete@5 均为 21/21。
+
+HREL20 的图边 `P009_R012` 缺少章节。经同篇原文锚点 `P009:c0038` 核实后还原 `4 Experiments`，第三轮日志中被删除的 P009 原句离线回放完整保留。错误章节、裸数字、多级章节三个反例仍被拦截。第 17 节的历史配对问答分数保持原样。
+
+### 阶段 2 · 共享资源、向量索引与回退（`6bcecbc`）
+
+- 4,135 条向量零重算转换，保留旧 JSON。独立进程测得冷加载从 3.179 秒降至 0.217 秒，RSS 增量从 214.86 MiB 降至 35.00 MiB，磁盘大小从 94.60 MiB 降至 19.87 MiB。最大绝对误差 1.49e-8，14 题向量和混合检索的前五排序分别为 14/14 一致。
+- 模拟断网并实际调用本地 BGE，验证惰性加载、显式降级及恢复。CPU 快档 K=15 的开发集 Recall@5 为 0.8691，与本轮云端重排逐题 Recall 相同，前五 ID 顺序相同的有 18/34。两个可选开关均默认关闭。
+
+### 阶段 3 · 工作台与两阶段反馈（`b74d6fa`）
+
+Streamlit AppTest 双会话复用本地嵌入模型和索引，第二个会话初始化 0.096 秒，RSS 增量 0.61 MiB。使用内存图、重排缓存与模拟生成器时，示例在 0.925 秒显示 5 条证据。该耗时只代表这次检索。校验完成前不展示回答草稿。P001、P002、P009 的 Markdown 原文高亮已核验，受本地 PDF 和渲染库缺失限制，未实测原页图。
+
+### 版本能力与只读实库验证
+
+统一解析 `curated_v<N>` 及隔离后缀。v2 起启用投影，v3 起支持定义边。临时样本覆盖 v4、v4_staging、v10 的清单版本匹配、哈希、内存投影、定义边与作者路由。新增版本与路由测试 19 项通过。工作台证据数可选 1–12，默认 5，UI 专项 10 项通过。
+
+本机 `litqa-local` 的 `curated_v3` 使用 `CYPHER 25` 和只读会话执行 `relation_entities → graph_search`，`top_k=12`。6 项全部通过，含投影核对共执行 10 次查询，更新数为 0。
+
+| 查询 | 命中 |
+| --- | --- |
+| GraphRAG 用了哪些数据集？ | 自动定位 P003，3 条 `USES_DATASET`，包括 Behind the Tech、MultiHop-RAG 和 HotpotQA |
+| OpenScholar 用了哪些评价指标？ | 自动定位 P020，6 条 `EVALUATES_WITH`，包括 Correctness、Citation Accuracy 和 ROUGE-L |
+| 哪些论文引用了 DPR？ | `CITES_INBOUND` 返回 8 条 `CITES`，覆盖 P002、P008、P009、P010、P012、P013、P020，P012 有两条 |
+| P001 的作者有哪些？ | 8 条 `AUTHORED_BY`，含 Danqi Chen |
+| Danqi Chen 参与了库中哪些论文？ | 1 条 `AUTHORED_BY`，命中 P001 的 `P001_R007` |
+| 哪些论文用了 FEVER 数据集？ | 3 条边依次为 P002、P010、P002，前两个槽位覆盖不同论文 |
+
+三版分别执行 `build_curated_graph.py --validate-only` 和 `import_curated_graph.py --verify-only`。v1、v2、v3 的实体数与关系数依次为 81/71、2,441/2,454、2,443/2,456。实库核对 0 冲突，三份 manifest 的 SHA-256 与本轮开始前一致。
+
+完整回归使用 Python 3.13.5，执行 `python -X utf8 -m pytest -o addopts= -q --tb=short`，包含本机可访问的外部依赖测试。结果为 **1054 通过、0 跳过、0 失败、0 错误**，耗时 179.97 秒。

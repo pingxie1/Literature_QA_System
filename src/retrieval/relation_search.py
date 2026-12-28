@@ -2,6 +2,7 @@
 import re
 from itertools import groupby, zip_longest
 
+from src.knowledge_graph.curated_import import supports_defined_as
 from src.retrieval.entity_strategy import relation_intent
 from src.retrieval.query_expand import expand_query_for_retrieval
 from src.retrieval.entity_matcher import _name_in_text
@@ -137,7 +138,7 @@ def _mock_rows(client, kind, params):
 
 
 def search_defined_as(client, *, paper_id=None, ids=(), groups=(), roles=(), limit=10):
-    if client.dataset_id != "curated_v3" or not (paper_id or ids) or limit <= 0:
+    if not supports_defined_as(client.dataset_id) or not (paper_id or ids) or limit <= 0:
         return []
     params = dict(ds=client.dataset_id, pid=paper_id, ids=list(ids), groups=list(groups),
                   roles=list(roles), limit=limit)

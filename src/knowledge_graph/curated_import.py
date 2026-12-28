@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from src.extraction.validators import RELATION_SIGNATURE
 from src.knowledge_graph.graph_artifact_adapter import select_relation_evidence
-from src.schemas.entity import Entity, EntityType
+from src.schemas.entity import ENTITY_TYPES, Entity, EntityType
 from src.schemas.relation import Relation, RelationType
 
 DEFAULT_DATASET_ID = "curated_v1"
@@ -21,8 +23,6 @@ DEFAULT_INPUT_DIR = Path("data/graph/curated/v1")
 EXPECTED_ENTITY_COUNT = 81
 EXPECTED_RELATION_COUNT = 71
 FORBIDDEN_RELATION_IDS = frozenset({"P017_R026", "P017_R034"})
-from src.extraction.validators import RELATION_SIGNATURE
-from src.schemas.entity import ENTITY_TYPES
 
 _V2_RELATIONS = frozenset({"CITES", "AUTHORED_BY", "PROPOSES", "USES", "USES_DATASET",
                            "EVALUATES_WITH", "APPLIED_TO"})
@@ -36,6 +36,25 @@ FROZEN_HASHES = {
     "review_item_resolutions.json": "f3069a0adc1dcaa40446a59aa22239617717fbc24499143d6fb8beffa518caff",
     "manifest.json": "7bbe5086ae8a2f9c86a2bc79e3b2e35fee2a8fc77b2097c3c692f9a121412bab",
 }
+
+
+_DATASET_ID = re.compile(r"curated_v([1-9][0-9]*)(?:_[A-Za-z0-9]+(?:[_-][A-Za-z0-9]+)*)?")
+
+
+def curated_version_number(dataset_id: str | None) -> int | None:
+    """仅识别完整命名空间，后缀只隔离数据，不参与版本比较。"""
+    match = _DATASET_ID.fullmatch(dataset_id or "")
+    return int(match[1]) if match else None
+
+
+def is_projected_dataset(dataset_id: str | None) -> bool:
+    """v2 起使用 KGInstance、KGGlobal 和固定关系模板。"""
+    return (curated_version_number(dataset_id) or 0) >= 2
+
+
+def supports_defined_as(dataset_id: str | None) -> bool:
+    """v3 起支持带原文锚点的 DEFINED_AS。"""
+    return (curated_version_number(dataset_id) or 0) >= 3
 
 
 def sha256_file(path: Path) -> str:
@@ -151,10 +170,14 @@ def load_curated_bundle(
 
     file_hashes = {name: sha256_file(input_dir / name) for name in required}
     version = manifest.get("dataset_version", "v1")
-    projected = version != "v1" or dataset_id in {"curated_v2", "curated_v3"}
-    if version not in ALLOWED_ENTITY_TYPES or (projected and dataset_id != f"curated_{version}"):
+    projected = is_projected_dataset(dataset_id)
+    # 命名空间必须与 manifest 的真实版本一致。v1 仍可使用历史自定义名称。
+    expected = f"v{curated_version_number(dataset_id)}" if projected else "v1"
+    if version != expected:
         raise CuratedImportError("数据集与版本不一致")
-    if version in {"v2", "v3"}:
+    # 后续版本沿用已知白名单，不因版本号增大而开放未知关系。
+    schema = "v3" if supports_defined_as(dataset_id) else version
+    if projected:
         for name in required[:-1]:
             if manifest.get("output_files", {}).get(name, {}).get("sha256") != file_hashes[name]:
                 raise CuratedImportError(f"manifest 哈希不符 {name}")
@@ -173,10 +196,10 @@ def load_curated_bundle(
                     f"manifest 声明哈希与文件不符: {name} declared={declared} actual={file_hashes[name]}"
                 )
 
-    entities = [_parse_entity(row, index, version) for index, row in enumerate(entities_raw)]
-    relations = [_parse_relation(row, index, version) for index, row in enumerate(relations_raw)]
+    entities = [_parse_entity(row, index, schema) for index, row in enumerate(entities_raw)]
+    relations = [_parse_relation(row, index, schema) for index, row in enumerate(relations_raw)]
     _validate_graph(entities, relations)
-    if version in {"v2", "v3"}:
+    if projected:
         types = {e.entity_id: e.entity_type for e in entities}
         for e in entities:
             if e.raw.get("unmatched_reference") or not str(e.raw.get("global_id", "")).startswith(
@@ -331,7 +354,7 @@ def summarize_bundle(bundle: CuratedBundle) -> dict[str, Any]:
         "forbidden_present": sorted(
             rid
             for rid in FORBIDDEN_RELATION_IDS
-            if bundle.dataset_id not in {"curated_v2", "curated_v3"} and rid in {r.relation_id for r in bundle.relations}
+            if not is_projected_dataset(bundle.dataset_id) and rid in {r.relation_id for r in bundle.relations}
         ),
     }
 
@@ -357,7 +380,7 @@ def _proposers(bundle: CuratedBundle) -> dict[str, str]:
 def to_matcher_entities(bundle: CuratedBundle) -> list[Entity]:
     """供 EntityMatcher 使用的传输层实体（保留 aliases / canonical_name）。"""
 
-    projected = bundle.dataset_id in {"curated_v2", "curated_v3"}
+    projected = is_projected_dataset(bundle.dataset_id)
     owners = _proposers(bundle) if projected else {}
     model = ProjectedEntity if projected else Entity
     return [

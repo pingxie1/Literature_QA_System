@@ -37,7 +37,9 @@ from src.knowledge_graph.curated_import import (
     DEFAULT_DATASET_ID,
     EXPECTED_ENTITY_COUNT,
     EXPECTED_RELATION_COUNT,
+    is_projected_dataset,
     load_curated_bundle,
+    supports_defined_as,
     to_matcher_entities,
 )
 from src.knowledge_graph.graph_builder import build_graph
@@ -697,7 +699,7 @@ class QAPipeline:
                   if use_def else DefinitionIntentResult("none", reason="disabled"))
         via_graph = (use_def and slots > 0 and mode == "hybrid_kg" and cfg.use_kg_defined_as
                      and intent.intent in {"component_identity", "term_definition"}
-                     and getattr(self.graph_client, "dataset_id", "") == "curated_v3")
+                     and supports_defined_as(getattr(self.graph_client, "dataset_id", None)))
         rerank_cfg = self.settings.retrieval.rerank
         rerank_enabled = rerank_cfg.enabled if rerank is None else bool(rerank)
         if rerank_enabled and self.reranker is None:
@@ -757,7 +759,7 @@ class QAPipeline:
             if mode == "hybrid_kg" and not via_graph:
                 t0 = time.perf_counter()
                 graph_results = self._graph_channel(
-                    question if getattr(self.graph_client, "dataset_id", "") in {"curated_v2", "curated_v3"} else search_query,
+                    question if is_projected_dataset(getattr(self.graph_client, "dataset_id", None)) else search_query,
                     top_k,
                     entity_strategy=entity_strategy,
                     require_citation_intent=require_citation_intent,
@@ -1044,7 +1046,7 @@ class QAPipeline:
         try:
             resolved = None
             if (entity_strategy == "S0" and not require_citation_intent
-                    and getattr(self.graph_client, "dataset_id", "") in {"curated_v2", "curated_v3"}):
+                    and is_projected_dataset(getattr(self.graph_client, "dataset_id", None))):
                 from src.retrieval.entity_strategy import relation_entities
                 resolved = relation_entities(search_query, self.entity_matcher, paper_id_for_entities)
             resolved = resolved or resolve_entities(
@@ -1196,7 +1198,7 @@ def _load_graph_bundle(settings: Settings, dataset_id: str) -> CuratedBundle:
 
 def _verify_graph_projection(client: Neo4jClient, bundle: CuratedBundle) -> None:
     """启动和重连共用同一套只读校验。"""
-    if client.dataset_id in {"curated_v2", "curated_v3"}:
+    if is_projected_dataset(client.dataset_id):
         from src.knowledge_graph.curated_v2 import check_projection
         client.dataset_verified = check_projection(client, bundle)["ok"]
         client.partial_load = not client.dataset_verified

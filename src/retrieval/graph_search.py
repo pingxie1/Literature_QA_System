@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from src.knowledge_graph.curated_import import is_projected_dataset
 from src.knowledge_graph.neo4j_client import Neo4jClient
 from src.schemas.entity import Entity
 from src.schemas.retrieval import RetrievalResult, SourceType
@@ -18,7 +19,7 @@ def graph_search(
 ) -> list[RetrievalResult]:
     """从命中的实体出发，沿关系行走至多 ``max_hops`` 跳。
 
-    v2 按意图选择固定模板，问题文本不参与 Cypher 拼接。
+    投影数据集按意图选择固定模板，问题文本不参与 Cypher 拼接。
     没有实体或没有客户端时返回空结果，不猜测引用关系。
     """
 
@@ -27,8 +28,8 @@ def graph_search(
     start_ids = [entity.entity_id for entity in entities]
     # 正式检索沿真实 CITES 出边；不把反向遍历伪装成反向引用事实。
     neighbor_kwargs = {"max_hops": max_hops, "limit": top_k}
-    v2 = getattr(client, "dataset_id", "") in {"curated_v2", "curated_v3"}
-    if v2:
+    projected = is_projected_dataset(getattr(client, "dataset_id", None))
+    if projected:
         from src.retrieval.relation_search import search_v2
         rows = search_v2(client, entities, query, top_k)
     else:
@@ -57,7 +58,7 @@ def graph_search(
                     "rank": rank,
                     **({"reference": ref, "concept": row["concept"]} if ref else {}),
                     **({k: row.get(k) for k in ("pdf_pages", "evidence_text", "variant",
-                                                "global_name", "source_variant")} if v2 else {}),
+                                                "global_name", "source_variant")} if projected else {}),
                     "relation_id": row["relation_id"],
                     "relation_type": row["relation_type"],
                     "source_id": row.get("source_id"),

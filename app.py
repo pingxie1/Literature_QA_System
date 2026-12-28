@@ -255,7 +255,7 @@ def main() -> None:
             st.caption(f"检索模式 {mode} · 图候选上限 30")
         if strategy in {"S", "S3"} and not paper:
             st.info("请选择一篇论文查询其引用的工作。全库范围下严格策略只检索文本。")
-        top_k = st.slider("返回证据数", 1, 8, 5)
+        top_k = st.slider("返回证据数", 1, 12, 5)
         structured = st.checkbox("在提示词中展示图关系的来源、方向和目标")
         bypass_cache = st.checkbox("跳过缓存强制重跑", key="bypass_cache")
         st.divider()

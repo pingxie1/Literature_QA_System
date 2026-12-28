@@ -40,6 +40,8 @@ def test_paper_scope_and_graph_ui(monkeypatch):
     assert any("Neo4j 就绪" in w.value for w in ui.success)
     assert any("model_name=" in c.value and "reasoning_effort=" in c.value for c in ui.caption)
     assert ui.radio[0].value == "hybrid_kg"
+    slider = ui.sidebar.slider[0]
+    assert (slider.min, slider.max, slider.value) == (1, 12, 5)
     assert len(ui.selectbox[1].options) == 5
     if "P005" not in (s.split(" ")[0] for s in ui.selectbox[0].options):
         pytest.skip("local metadata unavailable")
