@@ -17,6 +17,7 @@ from src.chunking.builder import build_chunks_with_parents
 from src.chunking.store import active_version, load_artifacts, page_sources
 from src.config.settings import Settings, load_config, validate_thinking
 from src.corpus.loader import load_corpus
+from src.embedding.api_model import FallbackEmbedding
 from src.embedding.factory import build_embedder
 from src.embedding.vector_store import InMemoryVectorStore, build_index_manifest, index_exists
 from src.exceptions import CorpusNotReadyError, DependencyError, GraphQueryError
@@ -46,7 +47,7 @@ from src.knowledge_graph.graph_builder import build_graph
 from src.knowledge_graph.neo4j_client import Neo4jClient
 from src.knowledge_graph.status import KGCapability, kg_capability
 from src.logging_utils import get_logger
-from src.paths import PAPERS_META_DIR, VECTOR_DB_DIR
+from src.paths import PAPERS_META_DIR, VECTOR_DB_DIR, vector_index_path
 from src.retrieval.definition_intent import DefinitionIntentResult, classify_definition_intent
 from src.retrieval.definition_quota import apply_definition_slots
 from src.retrieval.definition_search import DefinitionSearcher
@@ -194,6 +195,7 @@ class QAPipeline:
         #: 最近一次 hybrid_kg 因图谱不可用而降级的原因；未降级时为 None
         self.last_graph_degradation: str | None = None
         self.last_rerank_degradation: str | None = None
+        self.last_embedding_degradation: str | None = None
         self.last_entity_resolve = None
         self.last_quota_decision = None
         self.last_graph_hops_config = None
@@ -386,6 +388,7 @@ class QAPipeline:
                                     if self.last_definition_decision else None),
             "graph_degradation": self.last_graph_degradation,
             "rerank_degradation": self.last_rerank_degradation,
+            "embedding_degradation": self.last_embedding_degradation,
             "retrieve_timings": dict(self.last_retrieve_timings or {}),
             "elapsed_seconds": round(time.perf_counter() - started, 4),
         }
@@ -680,6 +683,7 @@ class QAPipeline:
         self.last_definition_decision = None
         self.last_graph_degradation = None
         self.last_rerank_degradation = None
+        self.last_embedding_degradation = None
         self.last_retrieval_stages = None
         self.last_candidate_depth = None
         self.last_graph_use_k = None
@@ -741,6 +745,9 @@ class QAPipeline:
                 searcher=self.vector_searcher,
                 paper_id=paper_id,
             )
+            embedder = getattr(self.vector_searcher, "embedder", None)
+            if isinstance(embedder, FallbackEmbedding):
+                self.last_embedding_degradation = embedder.last_fallback_reason
             vector_elapsed = time.perf_counter() - t0
             vector_timings = getattr(self.vector_searcher, "last_timings", {}) or {}
             timings["embed"] = float(vector_timings.get("embed", 0.0))
@@ -1135,6 +1142,8 @@ class QAPipeline:
             notes.append(_KG_NOTE.get(self.kg_capability, ""))
         if self.last_rerank_degradation:
             notes.append(self.last_rerank_degradation)
+        if self.last_embedding_degradation:
+            notes.append(self.last_embedding_degradation)
         notes.extend(warnings)
         return "；".join(note for note in notes if note) or None
 
@@ -1160,11 +1169,17 @@ class QAPipeline:
             llm_attempts=call.attempts,
             llm_latency_ms=call.latency_ms,
             cache_hit=cache_hit,
-            degraded=kg_degraded or not call.ok or bool(self.last_rerank_degradation),
+            degraded=(
+                kg_degraded
+                or not call.ok
+                or bool(self.last_rerank_degradation)
+                or bool(self.last_embedding_degradation)
+            ),
             failure_reason="；".join(filter(None, [
                 call.detail if not call.ok else None,
                 self.last_graph_degradation if kg_degraded else None,
                 self.last_rerank_degradation,
+                self.last_embedding_degradation,
             ])) or None,
         )
 
@@ -1361,29 +1376,36 @@ def build_shared_backbone(settings: Settings, *, reranker: BaseReranker | None =
     chunks = filter_indexable(children)
     index_texts = [render_index_text(chunk) for chunk in chunks]
     embedder = build_embedder(active.embedding)
-    # S30：切块版本对应的索引写到 indexes/<version>/；基于模块级 VECTOR_DB_DIR 解析，
-    # 测试替换 VECTOR_DB_DIR 时不会串到正式 storage，也仍兼容旧的根目录索引。
+    # S30：切块版本对应的索引写到 indexes/<version>/；云端模式按模型与端点摘要独立隔离目录，
+    # 绝不覆盖本地 BGE-M3 快照；基于模块级 VECTOR_DB_DIR 解析以兼容测试 monkeypatch。
     chunk_version = active_version()
-    versioned = (
-        VECTOR_DB_DIR / "indexes" / chunk_version / "vector_index.json"
-        if chunk_version
-        else None
+    versioned = vector_index_path(
+        chunk_version,
+        active.embedding,
+        base_dir=VECTOR_DB_DIR,
     )
-    index_path = (
-        versioned
-        if versioned is not None and index_exists(versioned)
-        else VECTOR_DB_DIR / "vector_index.json"
-    )
+    if active.embedding.provider == "api":
+        index_path = versioned or (VECTOR_DB_DIR / "vector_index.json")
+    else:
+        index_path = (
+            versioned
+            if versioned is not None and index_exists(versioned)
+            else VECTOR_DB_DIR / "vector_index.json"
+        )
     expected_manifest = build_index_manifest(
-        active.embedding.model_dump(),
+        active.embedding,
         chunks,
         index_texts,
     )
-    # 正式 local 后端复用脚本产出的索引；显式 hash 只用于测试/离线对照，每次现场建库，
-    # 避免把仓库里旧的 64 维哈希快照误当成当前配置的索引。
-    use_persisted = active.embedding.provider == "local" and index_exists(index_path)
+    # local/api 均复用脚本产出的持久化索引；显式 hash 只用于测试/离线对照，每次现场建库。
+    use_persisted = active.embedding.provider in {"local", "api"} and index_exists(index_path)
     store = InMemoryVectorStore(index_path) if use_persisted else InMemoryVectorStore()
     if store.manifest != expected_manifest or len(store) != len(chunks):
+        if active.embedding.provider == "api":
+            raise CorpusNotReadyError(
+                "云端向量索引缺失或与当前模型/切块版本不一致，禁止启动时在线全量重编码；"
+                f"预期路径: {index_path}。请先运行 `python -X utf8 scripts/build_vector_index.py` 构建索引。"
+            )
         logger.info("向量索引缺失或与当前配置/索引文本不一致，在内存中重建（未写回磁盘）")
         store = InMemoryVectorStore()
         store.add_documents(chunks, embedder.encode(index_texts))

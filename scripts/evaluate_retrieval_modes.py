@@ -26,6 +26,7 @@ from _bootstrap import ROOT  # noqa: F401
 from src.chunking.store import active_version
 from src.config.settings import load_config
 from src.generation.llm_client import MockLLM
+from src.embedding.vector_store import snapshot_paths
 from src.paths import vector_index_path
 from src.pipeline.qa_pipeline import build_runtime
 
@@ -496,7 +497,14 @@ def main() -> int:
     if args.summary_only:
         full_target = ROOT / "storage" / "logs" / f"{target.stem}.full.json"
 
-    index_path = vector_index_path()
+    index_path = vector_index_path(embedding=settings.embedding)
+    index_hash_file = None
+    if index_path is not None:
+        legacy_idx, meta_idx, _ = snapshot_paths(index_path)
+        if meta_idx.is_file():
+            index_hash_file = meta_idx
+        elif legacy_idx.is_file():
+            index_hash_file = legacy_idx
     git_state = _git_state()
     data = {
         "schema": SCHEMA,
@@ -513,11 +521,12 @@ def main() -> int:
         "modes": modes,
         "task_ids": sorted(task_ids) if task_ids else None,
         "chunk_version": active_version(),
+        "embedding_provider": settings.embedding.provider,
         "embedding_model": settings.embedding.model_name,
         "reranker_model": "BAAI/bge-reranker-v2-m3",
         "models_manifest_sha256": _sha_file(MODELS_MANIFEST) if MODELS_MANIFEST.is_file() else None,
         "config_sha256": _config_digest(settings),
-        "index_sha256": _sha_file(index_path) if index_path and index_path.is_file() else None,
+        "index_sha256": _sha_file(index_hash_file) if index_hash_file else None,
         **source_hashes,
         "bootstrap_seed": BOOTSTRAP_SEED,
         "bootstrap_samples": BOOTSTRAP_SAMPLES,

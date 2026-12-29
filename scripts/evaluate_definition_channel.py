@@ -8,6 +8,7 @@ from statistics import mean
 from _bootstrap import ROOT
 from src.chunking.store import active_version, load_artifacts
 from src.config.settings import load_config
+from src.embedding.vector_store import embedding_manifest_identity
 from src.evaluation.kg_metrics import ndcg_at_k, recall_at_k
 from src.generation.llm_client import MockLLM
 from src.pipeline.qa_pipeline import _load_definitions, build_runtime
@@ -83,16 +84,17 @@ def main():
     cfg.enabled = True
     if args.no_metrics:
         cfg.include_metrics = False
-    if not settings.retrieval.rerank.enabled or settings.embedding.provider != "local":
-        parser.error("必须使用本地向量模型和真实重排")
+    if not settings.retrieval.rerank.enabled or settings.embedding.provider not in {"local", "api"}:
+        parser.error("必须使用真实语义向量模型（local 或 api）和真实重排")
     directory = ROOT / "storage/logs"
     directory.mkdir(parents=True, exist_ok=True)
     version = active_version()
     suffix = "" if cfg.include_metrics else "_no_metrics"
     output = directory / f"definition_{args.split}{suffix}.json"
     manifest = ROOT / cfg.definitions_dir / version / "manifest.json"
-    signature = dict(version=version, top_k=k, retrieval=settings.retrieval.model_dump(mode="json"),
-                     embedding=settings.embedding.model_dump(mode="json"),
+    redacted = settings.redacted()
+    signature = dict(version=version, top_k=k, retrieval=redacted["retrieval"],
+                     embedding=embedding_manifest_identity(settings.embedding),
                      manifest=hashlib.sha256(manifest.read_bytes()).hexdigest(),
                      code={p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in [
                          *sorted((ROOT / "src/retrieval").glob("definition_*.py")),

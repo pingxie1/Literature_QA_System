@@ -12,6 +12,7 @@ from freeze_model_manifest import verify_manifest
 from src.chunking.store import active_version, load_artifacts
 from src.config.settings import load_config
 from src.corpus.loader import load_corpus
+from src.embedding.vector_store import index_exists
 from src.exceptions import CorpusNotReadyError, DependencyError
 from src.paths import PAPERS_META_DIR, vector_index_path
 
@@ -38,6 +39,10 @@ def build_report() -> dict[str, object]:
             "embedding": {
                 "provider": config.embedding.provider,
                 "model": config.embedding.model_name,
+                "api_key_configured": bool(config.embedding.api_key),
+                "base_url_configured": bool(config.embedding.base_url),
+                "cache_enabled": config.embedding.cache_enabled,
+                "fallback_to_local": config.embedding.fallback_to_local,
                 **_path_status(config.embedding.model_path),
             },
             "reranker": {
@@ -116,9 +121,9 @@ def build_report() -> dict[str, object]:
         report["chunks"] = {"status": "NOT_READY", "reason": str(exc)}
         report["definition_channel"]["index_status"] = "NOT_READY"
 
-    index_path = vector_index_path()
+    index_path = vector_index_path(embedding=config.embedding)
     report["vector_index"] = {
-        "status": "READY" if index_path and index_path.is_file() else "NOT_READY",
+        "status": "READY" if index_path and index_exists(index_path) else "NOT_READY",
         "path": str(index_path.relative_to(ROOT)) if index_path else None,
     }
 
@@ -144,7 +149,16 @@ def main() -> int:
         print(f"切块: {report.get('chunks', {}).get('status')}")
         print(f"向量索引: {report['vector_index']['status']}")
         models = report["models"]
-        print(f"Embedding: {models['embedding']['provider']} / {models['embedding']['model']} (weights={models['embedding']['exists']})")
+        emb_info = models["embedding"]
+        if emb_info.get("provider") == "api":
+            print(
+                f"Embedding: provider=api model={emb_info['model']} "
+                f"api_key_configured={emb_info['api_key_configured']} "
+                f"cache={emb_info['cache_enabled']} "
+                f"fallback_to_local={emb_info['fallback_to_local']}"
+            )
+        else:
+            print(f"Embedding: {emb_info['provider']} / {emb_info['model']} (weights={emb_info['exists']})")
         rerank_info = models["reranker"]
         if rerank_info.get("provider") == "api":
             print(

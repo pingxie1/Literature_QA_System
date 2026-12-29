@@ -68,6 +68,8 @@ def show_diagnostics(st, result, trace: dict) -> None:
         notice = notice.removesuffix(trace["graph_degradation"]).rstrip("；")
     if trace.get("rerank_degradation"):
         notice = notice.removesuffix(trace["rerank_degradation"]).rstrip("；")
+    if trace.get("embedding_degradation"):
+        notice = notice.removesuffix(trace["embedding_degradation"]).rstrip("；")
     if notice and result.status != AnswerStatus.ERROR:
         st.info(notice)
 
@@ -228,7 +230,7 @@ def main() -> None:
     from src.paths import PAPERS_META_DIR, PROJECT_ROOT
     from src.pipeline.qa_pipeline import build_shared_backbone, build_session_pipeline
 
-    @st.cache_resource(show_spinner="正在加载本地嵌入模型与检索索引…")
+    @st.cache_resource(show_spinner="正在加载嵌入后端与检索索引…")
     def get_shared_backbone(config_signature, _settings):
         return build_shared_backbone(_settings)
 
@@ -259,7 +261,10 @@ def main() -> None:
         structured = st.checkbox("在提示词中展示图关系的来源、方向和目标")
         bypass_cache = st.checkbox("跳过缓存强制重跑", key="bypass_cache")
         st.divider()
-        st.caption(f"model_name={cfg.llm.model_name} · reasoning_effort={cfg.llm.reasoning_effort or '服务端默认'}")
+        st.caption(
+            f"model_name={cfg.llm.model_name} · reasoning_effort={cfg.llm.reasoning_effort or '服务端默认'} · "
+            f"embedding={cfg.embedding.provider}:{cfg.embedding.model_name}"
+        )
         badge = st.empty()
 
     st.html("<style>.st-key-examples button {border-radius: 2rem;}</style>")

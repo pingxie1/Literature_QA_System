@@ -5,10 +5,23 @@ project:
 embedding:
   provider: local
   model_name: bge-m3
-  # 本地权重目录（models/ 已在 .gitignore 里，不入库）；缺失即拒绝启动
+  # 本地权重目录（models/ 已在 .gitignore 里，不入库）；local 模式下缺失即拒绝启动
   model_path: models/embedding/bge-m3
+  # 云端 OpenAI 兼容 /embeddings 端点（provider=api 时在 .env 覆盖 EMBEDDING_*）
+  base_url: null
   batch_size: 16
+  api_batch_size: 32
   max_length: 512
+  timeout_seconds: 30.0
+  max_retries: 2
+  retry_base_delay: 1.0
+  retry_max_delay: 30.0
+  # 仅同空间模型（如 BAAI/bge-m3）允许云端瞬时失败时回退本地，默认关闭
+  fallback_to_local: false
+  # 在线查询向量持久化缓存（批量建库不写入）
+  cache_enabled: true
+  cache_path: storage/cache/embedding_queries.json
+  cache_max_entries: 5000
   hash_dimension: 64
 
 llm:

@@ -102,7 +102,7 @@ BGE-M3 向量索引              BM25Searcher           build_definitions
 ## 配置 `src/config/settings.py`
 
 - `load_config() -> Settings`
-- `get_embedding_config() -> dict`（无密钥）
+- `get_embedding_config() -> dict`（只报告密钥是否配置，不含 `api_key` 明文）
 - `get_llm_config() -> dict`（只报告密钥是否配置）
 - `get_neo4j_config() -> dict`（不返回用户名和密码）
 
@@ -114,6 +114,9 @@ BGE-M3 向量索引              BM25Searcher           build_definitions
 | `neo4j.curated_dir` | `data/graph/curated/v3` | Curated 图谱目录；可用 `NEO4J_CURATED_DIR` 覆盖 |
 | `retrieval.definition_channel.enabled` | `true` | 在 `hybrid` / `hybrid_kg` 中启用定义与术语专用通道（绕开 rerank 并保留原文原子块与页码） |
 | `retrieval.definition_channel.use_kg_defined_as` | `true` | `hybrid_kg` 下，图谱就绪且 `supports_defined_as(dataset_id)` 为真时优先用定义边回指原文块 |
+| `embedding.provider` | `local` | 向量后端：`local`（本地 BGE-M3）、`api`（云端 OpenAI 兼容 `/embeddings`）或 `hash`（仅测试）；云端配置由 `.env` 的 `EMBEDDING_*` 覆盖 |
+| `embedding.fallback_to_local` | `false` | 仅同向量空间模型（如 `BAAI/bge-m3`）允许开启瞬时故障回退本地 BGE-M3，异构模型直接拒绝 |
+| `embedding.cache_enabled` | `true` | 在线查询向量持久化缓存（`storage/cache/embedding_queries.json`）；批量建库不写入 |
 | `retrieval.rerank.fallback_to_local` | `false` | `RERANK_FALLBACK_TO_LOCAL` 可开启瞬时失败回退 |
 | `retrieval.rerank.local_fast_candidate_k` | `null` | `RERANK_LOCAL_FAST_CANDIDATE_K` 可设正整数，只限制本地 CPU 重排的文本候选数 |
 
@@ -148,13 +151,16 @@ BGE-M3 向量索引              BM25Searcher           build_definitions
 
 - `BaseEmbedding.encode(texts) -> list[list[float]]`
 - `BGEM3Embedding.load_model()` / `encode()`：本地 BGE-M3 适配器；未配置本地路径、目录不存在或未安装 FlagEmbedding 时失败，不下载模型
-- `build_embedder(config) -> BaseEmbedding`：`local` 必须配置 `embedding.model_path`，`hash` 仅测试显式使用
+- `ApiEmbedding`（`src/embedding/api_model.py`）：云端 OpenAI 兼容 `/embeddings` 适配器，支持分批编码、L2 归一化、维度一致性校验与有限指数退避重试；绝不在日志或异常中回显密钥或原始响应体
+- `EmbeddingQueryCache` / `CachingEmbedding`（`src/embedding/query_cache.py`）：在线查询向量持久化缓存（按完整文本与模型/端点摘要哈希，批量建库关闭）
+- `FallbackEmbedding`：仅同空间模型（如 `BAAI/bge-m3`）允许在云端瞬时失败时延迟加载本地 BGE-M3 接管，并发隔离记录降级原因
+- `build_embedder(config, *, project_root=None, use_query_cache=True) -> BaseEmbedding`：`local` 必须配置 `embedding.model_path`，`api` 必须配置 `EMBEDDING_API_KEY`/`EMBEDDING_BASE_URL`/`EMBEDDING_MODEL_NAME`，`hash` 仅测试显式使用
 - `DeterministicHashEmbedding`：测试替身，不是语义模型
 - `BaseVectorStore.add_documents` / `search` / `delete_by_paper_id`
 - 当前具体类是 `InMemoryVectorStore`。`config.yaml` 里的 `vector_store.provider` 仍为空
 - `InMemoryVectorStore(path, *, manifest=None, format=None)` 将代码中的 `vector_index.json` 视为逻辑入口。默认优先加载同目录完整的 v3 双文件，缺少配对文件时可读旧 JSON。完整快照损坏会报错。`format="json"` 可显式读取旧索引。
 - `vector_index.meta.json` 保存 `version=3`、`manifest`、块元数据和向量文件摘要。`vector_index.vectors.npz` 保存 `float32` 的 `vectors[N,D]` 与 `norms[N]`。加载时检查摘要、维度、块 ID 和模长。旧 JSON 和普通内存模式保留双精度余弦计算。
-- `build_index_manifest(embedding_config, chunks, texts)` 校验模型配置、索引文本及页码。`scripts/build_vector_index.py --convert-from <原索引.json>` 在同目录生成二进制副本，无需重算嵌入，原文件保留。
+- `embedding_manifest_identity(embedding_config)` 与 `build_index_manifest(embedding_config, chunks, texts)`：对落盘 `manifest` 实行白名单收敛（`local`/`hash` 保持既有 6 字段兼容；`api` 仅保留 `provider`/`model_name`/`endpoint_digest`，绝不写入 `api_key` 或运行参数）。云端索引按 `storage/vector_db/indexes/<version>/api_<model>_<digest8>/` 隔离，不覆盖本地快照，且运行时缺失索引直接报错，禁止启动时静默在线全量重编码。`scripts/build_vector_index.py --convert-from <原索引.json>` 在同目录生成二进制副本，无需重算嵌入，原文件保留。
 
 ## 检索 `src/retrieval/`
 

@@ -359,12 +359,59 @@ class InMemoryVectorStore(BaseVectorStore):
         self._invalidate_cache()
 
 
+_LEGACY_LOCAL_MANIFEST_KEYS = (
+    "provider",
+    "model_name",
+    "model_path",
+    "batch_size",
+    "max_length",
+    "hash_dimension",
+)
+_SECRET_KEY_MARKERS = ("api_key", "secret", "password", "token", "authorization")
+
+
+def embedding_manifest_identity(embedding_config: object) -> dict:
+    """把 embedding 配置收敛为可落盘的向量空间白名单身份，绝不写入密钥或运行参数。
+
+    - ``local`` / ``hash``：严格保留既有 6 字段，确保与历史本地快照 100% 兼容；
+    - ``api``：只保留 ``provider``、``model_name`` 与 ``endpoint_digest``，
+      修改超时/重试/批量/缓存/回退或密钥不会污染磁盘也不会导致索引失效。
+    """
+
+    if hasattr(embedding_config, "model_dump"):
+        raw = dict(embedding_config.model_dump())  # type: ignore[union-attr]
+    elif isinstance(embedding_config, dict):
+        raw = dict(embedding_config)
+    else:
+        raise TypeError("embedding_config 必须是 dict 或 EmbeddingConfig")
+
+    provider = str(raw.get("provider") or "").strip().lower()
+    if provider == "api":
+        from src.embedding.api_model import embedding_endpoint_digest
+
+        digest = raw.get("endpoint_digest")
+        if not digest:
+            digest = embedding_endpoint_digest(raw.get("base_url"))
+        return {
+            "provider": "api",
+            "model_name": (raw.get("model_name") or "").strip() or None,
+            "endpoint_digest": digest,
+        }
+    if provider in {"local", "hash"}:
+        return {key: raw.get(key) for key in _LEGACY_LOCAL_MANIFEST_KEYS}
+    return {
+        key: value
+        for key, value in raw.items()
+        if not any(marker in str(key).lower() for marker in _SECRET_KEY_MARKERS)
+    }
+
+
 def build_index_manifest(
-    embedding_config: dict,
+    embedding_config: object,
     chunks: list[Chunk],
     index_texts: list[str],
 ) -> dict:
-    """向量索引身份：维度配置 + 建库时的 chunk id / 索引文本摘要。"""
+    """向量索引身份：白名单向量空间配置 + 建库时的 chunk id / 索引文本摘要。"""
 
     if len(chunks) != len(index_texts):
         raise ValueError("chunks 与 index_texts 数量不一致")
@@ -380,5 +427,5 @@ def build_index_manifest(
         "chunk_count": len(chunks),
         "chunk_text_sha256": digest.hexdigest(),
         "page_sha256": hashlib.sha256(json.dumps(pages, sort_keys=True).encode()).hexdigest(),
-        "embedding": dict(embedding_config),
+        "embedding": embedding_manifest_identity(embedding_config),
     }

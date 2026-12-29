@@ -29,11 +29,28 @@ class ProjectConfig(BaseModel):
 
 
 class EmbeddingConfig(BaseModel):
+    #: local（本地 BGE-M3）| api（云端 OpenAI 兼容 /embeddings）| hash（仅测试显式使用）
     provider: str = "local"
     model_name: str | None = None
     model_path: str | None = None
+    #: 云端 Embeddings 接口地址（如 https://api.siliconflow.cn/v1 或完整 .../embeddings）
+    base_url: str | None = None
+    #: 仅从环境变量 EMBEDDING_API_KEY 读取，不写入 config.yaml 或索引 manifest
+    api_key: str | None = None
     batch_size: int = 16
+    #: 云端批量编码每批条数（控制单次请求体积与限流）
+    api_batch_size: int = 32
     max_length: int = 512
+    timeout_seconds: float = 30.0
+    max_retries: int = 2
+    retry_base_delay: float = 1.0
+    retry_max_delay: float = 30.0
+    #: 仅同空间模型（如 BAAI/bge-m3）允许云端瞬时失败时回退本地 BGE-M3
+    fallback_to_local: bool = False
+    #: 在线查询向量持久化缓存（仅作用于在线检索，批量建库不写入）
+    cache_enabled: bool = True
+    cache_path: str = "storage/cache/embedding_queries.json"
+    cache_max_entries: int = 5000
     hash_dimension: int = 64
 
 
@@ -265,6 +282,7 @@ class Settings(BaseModel):
         """可写入日志的视图。"""
 
         data = self.model_dump()
+        data["embedding"]["api_key"] = "***" if self.embedding.api_key else None
         data["llm"]["api_key"] = "***" if self.llm.api_key else None
         data["retrieval"]["rerank"]["api_key"] = (
             "***" if self.retrieval.rerank.api_key else None
@@ -337,10 +355,39 @@ def load_config(config_path: Path | None = None, env_path: Path | None = None) -
     if api_key := _env("LLM_API_KEY"):
         settings.llm.api_key = api_key
 
+    if embedding_provider := _env("EMBEDDING_PROVIDER"):
+        settings.embedding.provider = embedding_provider.lower()
     if embedding_name := _env("EMBEDDING_MODEL_NAME"):
         settings.embedding.model_name = embedding_name
     if embedding_path := _env("EMBEDDING_MODEL_PATH"):
         settings.embedding.model_path = embedding_path
+    if embedding_url := _env("EMBEDDING_BASE_URL"):
+        settings.embedding.base_url = embedding_url
+    if embedding_key := _env("EMBEDDING_API_KEY"):
+        settings.embedding.api_key = embedding_key
+    if embedding_batch := _env("EMBEDDING_API_BATCH_SIZE"):
+        try:
+            settings.embedding.api_batch_size = int(embedding_batch)
+        except ValueError as exc:
+            raise ConfigError("EMBEDDING_API_BATCH_SIZE 必须是正整数") from exc
+    if embedding_timeout := _env("EMBEDDING_TIMEOUT_SECONDS"):
+        try:
+            settings.embedding.timeout_seconds = float(embedding_timeout)
+        except ValueError as exc:
+            raise ConfigError("EMBEDDING_TIMEOUT_SECONDS 必须是数字") from exc
+    if embedding_retries := _env("EMBEDDING_MAX_RETRIES"):
+        try:
+            settings.embedding.max_retries = int(embedding_retries)
+        except ValueError as exc:
+            raise ConfigError("EMBEDDING_MAX_RETRIES 必须是非负整数") from exc
+    emb_fallback = _env_bool("EMBEDDING_FALLBACK_TO_LOCAL")
+    if emb_fallback is not None:
+        settings.embedding.fallback_to_local = emb_fallback
+    emb_cache_enabled = _env_bool("EMBEDDING_CACHE_ENABLED")
+    if emb_cache_enabled is not None:
+        settings.embedding.cache_enabled = emb_cache_enabled
+    if emb_cache_path := _env("EMBEDDING_CACHE_PATH"):
+        settings.embedding.cache_path = emb_cache_path
 
     if rerank_provider := _env("RERANK_PROVIDER"):
         settings.retrieval.rerank.provider = rerank_provider.lower()
@@ -421,12 +468,29 @@ def _validate_ranges(settings: Settings) -> None:
         raise ConfigError("llm 退避参数非法（max_delay 必须 >= base_delay）")
     if settings.llm.truncation_retry_max_tokens <= settings.llm.max_tokens:
         raise ConfigError("llm.truncation_retry_max_tokens 必须大于 max_tokens")
-    if settings.embedding.provider not in {"local", "hash"}:
-        raise ConfigError("embedding.provider 只能是 local 或 hash")
+    if settings.embedding.provider not in {"local", "api", "hash"}:
+        raise ConfigError("embedding.provider 只能是 local、api 或 hash")
     if settings.embedding.hash_dimension <= 0:
         raise ConfigError("embedding.hash_dimension 必须大于 0")
     if settings.embedding.max_length not in {512, 1024}:
         raise ConfigError("embedding.max_length 只能是 512 或 1024")
+    if settings.embedding.api_batch_size <= 0:
+        raise ConfigError("embedding.api_batch_size 必须大于 0")
+    if not settings.embedding.timeout_seconds > 0:
+        raise ConfigError("embedding.timeout_seconds 必须大于 0")
+    if settings.embedding.max_retries < 0:
+        raise ConfigError("embedding.max_retries 不能为负")
+    if (
+        settings.embedding.retry_base_delay < 0
+        or settings.embedding.retry_max_delay < settings.embedding.retry_base_delay
+    ):
+        raise ConfigError("embedding 退避参数非法（retry_max_delay 必须 >= retry_base_delay）")
+    if settings.embedding.cache_max_entries <= 0:
+        raise ConfigError("embedding.cache_max_entries 必须大于 0")
+    if settings.embedding.provider == "api" and settings.embedding.fallback_to_local:
+        from src.embedding.api_model import validate_fallback_compatibility
+
+        validate_fallback_compatibility(settings.embedding.model_name)
     rerank = settings.retrieval.rerank
     if rerank.provider not in {"local", "api"}:
         raise ConfigError("retrieval.rerank.provider 只能是 local 或 api")
@@ -454,9 +518,11 @@ def _validate_ranges(settings: Settings) -> None:
 
 
 def get_embedding_config() -> dict[str, Any]:
-    """返回不含密钥的 Embedding 配置。"""
+    """返回不含密钥的 Embedding 配置，API 密钥以是否存在的布尔值代替。"""
 
-    return load_config().embedding.model_dump()
+    config = load_config().embedding.model_dump()
+    config["api_key_configured"] = bool(config.pop("api_key", None))
+    return config
 
 
 def get_llm_config() -> dict[str, Any]:

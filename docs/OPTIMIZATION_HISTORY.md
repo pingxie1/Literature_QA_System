@@ -289,3 +289,32 @@ Streamlit AppTest 双会话复用本地嵌入模型和索引，第二个会话�
 三版分别执行 `build_curated_graph.py --validate-only` 和 `import_curated_graph.py --verify-only`。v1、v2、v3 的实体数与关系数依次为 81/71、2,441/2,454、2,443/2,456。实库核对 0 冲突，三份 manifest 的 SHA-256 与本轮开始前一致。
 
 完整回归使用 Python 3.13.5，执行 `python -X utf8 -m pytest -o addopts= -q --tb=short`，包含本机可访问的外部依赖测试。结果为 **1054 通过、0 跳过、0 失败、0 错误**，耗时 179.97 秒。
+
+## 19. 云端 BAAI/bge-m3 向量化、查询缓存与隔离索引（12-29）
+
+本节记录实验分支 `feat/cloud-embedding-api`（基于 `feat/v2.1-stages-1-to-3@158668d`）。答辩封版基线仍锁定 `v2.0-thesis-final`（`main@4d468ca`），`config.yaml` 默认保持 `embedding.provider=local`，云端配置通过本机 `.env` 覆盖启用。
+
+### 核心改造与边界保护
+
+- **云端适配器与缓存**：新增 `src/embedding/api_model.py`（`ApiEmbedding`、`FallbackEmbedding`）与 `src/embedding/query_cache.py`（`EmbeddingQueryCache`、`CachingEmbedding`），支持 OpenAI 兼容 `/embeddings` 分批编码、L2 归一化、维度一致性检查、有限指数退避与 `Retry-After` 重试、在线查询向量持久化缓存（批量建库关闭以免污染缓存）。
+- **Manifest 白名单与密钥脱敏**：`embedding_manifest_identity()` 将 `local`/`hash` 保持为既有 6 字段完全兼容，将 `api` 收敛为 `provider`/`model_name`/`endpoint_digest` 三字段，绝不写入 `api_key` 或超时/重试/缓存参数；`Settings.redacted()` 与 `get_embedding_config()` 均脱敏 `embedding.api_key`。
+- **独立路径隔离与禁止在线静默重编**：云端索引独立落盘至 `storage/vector_db/indexes/<version>/api_<model>_<digest8>/`，不覆盖本地 BGE-M3 快照；`build_shared_backbone` 在 `provider=api` 缺少匹配索引时直接抛 `CorpusNotReadyError`，禁止启动时静默全量在线重编码。
+- **同空间回退门禁**：`embedding.fallback_to_local=true` 仅允许同向量空间模型（`bge-m3` / `BAAI/bge-m3` / `Pro/BAAI/bge-m3`）在云端瞬时故障时延迟加载本地 BGE-M3 接管，异构模型在配置校验与工厂层直接拒绝。
+
+### 实测验收结果（硅基流动免费 `BAAI/bge-m3`）
+
+- **向量空间一致性**：5 条中英文学术问句/段落实测，云端 `BAAI/bge-m3` 与本机 `models/embedding/bge-m3` 维度均为 1024，余弦相似度介于 **0.999923–0.999959**（均值 **0.999940**）。
+- **全量隔离建库**：`v3_s30_pages_p020` 全部 **4,135** 条可索引块通过云端批量构建并落盘为 `NPZ` 双文件（总大小 **15.06 MiB**，耗时 2 分 47 秒）；本地原 BGE-M3 三份快照文件 SHA-256 零变化。
+- **冷启动与内存对比**（独立进程）：
+
+| 指标 | 本地 `BGE-M3` (`local`) | 云端 `BAAI/bge-m3` (`api`) | 变化 |
+| --- | ---: | ---: | ---: |
+| 检索骨干冷启动耗时 | 14.958 s | **2.091 s** | -86.0% |
+| 进程常驻内存（RSS） | 844.83 MiB | **152.46 MiB** | -82.0% |
+| 单次冷查询 vs 缓存命中 | — | 662.6 ms → **3.10 ms** | 213× 加速 |
+
+- **同口径检索评测**（开启定义通道 + 硅基流动云端重排，20 篇 `v3_s30_pages_p020`）：
+  - Dev 34：`Recall@5 = 0.8691`、`nDCG@5 = 0.7757`（与本地 BGE-M3 基线完全一致，零退化）；
+  - Heldout 14：`Recall@5 = 1.0000`、`nDCG@5 = 0.8150`（与本地 BGE-M3 基线完全一致，零退化）。
+- **安全与回归**：模拟断网验证 `fallback_to_local=true` 可正常降级本地 BGE-M3 并上报降级原因；索引 manifest、查询缓存、日志及配置脱敏视图均 0 密钥泄漏；三版冻结图谱 `--validate-only` 均为 0 冲突；全量 pytest 1,063 项（含新增 9 项云端向量专项测试）全部通过，0 失败、0 错误。
+

@@ -154,7 +154,8 @@ def test_embedding_provider_is_explicit():
         build_embedder(EmbeddingConfig(provider="bogus"))
 
 
-def test_invalid_provider_fails_config_load(tmp_path):
+def test_invalid_provider_fails_config_load(tmp_path, monkeypatch):
+    monkeypatch.delenv("EMBEDDING_PROVIDER", raising=False)
     path = tmp_path / "config.yaml"
     path.write_text("embedding:\n  provider: bogus\n", encoding="utf-8")
     with pytest.raises(ConfigError, match="embedding.provider"):

@@ -19,8 +19,15 @@ from src.chunking.parser import resolve_source
 from src.chunking.store import active_version, check_artifacts, load_artifacts, page_sources
 from src.config.settings import load_config
 from src.corpus.loader import load_corpus
+from src.embedding.api_model import ApiEmbedding
 from src.embedding.factory import build_embedder
-from src.embedding.vector_store import InMemoryVectorStore, build_index_manifest, index_exists, snapshot_paths
+from src.embedding.vector_store import (
+    InMemoryVectorStore,
+    build_index_manifest,
+    embedding_manifest_identity,
+    index_exists,
+    snapshot_paths,
+)
 from src.exceptions import CorpusNotReadyError, DependencyError
 from src.paths import PAPERS_META_DIR, VECTOR_DB_DIR, vector_index_path
 from src.retrieval.index_text import filter_indexable, render_index_text
@@ -85,11 +92,11 @@ def main() -> int:
 
     indexed = filter_indexable(chunks)
     skipped = len(chunks) - len(indexed)
-    target = vector_index_path(version) or (VECTOR_DB_DIR / "vector_index.json")
+    target = vector_index_path(version, config.embedding) or (VECTOR_DB_DIR / "vector_index.json")
     index_texts = [render_index_text(chunk) for chunk in indexed]
-    manifest = build_index_manifest(config.embedding.model_dump(), indexed, index_texts)
+    manifest = build_index_manifest(config.embedding, indexed, index_texts)
     if args.reuse_vectors_from:
-        source_path = vector_index_path(args.reuse_vectors_from)
+        source_path = vector_index_path(args.reuse_vectors_from, config.embedding)
         if not source_path or not index_exists(source_path) or target == source_path:
             parser.error("需指定另一版本的现有索引")
         store = InMemoryVectorStore()
@@ -99,12 +106,12 @@ def main() -> int:
         return 0
     reused_vectors: dict[str, list[float]] = {}
     if args.incremental_from:
-        source_path = vector_index_path(args.incremental_from)
+        source_path = vector_index_path(args.incremental_from, config.embedding)
         if not source_path or not index_exists(source_path) or target == source_path:
             parser.error("需指定另一版本的现有索引")
         prev_store = InMemoryVectorStore(source_path)
         prev_emb = (prev_store.manifest or {}).get("embedding")
-        if prev_emb != config.embedding.model_dump():
+        if prev_emb != embedding_manifest_identity(config.embedding):
             print(f"旧索引模型配置与当前不一致，拒绝增量复用（{args.incremental_from}）。")
             return 3
         for chunk, text in zip(indexed, index_texts):
@@ -121,11 +128,23 @@ def main() -> int:
     encoded_map: dict[str, list[float]] = {}
     if to_encode_pairs:
         try:
-            embedder = build_embedder(config.embedding)
+            embedder = build_embedder(
+                config.embedding,
+                project_root=ROOT,
+                use_query_cache=False,
+            )
         except DependencyError as exc:
             print(f"向量模型不可用：{exc}")
             return 2
-        new_vecs = embedder.encode([text for _c, text in to_encode_pairs])
+        texts_to_encode = [text for _c, text in to_encode_pairs]
+        if isinstance(embedder, ApiEmbedding):
+            def _progress(done: int, total: int) -> None:
+                if done == total or done % max(embedder.batch_size * 10, 320) == 0:
+                    print(f"云端向量编码进度：{done}/{total}", flush=True)
+
+            new_vecs = embedder.encode(texts_to_encode, on_batch=_progress)
+        else:
+            new_vecs = embedder.encode(texts_to_encode)
         for (chunk, _text), vec in zip(to_encode_pairs, new_vecs):
             encoded_map[chunk.chunk_id] = list(vec)
     vectors = [
@@ -153,6 +172,8 @@ def main() -> int:
     print("索引文本 = 章节（表格加题注）+ 原文，不含论文标题；存储 content 仍为原文。")
     if config.embedding.provider == "hash":
         print("向量类型：确定性哈希（显式配置 hash，非语义向量，不作为检索效果结论）。")
+    elif config.embedding.provider == "api":
+        print(f"向量类型：云端 API {config.embedding.model_name}（独立路径，不覆盖本地快照）。")
     else:
         print(f"向量类型：本地 BGE-M3 {config.embedding.model_path}。")
     return 0

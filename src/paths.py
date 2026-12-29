@@ -32,11 +32,44 @@ VECTOR_DB_DIR = STORAGE_DIR / "vector_db"
 CACHE_DIR = STORAGE_DIR / "cache"
 LOG_DIR = STORAGE_DIR / "logs"
 
-def vector_index_path(version: str | None = None) -> Path | None:
-    """切块版本对应的向量索引路径（``storage/vector_db/indexes/<version>/``）。
+def embedding_index_slug(embedding: object | None) -> str | None:
+    """返回云端向量索引的独立子目录名；本地/哈希返回 ``None``（沿用默认路径）。"""
 
-    S30 起新版本索引写到版本化目录，不覆盖旧版 ``storage/vector_db/vector_index.json``；
-    无切块版本（例如测试临时目录）时返回 ``None``，调用方回退旧路径。
+    if embedding is None:
+        return None
+    if hasattr(embedding, "model_dump"):
+        raw = embedding.model_dump()  # type: ignore[union-attr]
+    elif isinstance(embedding, dict):
+        raw = embedding
+    else:
+        raw = {
+            "provider": getattr(embedding, "provider", None),
+            "model_name": getattr(embedding, "model_name", None),
+            "base_url": getattr(embedding, "base_url", None),
+        }
+    provider = str(raw.get("provider") or "local").strip().lower()
+    if provider != "api":
+        return None
+    import re
+    from src.embedding.api_model import embedding_endpoint_digest
+
+    model_name = str(raw.get("model_name") or "unknown").strip().lower()
+    safe_model = re.sub(r"[^a-z0-9._-]+", "_", model_name).strip("._-") or "unknown"
+    digest = embedding_endpoint_digest(raw.get("base_url"))[:8]
+    return f"api_{safe_model}_{digest}"
+
+
+def vector_index_path(
+    version: str | None = None,
+    embedding: object | None = None,
+    *,
+    base_dir: Path | None = None,
+) -> Path | None:
+    """切块版本对应的向量索引路径。
+
+    - ``local`` / ``hash`` / 未传 ``embedding``：沿用 ``storage/vector_db/indexes/<version>/vector_index.json``；
+    - ``api``：按模型与端点摘要隔离到 ``storage/vector_db/indexes/<version>/api_<model>_<digest8>/vector_index.json``，
+      绝不覆盖本地 BGE-M3 快照。
     """
 
     if version is None:
@@ -45,7 +78,11 @@ def vector_index_path(version: str | None = None) -> Path | None:
         version = active_version()
     if not version:
         return None
-    return VECTOR_DB_DIR / "indexes" / version / "vector_index.json"
+    root = base_dir if base_dir is not None else VECTOR_DB_DIR
+    slug = embedding_index_slug(embedding)
+    if slug:
+        return root / "indexes" / version / slug / "vector_index.json"
+    return root / "indexes" / version / "vector_index.json"
 
 
 FORMAL_DATA_DIRS = (
