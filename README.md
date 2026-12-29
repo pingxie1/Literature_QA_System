@@ -1,13 +1,17 @@
 # 融合 RAG 与知识图谱的科研文献智能问答系统
 
 当前线上文本索引与活动切块已切换至 20 篇复核文献（P001–P020，活动切块 `v3_s30_pages_p020`，4,135 条 BGE-M3 向量索引），知识图谱默认接入 20 篇全关系投影 **`curated_v3`**（P001–P020，含 8 类关系与定义通道 `DEFINED_AS` 复用）。项目最新现状与评测口径见 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)，文档目录见 [docs/README.md](docs/README.md)。
-在线生成使用 OpenAI 兼容接口，默认模型为 `glm-5.3-flash`，推理强度为 `low`。环境变量 `LLM_MODEL_NAME`、`LLM_REASONING_EFFORT` 可覆盖默认设置，网页顶部显示实际生效值。K1 阶段历史验收、图谱升级、定义通道、V1–V4 综合验证与云端重排优化记录均已归档至 [优化历史](docs/OPTIMIZATION_HISTORY.md)。
+在线生成使用 OpenAI 兼容接口，默认模型为 `glm-5.3-flash`，推理强度为 `low`。环境变量 `LLM_MODEL_NAME`、`LLM_REASONING_EFFORT` 可覆盖默认设置，网页侧栏显示实际生效值；Embedding 与重排默认使用本地 BGE-M3 / `bge-reranker-v2-m3`，也支持通过 `.env` 切换云端 OpenAI 兼容 `/embeddings` 与 `/rerank` 接口（如硅基流动免费 `BAAI/bge-m3`）。K1 阶段历史验收、图谱升级、定义通道、云端重排、V2.1 与云端向量优化记录均已归档至 [优化历史](docs/OPTIMIZATION_HISTORY.md)。
 
-## 模型权重（仅本地）
+## 模型权重与云端向量 / 重排
 
-模型权重保留在本机 `models/`，`.gitignore` 会排除权重目录，不应提交或上传到 Git。当前配置的模型标识为 **BAAI/bge-m3**（Embedding，`models/embedding/bge-m3`）和 **BAAI/bge-reranker-v2-m3**（重排器，`models/reranker/bge-reranker-v2-m3`）；权重版本需与对应模型仓库的 revision 对齐，建议在本地记录下载 commit SHA。仓库不固定或分发权重文件。
+- **本地模式（默认）**：模型权重保留在本机 `models/`（`.gitignore` 排除，不提交 Git），对应 **BAAI/bge-m3**（`models/embedding/bge-m3`）和 **BAAI/bge-reranker-v2-m3**（`models/reranker/bge-reranker-v2-m3`）。`config.yaml` 默认要求本地 BGE-M3 权重；缺失时会明确报错，不会静默退回哈希向量（哈希向量仅用于显式测试）。
+- **云端模式（可选，`.env` 覆盖）**：参考 [.env.example](.env.example) 配置 `EMBEDDING_PROVIDER=api`（以及 `EMBEDDING_BASE_URL`、`EMBEDDING_MODEL_NAME=BAAI/bge-m3`、`EMBEDDING_API_KEY`）与 `RERANK_PROVIDER=api`，可免加载本地权重、显著降低冷启动时间与常驻内存，并默认启用在线查询向量缓存（`storage/cache/embedding_queries.json`）与重排分数缓存（`storage/cache/rerank_scores.json`）。
+  - 云端索引写入独立目录 `storage/vector_db/indexes/<version>/api_<model>_<digest8>/`（NPZ 双文件），**不会覆盖本地 BGE-M3 快照**，随时可将 `EMBEDDING_PROVIDER` 切回 `local` 复用原本地索引。
+  - 首次启用或更换云端模型前需运行一次 `python -X utf8 scripts/build_vector_index.py` 离线建库；运行时缺失匹配索引会直接报错，禁止启动时静默在线全量重编码。
+  - 索引 `manifest` 与本地缓存仅保存白名单向量空间摘要，绝不写入 API Key；`EMBEDDING_FALLBACK_TO_LOCAL=true` 仅允许同空间模型（如 `BAAI/bge-m3`）在云端瞬时故障时回退本地，异构模型直接拒绝。
 
-配置默认要求本地 BGE-M3 权重；缺失时会明确报错，不会退回哈希向量。哈希向量仅用于显式测试。可运行 `python scripts/check_readiness.py` 检查本机模型、语料、切块、索引、LLM key 和 Neo4j 配置状态（只读检查，不会连接 Neo4j）。
+可运行 `python -X utf8 scripts/check_readiness.py` 检查本机模型/云端配置、语料、切块、索引、LLM key 和 Neo4j 配置状态（只读检查，不会连接 Neo4j）。
 
 ## 当前能做什么
 
@@ -29,7 +33,7 @@
 
 - 正式问答范围为 P001–P020。上游已交付的 P021–P023 尚未纳入本项目活动切块和图谱。P021 已完成隔离回放。
 - 在 24 题独立留出集上，三组检索均命中 21/21 道正例。纯文本与 V3 同模型配对问答均通过 21/24，分项有得有失。175 行抽检由用户授权代理逐条核对，尚缺独立专家标注。见[评测记录](docs/OPTIMIZATION_HISTORY.md)第 11–12 节。
-- 默认检索需要本地 BGE-M3 与 bge-reranker-v2-m3 权重；权重保存在 `models/` 且不提交 Git。哈希向量仅用于显式测试。
+- 默认本地模式需要 `models/` 下的 BGE-M3 与 `bge-reranker-v2-m3` 权重（不提交 Git）；若在 `.env` 切换云端向量/重排 API，则依赖对应外部接口可用性与提前离线建好的独立云端索引。哈希向量仅用于显式测试。
 - 早期 `run_evaluation.py` 仍只是指标演示；正式评测需使用 `evaluate_retrieval_modes.py`、`evaluate_kg_retrieval.py`、`evaluate_kg_heldout.py`、`evaluate_definition_channel.py` 等专项脚本，详情见项目现状文档。
 
 ## 目录
@@ -46,7 +50,7 @@ data/metadata/papers/   20 篇 Paper 元数据视图（load_corpus 读取）
 data/review_metadata/   接入新版文献时保存复核元数据（可选）
 data/chunks/            切块产物
 data/definitions/       按切块版本保存的本地定义索引和校验清单
-storage/vector_db/      本地向量索引（由本地 BGE-M3 配置构建）
+storage/vector_db/      向量索引（本地默认快照与云端按模型隔离的 NPZ 快照）
 scripts/                数据处理与检查脚本
 tests/                  自动化测试
 docs/                   现状、接口、接入说明与优化历史；目录见 docs/README.md
